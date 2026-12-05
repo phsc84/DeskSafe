@@ -102,7 +102,8 @@ docs/                SPEC-webui.md, SPEC-pdf.md
 
 ## License
 
-`internal/dialog` follows code from RestoreSafe (GPL-3.0); choose a
-compatible license, or relicense that part as its author.
+DeskSafe is licensed under the GNU General Public License v3.0; see
+[LICENSE](LICENSE). `internal/dialog` follows code from
+[RestoreSafe](https://github.com/phsc84/RestoreSafe), also GPL-3.0.
 
 PDF parsing and writing: [pdfcpu](https://github.com/pdfcpu/pdfcpu) (Apache-2.0).
