@@ -1,0 +1,21 @@
+// Package dialog shows the native file dialogs and Explorer for the web
+// interface (SPEC-webui section 5). The server only sees the Dialogs
+// interface, so tests can replace it.
+package dialog
+
+import "errors"
+
+// Dialogs is what the server needs from the operating system.
+type Dialogs interface {
+	// Open shows the Open dialog for PDF files and returns the chosen
+	// paths; nil without error when the user cancelled.
+	Open(title string, multiple bool) ([]string, error)
+	// Save shows the Save dialog proposing suggested (a full path) and
+	// returns the chosen path; "" without error when the user cancelled.
+	Save(title, suggested string) (string, error)
+	// Reveal opens Explorer with path selected.
+	Reveal(path string) error
+}
+
+// ErrUnsupported is returned on platforms without native dialogs.
+var ErrUnsupported = errors.New("native file dialogs are only available on Windows")

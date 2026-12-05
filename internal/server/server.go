@@ -1,0 +1,282 @@
+// Package server is the local HTTP server behind the web interface
+// (SPEC-webui sections 2–5): static files, a token-protected JSON API,
+// file handles, jobs and the process lifecycle.
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/phsc84/desksafe/internal/dialog"
+)
+
+// Options configure a Server.
+type Options struct {
+	Dialogs dialog.Dialogs
+	Assets  fs.FS // the web interface; must contain index.html
+	// TempRoot is where the folder for dropped files is created
+	// (default os.TempDir()).
+	TempRoot string
+	// DefaultFolder is where Save dialogs start for dropped files
+	// (default: the user's Documents folder, DND-2).
+	DefaultFolder string
+	// Version is reported to the page (shown in the sidebar).
+	Version string
+	// IdleTimeout ends the server when no request arrived for this long
+	// (AR-5, default 3 min). ByeGrace is how long a page that said goodbye
+	// has to come back, e.g. after a reload (default 10 s).
+	IdleTimeout, ByeGrace time.Duration
+}
+
+// Server is one instance of the local server.
+type Server struct {
+	opts    Options
+	token   string
+	ln      net.Listener
+	host    string // "127.0.0.1:<port>", the only accepted Host (SEC-3)
+	origin  string // "http://" + host (SEC-4)
+	tempDir string
+	http    *http.Server
+	pdf     pdfOps
+
+	mu       sync.Mutex
+	files    map[string]*file
+	job      *job
+	jobs     map[string]*job
+	lastSeen time.Time
+	byeAt    time.Time
+
+	done     chan struct{}
+	doneOnce sync.Once
+}
+
+// New listens on 127.0.0.1 with a random port (SEC-1) and prepares the
+// session token and the temp folder.
+func New(opts Options) (*Server, error) {
+	if opts.Dialogs == nil || opts.Assets == nil {
+		return nil, errors.New("server: Dialogs and Assets are required")
+	}
+	if opts.TempRoot == "" {
+		opts.TempRoot = os.TempDir()
+	}
+	if opts.DefaultFolder == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			opts.DefaultFolder = filepath.Join(home, "Documents")
+		}
+	}
+	if opts.IdleTimeout == 0 {
+		opts.IdleTimeout = 3 * time.Minute
+	}
+	if opts.ByeGrace == 0 {
+		opts.ByeGrace = 10 * time.Second
+	}
+	removeStaleTempDirs(opts.TempRoot, 24*time.Hour) // DND-3
+
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return nil, fmt.Errorf("starting the local server failed: %w", err)
+	}
+	tmp, err := os.MkdirTemp(opts.TempRoot, tempPrefix+"*")
+	if err != nil {
+		ln.Close()
+		return nil, err
+	}
+	s := &Server{
+		opts:     opts,
+		token:    randomHex(32),
+		ln:       ln,
+		host:     ln.Addr().String(),
+		tempDir:  tmp,
+		pdf:      realPDF{},
+		files:    map[string]*file{},
+		jobs:     map[string]*job{},
+		lastSeen: time.Now(),
+		done:     make(chan struct{}),
+	}
+	s.origin = "http://" + s.host
+	s.http = &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	return s, nil
+}
+
+// URL is the address to open: the token travels in the fragment, which
+// browsers never send to the server (AR-3).
+func (s *Server) URL() string { return s.origin + "/#t=" + s.token }
+
+// Done is closed when the server decided to end (quit, window closed,
+// idle).
+func (s *Server) Done() <-chan struct{} { return s.done }
+
+// Serve runs until Done, then shuts down and removes the temp folder.
+func (s *Server) Serve() error {
+	go s.watch()
+	errc := make(chan error, 1)
+	go func() { errc <- s.http.Serve(s.ln) }()
+	select {
+	case err := <-errc:
+		s.cleanup()
+		return err
+	case <-s.done:
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	s.http.Shutdown(ctx) //nolint:errcheck
+	s.cleanup()
+	return nil
+}
+
+// Stop ends the server (e.g. when the browser couldn't be opened).
+func (s *Server) Stop() { s.stop() }
+
+func (s *Server) stop() { s.doneOnce.Do(func() { close(s.done) }) }
+
+func (s *Server) cleanup() { os.RemoveAll(s.tempDir) }
+
+// watch ends the server when the page has gone (AR-5). It never ends it
+// while a job runs.
+func (s *Server) watch() {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.done:
+			return
+		case now := <-t.C:
+			s.mu.Lock()
+			running := s.job != nil && s.job.State == stateRunning
+			gone := !s.byeAt.IsZero() && now.Sub(s.byeAt) > s.opts.ByeGrace && !s.lastSeen.After(s.byeAt)
+			idle := now.Sub(s.lastSeen) > s.opts.IdleTimeout
+			s.mu.Unlock()
+			if !running && (gone || idle) {
+				s.stop()
+				return
+			}
+		}
+	}
+}
+
+// --- HTTP -----------------------------------------------------------------------
+
+// Handler returns the server's handler with the security checks of
+// SPEC-webui section 4 in front of everything.
+func (s *Server) Handler() http.Handler {
+	api := http.NewServeMux()
+	api.HandleFunc("POST /api/dialog/open", s.handleDialogOpen)
+	api.HandleFunc("POST /api/dialog/save", s.handleDialogSave)
+	api.HandleFunc("POST /api/upload", s.handleUpload)
+	api.HandleFunc("POST /api/jobs", s.handleStartJob)
+	api.HandleFunc("GET /api/jobs/{id}", s.handleJob)
+	api.HandleFunc("POST /api/reveal", s.handleReveal)
+	api.HandleFunc("POST /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, http.StatusOK, s.status()) })
+	api.HandleFunc("POST /api/bye", s.handleBye)
+	api.HandleFunc("POST /api/quit", s.handleQuit)
+	static := http.FileServerFS(s.opts.Assets)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != s.host { // SEC-3: DNS rebinding
+			http.Error(w, "misdirected request", http.StatusMisdirectedRequest)
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" && o != s.origin { // SEC-4
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Cache-Control", "no-store")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			got := r.Header.Get("X-DeskSafe-Token") // SEC-2
+			if subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) != 1 {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			s.seen()
+			api.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Security-Policy", csp) // SEC-5
+		w.Header().Set("X-Frame-Options", "DENY")
+		static.ServeHTTP(w, r)
+	})
+}
+
+const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
+	"connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+func (s *Server) seen() {
+	s.mu.Lock()
+	s.lastSeen = time.Now()
+	s.mu.Unlock()
+}
+
+func (s *Server) handleBye(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	s.byeAt = time.Now()
+	s.mu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleQuit(w http.ResponseWriter, r *http.Request) {
+	if s.busy() {
+		writeError(w, http.StatusConflict, "An operation is still running.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+	go func() { time.Sleep(100 * time.Millisecond); s.stop() }()
+}
+
+func (s *Server) busy() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.job != nil && s.job.State == stateRunning
+}
+
+// status is the answer to a ping: whether a job runs, so every open page
+// can show the busy state (UI-6).
+func (s *Server) status() map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := map[string]any{"busy": false, "version": s.opts.Version}
+	if s.job != nil && s.job.State == stateRunning {
+		st["busy"], st["job"] = true, s.job.ID
+	}
+	return st
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err) // crypto/rand never fails on supported platforms
+	}
+	return hex.EncodeToString(b)
+}
+
+const tempPrefix = "desksafe-"
+
+// removeStaleTempDirs deletes temp folders of instances that didn't clean
+// up (crash, power loss).
+func removeStaleTempDirs(root string, age time.Duration) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), tempPrefix) {
+			continue
+		}
+		if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > age {
+			os.RemoveAll(filepath.Join(root, e.Name()))
+		}
+	}
+}

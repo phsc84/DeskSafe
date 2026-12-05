@@ -1,0 +1,188 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/phsc84/desksafe/internal/fsutil"
+	"github.com/phsc84/desksafe/internal/pdf"
+)
+
+// pdfOps is the part of internal/pdf the jobs use; tests may slow it down.
+type pdfOps interface {
+	PageCount(ctx context.Context, in string) (int, error)
+	Merge(ctx context.Context, inputs []string, out string) error
+	Rearrange(ctx context.Context, in, out string, pages []int) error
+	Compress(ctx context.Context, in, out string, level pdf.Level) (pdf.CompressStats, error)
+}
+
+type realPDF struct{}
+
+func (realPDF) PageCount(ctx context.Context, in string) (int, error) { return pdf.PageCount(ctx, in) }
+func (realPDF) Merge(ctx context.Context, in []string, out string) error {
+	return pdf.Merge(ctx, in, out)
+}
+func (realPDF) Rearrange(ctx context.Context, in, out string, pages []int) error {
+	return pdf.Rearrange(ctx, in, out, pages)
+}
+func (realPDF) Compress(ctx context.Context, in, out string, l pdf.Level) (pdf.CompressStats, error) {
+	return pdf.Compress(ctx, in, out, l)
+}
+
+const (
+	stateRunning = "running"
+	stateDone    = "done"
+	stateFailed  = "failed"
+)
+
+// job is a running or finished operation (API-1).
+type job struct {
+	ID     string         `json:"id"`
+	Tool   string         `json:"tool"`
+	State  string         `json:"state"`
+	Output *file          `json:"output"`
+	Result map[string]any `json:"result,omitempty"`
+	Error  string         `json:"error,omitempty"`
+	Millis int64          `json:"ms"`
+}
+
+type jobRequest struct {
+	Tool    string   `json:"tool"`
+	Inputs  []string `json:"inputs"`
+	Output  string   `json:"output"`
+	Options struct {
+		Pages []int  `json:"pages,omitempty"` // rearrange
+		Level string `json:"level,omitempty"` // compress
+	} `json:"options"`
+}
+
+func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
+	var req jobRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	run, status, msg := s.prepareJob(req)
+	if run == nil {
+		writeError(w, status, msg)
+		return
+	}
+	out, _ := s.lookup(req.Output)
+
+	s.mu.Lock()
+	if s.job != nil && s.job.State == stateRunning {
+		s.mu.Unlock()
+		writeError(w, http.StatusConflict, "An operation is already running.")
+		return
+	}
+	j := &job{ID: randomHex(8), Tool: req.Tool, State: stateRunning, Output: out}
+	s.job, s.jobs[j.ID] = j, j
+	started := j.snapshot()
+	s.mu.Unlock()
+
+	go func() {
+		start := time.Now()
+		result, err := run(context.Background())
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		j.Millis = time.Since(start).Milliseconds()
+		if err != nil {
+			j.State, j.Error = stateFailed, err.Error()
+			return
+		}
+		j.State, j.Result = stateDone, result
+		s.lastSeen = time.Now() // a long job keeps the window's claim alive
+	}()
+	writeJSON(w, http.StatusAccepted, started)
+}
+
+func (s *Server) handleJob(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	j, ok := s.jobs[r.PathValue("id")]
+	var snap job
+	if ok {
+		snap = j.snapshot()
+	}
+	s.mu.Unlock()
+	if !ok {
+		writeError(w, http.StatusNotFound, "Unknown operation.")
+		return
+	}
+	writeJSON(w, http.StatusOK, snap)
+}
+
+func (j *job) snapshot() job { return *j }
+
+// prepareJob validates a request and returns the function that runs it,
+// or the status and message to refuse it with.
+func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]any, error), int, string) {
+	out, ok := s.lookup(req.Output)
+	if !ok || !out.output {
+		return nil, http.StatusBadRequest, "Choose where to save the result first."
+	}
+	if len(req.Inputs) == 0 {
+		return nil, http.StatusBadRequest, "No input file."
+	}
+	inputs := make([]string, len(req.Inputs))
+	for i, h := range req.Inputs {
+		in, ok := s.lookup(h)
+		if !ok || in.output {
+			return nil, http.StatusBadRequest, "Unknown input file."
+		}
+		if fsutil.SameFile(in.path, out.path) { // API-3
+			return nil, http.StatusBadRequest, "Choose another file name: the original can't be overwritten."
+		}
+		inputs[i] = in.path
+	}
+	dst := out.path
+	write := func(f func(tmp string) error) error { return fsutil.WriteAtomic(dst, true, f) } // API-2
+
+	switch req.Tool {
+	case "merge":
+		if len(inputs) < 2 {
+			return nil, http.StatusBadRequest, "Add at least two PDF files to merge."
+		}
+		return func(ctx context.Context) (map[string]any, error) {
+			err := write(func(tmp string) error { return s.pdf.Merge(ctx, inputs, tmp) })
+			return map[string]any{"files": len(inputs)}, err
+		}, 0, ""
+	case "rearrange":
+		if len(inputs) != 1 {
+			return nil, http.StatusBadRequest, "Exactly one input file is needed."
+		}
+		pages := req.Options.Pages
+		return func(ctx context.Context) (map[string]any, error) {
+			err := write(func(tmp string) error { return s.pdf.Rearrange(ctx, inputs[0], tmp, pages) })
+			return map[string]any{"pages": len(pages)}, err
+		}, 0, ""
+	case "compress":
+		if len(inputs) != 1 {
+			return nil, http.StatusBadRequest, "Exactly one input file is needed."
+		}
+		level, err := pdf.ParseLevel(req.Options.Level)
+		if err != nil {
+			return nil, http.StatusBadRequest, "Unknown compression level."
+		}
+		return func(ctx context.Context) (map[string]any, error) {
+			var st pdf.CompressStats
+			err := write(func(tmp string) (err error) {
+				st, err = s.pdf.Compress(ctx, inputs[0], tmp, level)
+				return err
+			})
+			return map[string]any{
+				"before": size(inputs[0]), "after": size(dst),
+				"seen": st.ImagesSeen, "rewritten": st.ImagesRewritten,
+			}, err
+		}, 0, ""
+	}
+	return nil, http.StatusBadRequest, "Unknown tool."
+}
+
+func size(path string) int64 {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	return fi.Size()
+}

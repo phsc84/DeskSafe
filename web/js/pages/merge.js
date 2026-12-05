@@ -1,0 +1,86 @@
+// Merge page (SPEC-webui 6.1; behavior as SPEC-gui MG-1 to MG-6).
+
+import * as api from "../api.js";
+import * as L from "../lists.js";
+import { Table } from "../table.js";
+import { Page, folderOf } from "./base.js";
+import { S } from "../strings.js";
+import { size, plural, count, duration } from "../format.js";
+
+export class MergePage extends Page {
+  constructor(app) {
+    super(app, "merge");
+    this.files = [];
+    this.hint = this.el.querySelector("[data-hint]");
+    this.table = new Table(this.el.querySelector("[data-table]"), {
+      name: S.tableFiles,
+      columns: [
+        { title: S.colNumber, width: 40, num: true },
+        { title: S.colFile, width: 230 },
+        { title: S.colPages, width: 64, num: true },
+        { title: S.colSize, width: 80, num: true },
+        { title: S.colFolder, muted: true },
+      ],
+      cells: (f, i) => [String(i + 1), f.name, count(f.pages), size(f.size), folderOf(f)],
+      tip: (f) => (f.folder ? `${f.folder}\\${f.name}` : f.name),
+      onChange: () => this.update(),
+    });
+    this.actions = {
+      add: this.add, up: () => this.edit(L.moveUp), down: () => this.edit(L.moveDown),
+      remove: () => this.edit((it, sel) => [L.remove(it, sel), []]),
+      clear: () => this.edit(() => [[], []]), run: this.merge,
+    };
+    this.update();
+  }
+
+  openAction() { return "add"; }
+  primaryAction() { return "run"; }
+
+  edit(f) {
+    const [files, sel] = f(this.files, this.table.selection());
+    this.files = files;
+    this.table.set(files, sel);
+    this.update();
+  }
+
+  update() {
+    const n = this.files.length, sel = this.table.selection().length > 0;
+    this.hint.hidden = n > 0;
+    this.table.host.hidden = n === 0;
+    const pages = this.files.reduce((a, f) => a + f.pages, 0);
+    this.info.textContent = n ? S.infoMerge(plural(n, S.unitFile), plural(pages, S.unitPage)) : "";
+    this.enable({ add: true, up: sel, down: sel, remove: sel, clear: n > 0, run: n >= 2 }); // MG-4
+  }
+
+  /** Appends readable files; names the unreadable ones (MG-2). */
+  addFiles(infos, failed = []) {
+    for (const f of infos) (f.error ? failed.push({ name: f.name, error: f.error }) : this.files.push(f));
+    this.table.set(this.files, this.table.selection());
+    this.update();
+    if (failed.length) {
+      this.result.error(S.failSkipped(plural(failed.length, S.unitFile), failed.length === 1),
+        failed.map((f) => `${f.name}: ${f.error}`).join("\n"));
+    } else this.result.clear();
+  }
+
+  async add() {
+    const r = await this.dialog(() => api.openDialog(S.titleAdd, true));
+    if (r) this.addFiles(r.files);
+  }
+
+  async drop(files) {
+    const [ok, bad] = await this.uploadAll(files);
+    this.addFiles(ok, bad);
+  }
+
+  merge() {
+    const files = this.files;
+    if (files.length < 2) return;
+    this.runJob({
+      saveTitle: S.titleSaveMerged, near: files[0].handle, save: { name: "merged.pdf" },
+      request: { tool: "merge", inputs: files.map((f) => f.handle) },
+      running: S.runMerge, failText: S.failMerge,
+      done: (j) => S.doneMerge(plural(files.length, S.unitFile), j.output.name, duration(j.ms)),
+    });
+  }
+}

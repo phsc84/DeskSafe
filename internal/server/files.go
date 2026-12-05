@@ -1,0 +1,216 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/phsc84/desksafe/internal/fsutil"
+)
+
+// file is a file the page may refer to by handle (SEC-6).
+type file struct {
+	Handle string `json:"handle"`
+	Name   string `json:"name"`
+	// Folder is shown to the user; empty for dropped files (DND-2).
+	Folder string `json:"folder"`
+	Size   int64  `json:"size,omitempty"`
+	Pages  int    `json:"pages,omitempty"`
+	Error  string `json:"error,omitempty"`
+
+	path     string // never sent to the page
+	output   bool   // chosen in a Save dialog
+	uploaded bool   // dropped onto the page
+}
+
+const maxUpload = 2 << 30 // SEC-7
+
+func (s *Server) register(f *file) *file {
+	f.Handle = randomHex(16)
+	s.mu.Lock()
+	s.files[f.Handle] = f
+	s.mu.Unlock()
+	return f
+}
+
+func (s *Server) lookup(handle string) (*file, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, ok := s.files[handle]
+	return f, ok
+}
+
+// inspect fills size and page count of an input file.
+func (s *Server) inspect(f *file) *file {
+	if fi, err := os.Stat(f.path); err == nil {
+		f.Size = fi.Size()
+	}
+	n, err := s.pdf.PageCount(context.Background(), f.path)
+	if err != nil {
+		f.Error = err.Error()
+	} else {
+		f.Pages = n
+	}
+	return f
+}
+
+// --- dialogs -------------------------------------------------------------------
+
+func (s *Server) handleDialogOpen(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Title    string `json:"title"`
+		Multiple bool   `json:"multiple"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	paths, err := s.opts.Dialogs.Open(orDefault(req.Title, "Open PDF"), req.Multiple)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if len(paths) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"cancelled": true})
+		return
+	}
+	files := make([]*file, 0, len(paths))
+	for _, p := range paths {
+		files = append(files, s.register(s.inspect(&file{path: p, Name: filepath.Base(p), Folder: filepath.Dir(p)})))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"files": files})
+}
+
+func (s *Server) handleDialogSave(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Title string `json:"title"`
+		// Near is the input the proposal is based on: its folder, and its
+		// name plus Suffix unless Name is given.
+		Near   string `json:"near"`
+		Name   string `json:"name"`
+		Suffix string `json:"suffix"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	near, ok := s.lookup(req.Near)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "Unknown file.")
+		return
+	}
+	folder := near.Folder
+	if near.uploaded || folder == "" {
+		folder = s.opts.DefaultFolder // DND-2
+	}
+	name := req.Name
+	if name == "" {
+		name = fsutil.SiblingName(near.Name, orDefault(req.Suffix, "new"))
+	}
+	path, err := s.opts.Dialogs.Save(orDefault(req.Title, "Save PDF"), filepath.Join(folder, name))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if path == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"cancelled": true})
+		return
+	}
+	out := s.register(&file{path: path, Name: filepath.Base(path), Folder: filepath.Dir(path), output: true})
+	writeJSON(w, http.StatusOK, map[string]any{"output": out})
+}
+
+func (s *Server) handleReveal(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Handle string `json:"handle"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	f, ok := s.lookup(req.Handle)
+	if !ok || f.uploaded {
+		writeError(w, http.StatusBadRequest, "Unknown file.")
+		return
+	}
+	if err := s.opts.Dialogs.Reveal(f.path); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- drop ------------------------------------------------------------------------
+
+// handleUpload stores a dropped PDF in the instance's temp folder (DND-1).
+func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
+	name, err := url.PathUnescape(r.Header.Get("X-File-Name"))
+	name = filepath.Base(strings.ReplaceAll(name, `\`, "/"))
+	if err != nil || name == "" || name == "." || name == "/" {
+		writeError(w, http.StatusBadRequest, "The file name is missing.")
+		return
+	}
+	if !strings.EqualFold(filepath.Ext(name), ".pdf") {
+		writeError(w, http.StatusUnsupportedMediaType, "Only PDF files can be dropped here.")
+		return
+	}
+	dir, err := os.MkdirTemp(s.tempDir, "u") // own folder keeps the original name
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	path := filepath.Join(dir, name)
+	dst, err := os.Create(path)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	_, err = io.Copy(dst, http.MaxBytesReader(w, r.Body, maxUpload)) // streamed (PERF-3)
+	if cerr := dst.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.RemoveAll(dir)
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeError(w, http.StatusRequestEntityTooLarge, "The file is larger than 2 GB.")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "The file couldn't be received.")
+		return
+	}
+	f := s.register(s.inspect(&file{path: path, Name: name, uploaded: true}))
+	writeJSON(w, http.StatusOK, f)
+}
+
+// --- JSON helpers -------------------------------------------------------------------
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "Invalid request.")
+		return false
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v) //nolint:errcheck
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func orDefault(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}

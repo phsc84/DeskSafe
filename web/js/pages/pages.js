@@ -1,0 +1,117 @@
+// Sort and delete pages (SPEC-webui 6.2; behavior as SPEC-gui PG-1 to PG-7).
+
+import * as api from "../api.js";
+import * as L from "../lists.js";
+import { Table } from "../table.js";
+import { Page, showPath } from "./base.js";
+import { S } from "../strings.js";
+import { size, plural, duration } from "../format.js";
+
+const original = (n) => Array.from({ length: n }, (_, i) => i + 1);
+
+export class PagesPage extends Page {
+  constructor(app) {
+    super(app, "pages");
+    this.file = null;
+    this.order = [];
+    this.hint = this.el.querySelector("[data-hint]");
+    this.fileName = this.el.querySelector("[data-file-name]");
+    this.filePath = this.el.querySelector("[data-file-path]");
+    this.table = new Table(this.el.querySelector("[data-table]"), {
+      name: S.tablePages,
+      columns: [
+        { title: S.colPosition, width: 80, num: true },
+        { title: S.colPage, width: 120 },
+        { title: S.colChange, muted: true },
+      ],
+      cells: (p, i) => [String(i + 1), S.pageCell(p), this.marks[i] ? S.moved : ""],
+      onChange: () => this.update(),
+    });
+    this.marks = [];
+    this.actions = {
+      open: this.open, up: () => this.edit(L.moveUp), down: () => this.edit(L.moveDown),
+      top: () => this.edit(L.moveTop), bottom: () => this.edit(L.moveBottom),
+      reverse: () => this.edit((o) => [o.slice().reverse(), []]),
+      remove: this.deletePages, reset: () => this.edit(() => [original(this.file.pages), []]),
+      run: this.save,
+    };
+    this.update();
+  }
+
+  openAction() { return "open"; }
+  primaryAction() { return "run"; }
+
+  edit(f) {
+    const [order, sel] = f(this.order, this.table.selection());
+    this.order = order;
+    this.marks = L.movedMarks(order); // PG-2
+    this.table.set(order, sel);
+    this.update();
+  }
+
+  update() {
+    const open = !!this.file, n = this.order.length, sel = this.table.selection().length > 0;
+    this.hint.hidden = open;
+    this.table.host.hidden = !open;
+    if (open) {
+      this.fileName.textContent = S.fileLine(this.file.name, plural(this.file.pages, S.unitPage), size(this.file.size));
+      showPath(this.filePath, this.file);
+      const deleted = this.file.pages - n;
+      const reordered = this.marks.some(Boolean);
+      this.info.textContent = S.infoPages(n, this.file.pages) + (deleted ? S.infoDeleted(deleted) : "") +
+        (reordered ? S.infoReordered : "") + (!deleted && !reordered ? S.infoUnchanged : ""); // PG-7
+    } else {
+      this.fileName.textContent = S.noFile;
+      showPath(this.filePath, null);
+      this.info.textContent = "";
+    }
+    const changed = open && (n !== this.file.pages || this.marks.some(Boolean));
+    this.enable({ // PG-5
+      open: true, up: sel, down: sel, top: sel, bottom: sel, remove: sel,
+      reverse: n > 1, reset: changed, run: open,
+    });
+  }
+
+  /** Shows a file; one that can't be read leaves the current one (PG-1). */
+  load(info) {
+    if (info.error) {
+      this.result.error(S.failOpen(info.name), info.error);
+      return;
+    }
+    this.file = info;
+    this.order = original(info.pages);
+    this.marks = L.movedMarks(this.order);
+    this.table.set(this.order, []);
+    this.result.clear();
+    this.update();
+  }
+
+  async open() {
+    const r = await this.dialog(() => api.openDialog(S.titleOpen, false));
+    if (r) this.load(r.files[0]);
+  }
+
+  async drop(files) {
+    const [ok, bad] = await this.uploadAll(files.slice(0, 1));
+    if (ok.length) this.load(ok[0]);
+    else if (bad.length) this.result.error(S.failOpen(bad[0].name), bad[0].error);
+  }
+
+  deletePages() {
+    const sel = this.table.selection();
+    if (!sel.length) return;
+    if (sel.length >= this.order.length) return this.result.error(S.failLastPage); // PG-4
+    this.edit((o, s) => [L.remove(o, s), []]);
+  }
+
+  save() {
+    if (!this.file) return;
+    const pages = this.order.slice();
+    this.runJob({
+      saveTitle: S.titleSaveEdited, near: this.file.handle, save: { suffix: "edited" },
+      request: { tool: "rearrange", inputs: [this.file.handle], options: { pages } },
+      running: S.runSave, failText: S.failSave,
+      done: (j) => S.doneSave(j.output.name, plural(pages.length, S.unitPage), duration(j.ms)),
+    });
+  }
+}

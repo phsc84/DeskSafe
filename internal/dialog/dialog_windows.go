@@ -1,0 +1,258 @@
+//go:build windows
+
+package dialog
+
+// The COM code follows RestoreSafe's internal/gui/win32/folder.go
+// (github.com/phsc84/RestoreSafe, commit 45e02c5), extended for Open and
+// Save dialogs with file types.
+
+import (
+	"fmt"
+	"path/filepath"
+	"runtime"
+	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+var (
+	ole32                           = windows.NewLazySystemDLL("ole32.dll")
+	shell32                         = windows.NewLazySystemDLL("shell32.dll")
+	user32                          = windows.NewLazySystemDLL("user32.dll")
+	procCoInitializeEx              = ole32.NewProc("CoInitializeEx")
+	procCoCreateInstance            = ole32.NewProc("CoCreateInstance")
+	procCoTaskMemFree               = ole32.NewProc("CoTaskMemFree")
+	procSHCreateItemFromParsingName = shell32.NewProc("SHCreateItemFromParsingName")
+	procGetForegroundWindow         = user32.NewProc("GetForegroundWindow")
+
+	clsidFileOpenDialog = windows.GUID{Data1: 0xDC1C5A9C, Data2: 0xE88A, Data3: 0x4DDE, Data4: [8]byte{0xA5, 0xA1, 0x60, 0xF8, 0x2A, 0x20, 0xAE, 0xF7}}
+	iidIFileOpenDialog  = windows.GUID{Data1: 0xD57C7288, Data2: 0xD4AD, Data3: 0x4768, Data4: [8]byte{0xBE, 0x02, 0x9D, 0x96, 0x95, 0x32, 0xD9, 0x60}}
+	clsidFileSaveDialog = windows.GUID{Data1: 0xC0B4E2F3, Data2: 0xBA21, Data3: 0x4773, Data4: [8]byte{0x8D, 0xBA, 0x33, 0x5E, 0xC9, 0x46, 0xEB, 0x8B}}
+	iidIFileSaveDialog  = windows.GUID{Data1: 0x84BCCD23, Data2: 0x5FDE, Data3: 0x4CDB, Data4: [8]byte{0xAE, 0xA4, 0xAF, 0x64, 0xB8, 0x3D, 0x78, 0xAB}}
+	iidIShellItem       = windows.GUID{Data1: 0x43826D1E, Data2: 0xE718, Data3: 0x42EE, Data4: [8]byte{0xBC, 0x55, 0xA1, 0xE2, 0x61, 0xC3, 0x7B, 0xFE}}
+)
+
+const (
+	coinitApartmentThreaded = 0x2
+	coinitDisableOLE1DDE    = 0x4
+	clsctxInprocServer      = 0x1
+	sFalse                  = 1
+	hresultCancelled        = 0x800704C7 // HRESULT_FROM_WIN32(ERROR_CANCELLED)
+	sigdnFileSysPath        = 0x80058000
+
+	fosOverwritePrompt  = 0x00000002
+	fosStrictFileTypes  = 0x00000004
+	fosNoChangeDir      = 0x00000008
+	fosForceFileSystem  = 0x00000040
+	fosAllowMultiSelect = 0x00000200
+	fosPathMustExist    = 0x00000800
+	fosFileMustExist    = 0x00001000
+
+	// Vtable indexes: IUnknown 0-2, IModalWindow 3, IFileDialog 4-26,
+	// IFileOpenDialog 27-28; IShellItem; IShellItemArray.
+	vtRelease             = 2
+	vtShow                = 3
+	vtSetFileTypes        = 4
+	vtSetFileTypeIndex    = 5
+	vtSetOptions          = 9
+	vtGetOptions          = 10
+	vtSetFolder           = 12
+	vtSetFileName         = 15
+	vtSetTitle            = 17
+	vtGetResult           = 20
+	vtSetDefaultExtension = 22
+	vtGetResults          = 27
+	vtItemGetDisplayName  = 5
+	vtArrayGetCount       = 7
+	vtArrayGetItemAt      = 8
+)
+
+// fileTypes is the type list of every dialog (DLG-3).
+var fileTypes = [][2]string{{"PDF files (*.pdf)", "*.pdf"}, {"All files (*.*)", "*.*"}}
+
+// native shows the dialogs on one dedicated COM thread (DLG-1).
+type native struct {
+	requests chan func()
+}
+
+// New starts the dialog thread.
+func New() Dialogs {
+	n := &native{requests: make(chan func())}
+	ready := make(chan struct{})
+	go func() {
+		runtime.LockOSThread() // COM apartment and dialogs belong to this thread
+		procCoInitializeEx.Call(0, coinitApartmentThreaded|coinitDisableOLE1DDE)
+		close(ready)
+		for f := range n.requests {
+			f()
+		}
+	}()
+	<-ready
+	return n
+}
+
+// run executes f on the dialog thread and waits for it; dialogs are
+// serialized because the channel is unbuffered.
+func (n *native) run(f func()) {
+	done := make(chan struct{})
+	n.requests <- func() { f(); close(done) }
+	<-done
+}
+
+func (n *native) Open(title string, multiple bool) (paths []string, err error) {
+	n.run(func() { paths, err = openFiles(title, multiple) })
+	return paths, err
+}
+
+func (n *native) Save(title, suggested string) (path string, err error) {
+	n.run(func() { path, err = saveFile(title, suggested) })
+	return path, err
+}
+
+func (n *native) Reveal(path string) error {
+	return windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), windows.StringToUTF16Ptr("explorer.exe"),
+		windows.StringToUTF16Ptr(`/select,"`+path+`"`), nil, windows.SW_SHOWNORMAL)
+}
+
+// ShowError shows a message box, for errors before the interface is up.
+func ShowError(title, message string) {
+	windows.MessageBox(0, windows.StringToUTF16Ptr(message), windows.StringToUTF16Ptr(title), windows.MB_OK|windows.MB_ICONERROR) //nolint:errcheck
+}
+
+// --- COM ---------------------------------------------------------------------
+
+type comObject uintptr
+
+// call calls vtable method index. uintptrescapes keeps objects passed as
+// uintptr(unsafe.Pointer(&x)) alive until the call returns.
+//
+//go:uintptrescapes
+func (o comObject) call(index int, args ...uintptr) uintptr {
+	obj := *(*unsafe.Pointer)(unsafe.Pointer(&o))
+	vtbl := *(**[32]uintptr)(obj)
+	r, _, _ := syscall.SyscallN(vtbl[index], append([]uintptr{uintptr(o)}, args...)...)
+	return r
+}
+
+func (o comObject) release() {
+	if o != 0 {
+		o.call(vtRelease)
+	}
+}
+
+type filterSpec struct{ name, spec *uint16 }
+
+func utf16(s string) *uint16 { return windows.StringToUTF16Ptr(s) }
+
+func create(clsid, iid *windows.GUID) (comObject, error) {
+	var d comObject
+	hr, _, _ := procCoCreateInstance.Call(uintptr(unsafe.Pointer(clsid)), 0, clsctxInprocServer,
+		uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&d)))
+	if hr != 0 {
+		return 0, fmt.Errorf("creating the file dialog failed: 0x%08X", uint32(hr))
+	}
+	return d, nil
+}
+
+func prepare(d comObject, title string, options uint32, folder string) {
+	var opts uint32
+	d.call(vtGetOptions, uintptr(unsafe.Pointer(&opts)))
+	d.call(vtSetOptions, uintptr(opts|options|fosForceFileSystem|fosPathMustExist|fosNoChangeDir))
+	d.call(vtSetTitle, uintptr(unsafe.Pointer(utf16(title))))
+	specs := make([]filterSpec, len(fileTypes))
+	for i, t := range fileTypes {
+		specs[i] = filterSpec{utf16(t[0]), utf16(t[1])}
+	}
+	d.call(vtSetFileTypes, uintptr(len(specs)), uintptr(unsafe.Pointer(&specs[0])))
+	d.call(vtSetFileTypeIndex, 1)
+	runtime.KeepAlive(specs)
+	if folder != "" {
+		var item comObject
+		if hr, _, _ := procSHCreateItemFromParsingName.Call(uintptr(unsafe.Pointer(utf16(folder))), 0,
+			uintptr(unsafe.Pointer(&iidIShellItem)), uintptr(unsafe.Pointer(&item))); hr == 0 {
+			d.call(vtSetFolder, uintptr(item))
+			item.release()
+		}
+	}
+}
+
+// show shows the dialog owned by the foreground window, i.e. the browser
+// window that asked for it (DLG-2). ok is false when cancelled.
+func show(d comObject) (ok bool, err error) {
+	owner, _, _ := procGetForegroundWindow.Call()
+	switch hr := uint32(d.call(vtShow, owner)); hr {
+	case 0:
+		return true, nil
+	case hresultCancelled:
+		return false, nil
+	default:
+		return false, fmt.Errorf("the file dialog failed: 0x%08X", hr)
+	}
+}
+
+func itemPath(item comObject) (string, error) {
+	var name *uint16
+	if hr := item.call(vtItemGetDisplayName, sigdnFileSysPath, uintptr(unsafe.Pointer(&name))); hr != 0 {
+		return "", fmt.Errorf("reading the chosen file failed: 0x%08X", uint32(hr))
+	}
+	defer procCoTaskMemFree.Call(uintptr(unsafe.Pointer(name)))
+	return windows.UTF16PtrToString(name), nil
+}
+
+func openFiles(title string, multiple bool) ([]string, error) {
+	d, err := create(&clsidFileOpenDialog, &iidIFileOpenDialog)
+	if err != nil {
+		return nil, err
+	}
+	defer d.release()
+	opts := uint32(fosFileMustExist)
+	if multiple {
+		opts |= fosAllowMultiSelect
+	}
+	prepare(d, title, opts, "")
+	if ok, err := show(d); !ok || err != nil {
+		return nil, err
+	}
+	var arr comObject
+	if hr := d.call(vtGetResults, uintptr(unsafe.Pointer(&arr))); hr != 0 {
+		return nil, fmt.Errorf("reading the chosen files failed: 0x%08X", uint32(hr))
+	}
+	defer arr.release()
+	var n uint32
+	arr.call(vtArrayGetCount, uintptr(unsafe.Pointer(&n)))
+	paths := make([]string, 0, n)
+	for i := uint32(0); i < n; i++ {
+		var item comObject
+		if hr := arr.call(vtArrayGetItemAt, uintptr(i), uintptr(unsafe.Pointer(&item))); hr != 0 {
+			return nil, fmt.Errorf("reading the chosen files failed: 0x%08X", uint32(hr))
+		}
+		p, err := itemPath(item)
+		item.release()
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, p)
+	}
+	return paths, nil
+}
+
+func saveFile(title, suggested string) (string, error) {
+	d, err := create(&clsidFileSaveDialog, &iidIFileSaveDialog)
+	if err != nil {
+		return "", err
+	}
+	defer d.release()
+	prepare(d, title, fosOverwritePrompt|fosStrictFileTypes, filepath.Dir(suggested))
+	d.call(vtSetFileName, uintptr(unsafe.Pointer(utf16(filepath.Base(suggested)))))
+	d.call(vtSetDefaultExtension, uintptr(unsafe.Pointer(utf16("pdf"))))
+	if ok, err := show(d); !ok || err != nil {
+		return "", err
+	}
+	var item comObject
+	if hr := d.call(vtGetResult, uintptr(unsafe.Pointer(&item))); hr != 0 {
+		return "", fmt.Errorf("reading the chosen file failed: 0x%08X", uint32(hr))
+	}
+	defer item.release()
+	return itemPath(item)
+}

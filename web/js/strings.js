@@ -1,0 +1,48 @@
+// Every user-visible string the scripts produce (SPEC-webui UI-7). Static
+// texts are in index.html.
+
+export const S = {
+  folderDropped: "Dropped file",
+  pageCell: (n) => `Page ${n}`,
+  moved: "moved",
+  noFile: "No file open.",
+  fileLine: (name, pages, size) => `${name} · ${pages} · ${size}`,
+
+  infoMerge: (files, pages) => `${files} · ${pages}`,
+  infoPages: (n, total) => `${n} of ${total} pages`,
+  infoDeleted: (k) => ` · ${k} deleted`,
+  infoReordered: " · order changed",
+  infoUnchanged: " · unchanged",
+
+  colNumber: "#", colFile: "File", colPages: "Pages", colSize: "Size", colFolder: "Folder",
+  colPosition: "Position", colPage: "Page", colChange: "Change",
+  tableFiles: "Files to merge", tablePages: "Pages",
+
+  titleAdd: "Add PDF files", titleOpen: "Open PDF",
+  titleSaveMerged: "Save merged PDF", titleSaveEdited: "Save edited PDF", titleSaveCompressed: "Save compressed PDF",
+
+  runMerge: "Merging…", runSave: "Saving…", runCompress: "Compressing…", runOpen: "Reading…",
+  doneMerge: (files, name, dur) => `Merged ${files} into ${name} · ${dur}`,
+  doneSave: (name, pages, dur) => `Saved ${name} (${pages}) · ${dur}`,
+  doneCompress: (b, a, ch, k, n, dur) => `${b} → ${a} (${ch}) · ${k} of ${n} images re-encoded · ${dur}`,
+  doneNoGain: " · already well optimized",
+  showInExplorer: "Show in Explorer",
+
+  failMerge: "The PDFs couldn't be merged.",
+  failSave: "The PDF couldn't be saved.",
+  failCompress: "The PDF couldn't be compressed.",
+  failOpen: (name) => `${name} can't be read.`,
+  failSkipped: (files, one) => `${files} couldn't be read and ${one ? "was" : "were"} skipped.`,
+  failDrop: "Only PDF files can be dropped here.",
+  failLastPage: "At least one page must stay.",
+  failDialog: "The file dialog couldn't be shown.",
+  failGone: "DeskSafe isn't running any more.",
+  failBusyQuit: "An operation is still running. Quit when it has finished.",
+  details: "Hover for details",
+
+  unitFile: "file", unitPage: "page",
+
+  home: "All tools",
+  noMatch: (q) => `No tool matches "${q}".`,
+  dropOnHome: "Open a tool first, then drop the files on it.",
+};
