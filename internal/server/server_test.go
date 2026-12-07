@@ -338,9 +338,6 @@ func TestOneJobAtATimeAndLifecycle(t *testing.T) { // API-1, AR-5
 	if st := decode[map[string]any](t, f.do("POST", "/api/ping", nil)); st["busy"] != true {
 		t.Errorf("ping while busy: %v", st)
 	}
-	if w := f.do("POST", "/api/quit", nil); w.Code != 409 {
-		t.Errorf("quit while busy: %d", w.Code)
-	}
 
 	go f.s.watch()
 	f.do("POST", "/api/bye", nil)
@@ -356,6 +353,29 @@ func TestOneJobAtATimeAndLifecycle(t *testing.T) { // API-1, AR-5
 	case <-f.s.Done():
 	case <-time.After(3 * time.Second):
 		t.Fatal("did not stop after the page left")
+	}
+}
+
+func TestRevealSettings(t *testing.T) { // AR-8
+	f := newFixture(t)
+	if w := f.do("POST", "/api/settings/reveal", nil); w.Code != 404 {
+		t.Errorf("no settings path: %d, want 404", w.Code)
+	}
+	dir := filepath.Join(f.dir, "DeskSafe")
+	f.s.opts.SettingsPath = filepath.Join(dir, "settings.json")
+	if w := f.do("POST", "/api/settings/reveal", nil); w.Code != 404 {
+		t.Errorf("no folder yet: %d, want 404", w.Code)
+	}
+	os.Mkdir(dir, 0o755)
+	if w := f.do("POST", "/api/settings/reveal", nil); w.Code != 204 {
+		t.Errorf("folder only: %d, want 204", w.Code)
+	}
+	os.WriteFile(f.s.opts.SettingsPath, []byte("{}\n"), 0o644)
+	if w := f.do("POST", "/api/settings/reveal", nil); w.Code != 204 {
+		t.Errorf("file: %d, want 204", w.Code)
+	}
+	if want := []string{dir, f.s.opts.SettingsPath}; !slices.Equal(f.dlg.revealed, want) {
+		t.Errorf("revealed %v, want %v", f.dlg.revealed, want)
 	}
 }
 

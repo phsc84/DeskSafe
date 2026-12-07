@@ -37,7 +37,7 @@ export const S = {
   failLastPage: "At least one page must stay.",
   failDialog: "The file dialog couldn't be shown.",
   failGone: "DeskSafe isn't running any more.",
-  failBusyQuit: "An operation is still running. Quit when it has finished.",
+  failSettings: "The settings file couldn't be shown.",
   details: "Hover for details",
 
   unitFile: "file", unitPage: "page",

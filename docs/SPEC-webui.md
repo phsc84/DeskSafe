@@ -51,13 +51,14 @@
   - the page reports closing (`pagehide` → `fetch('/api/bye', {keepalive: true})`; not `sendBeacon`, which can't send the token header) and doesn't come back within 10 s (a reload comes back), or
   - no request has arrived for 3 minutes (the page sends `/api/ping` every 20 s; the margin covers background-tab timer throttling),
   
-  and in both cases no job is running. Before exiting, it deletes its temp folder (DND-3). The interface also offers **Quit**.
+  and in both cases no job is running. Before exiting, it deletes its temp folder (DND-3). There is no Quit command: closing the window is quitting.
 - **AR-6** A console window never appears (`-H windowsgui`). Start errors (e.g. no browser found) show in a native message box.
 - **AR-7** The app window opens where it was last closed:
   - The page reports its place (`screenX`, `screenY`, `outerWidth`, `outerHeight` in DIPs, and whether it is maximized: outer size ≥ `screen.avail*`) to `POST /api/window`, checked once a second because browsers have no move event, sent only on change, and once more on `pagehide` (`keepalive`) so a move in the last second isn't lost. While maximized it reports the last normal bounds with `maximized: true`.
   - The exe writes each report to `%LOCALAPPDATA%\DeskSafe\settings.json` at once (atomic write; not with `-no-browser`), not on exit: the exe outlives the window by up to 10 s (AR-5), and a start in that time would otherwise read the old place. Bounds within 2 DIP of the saved ones keep the saved ones (rounding at fractional scaling would otherwise grow the window each start).
   - On start: maximized → `--start-maximized` alone (Chrome and Edge ignore it next to size or position; un-maximizing then gives the browser's default bounds). Otherwise `--window-size`, plus `--window-position` only if a point on the title bar lies in a monitor's work area (converted to DIPs by the monitor's scale); otherwise the browser places the window.
   - A missing, unreadable or implausible file (size below 320 × 240 or above 16384, coordinates beyond ±100000) means the defaults; it never stops the start.
+- **AR-8** Transparency about local data: the sidebar foot offers **Settings file**, with the version below it. It shows `settings.json` selected in Explorer (`POST /api/settings/reveal`; the page never learns the path, SEC-6), or the `DeskSafe` folder while nothing has been saved yet. Its tooltip says what is stored: only the window's size and position, with the app window's browser profile in the same folder. Failures show in the current page's result line.
 
 ## 3. API
 
@@ -71,8 +72,9 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`. Returns `{job}`. |
 | `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). |
 | `POST /api/reveal` | Shows an output in Explorer (`explorer /select,`). Body: `{handle}`. |
-| `POST /api/ping`, `POST /api/bye`, `POST /api/quit` | Lifecycle (AR-5). |
+| `POST /api/ping`, `POST /api/bye` | Lifecycle (AR-5). |
 | `POST /api/window` | The window's place (AR-7). Body: `{x, y, width, height, maximized}`. `204`, or `400` for implausible values. |
+| `POST /api/settings/reveal` | Shows `settings.json` (or its folder, while nothing is saved) in Explorer (AR-8). `204`, or `404` when there is neither. |
 
 `FileInfo = {handle, name, folder, size, pages}`, where `folder` is shown to the user and `pages` is the PDF page count (0 if not a readable PDF, with `error`). `OutputInfo = {handle, name, folder}`.
 
@@ -117,7 +119,8 @@ The threat: other web pages in the user's browser, and other local processes, tr
 │   Sort and     │ Info line                             [[ Primary ]] │
 │   delete pages │ (ok) Result line                ‹Show in Explorer›  │
 │   Compress     │                                                     │
-│ Quit   0.4.0   │                                                     │
+│ Settings file  │                                                     │
+│ 0.4.0          │                                                     │
 └────────────────┴─────────────────────────────────────────────────────┘
 ```
 
@@ -200,8 +203,8 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 - Go unit tests of `internal/settings` (save/load, bad files, rounding) and `internal/launch` (window arguments, monitor check).
 - Existing tests of `internal/pdf` stay.
 - JS unit tests for list editing and formats (UI-8).
-- End-to-end: the real server with fake dialogs, driven by Playwright in headless Chrome (dashboard, search, breadcrumb, all three tools, keyboard, drop, reload, Quit). Done during development; not part of the repository because it needs a browser.
-- Manual checklist on Windows 11: start/quit, close window → process ends, second instance, window place restored (moved and resized, maximized, after unplugging a monitor) with Chrome and with Edge only, dialogs appear on top of the app window, drop, each tool, high contrast, 150 % scaling, keyboard-only operation.
+- End-to-end: the real server with fake dialogs, driven by Playwright in headless Chrome (dashboard, search, breadcrumb, all three tools, keyboard, drop, reload). Done during development; not part of the repository because it needs a browser.
+- Manual checklist on Windows 11: start, close window → process ends, second instance, window place restored (moved and resized, maximized, after unplugging a monitor) with Chrome and with Edge only, dialogs appear on top of the app window, drop, each tool, high contrast, 150 % scaling, keyboard-only operation.
 
 ## 10. Decisions
 

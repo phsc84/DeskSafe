@@ -52,6 +52,7 @@ The window opens where you last closed it: size, position and maximized
 state are kept in `%LOCALAPPDATA%\DeskSafe\settings.json`. The browser runs
 the window with its own profile in `%LOCALAPPDATA%\DeskSafe\Chrome` or
 `…\Edge`. Deleting the folder resets all of it; nothing else is stored.
+**Settings file** at the bottom of the sidebar shows the file in Explorer.
 
 ## Build
 

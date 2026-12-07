@@ -143,6 +143,28 @@ func (s *Server) handleReveal(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleRevealSettings shows the settings file in Explorer (AR-8), or its
+// folder while nothing has been saved yet. The page never learns the path.
+func (s *Server) handleRevealSettings(w http.ResponseWriter, r *http.Request) {
+	target := s.opts.SettingsPath
+	if target == "" {
+		writeError(w, http.StatusNotFound, "There is no settings file.")
+		return
+	}
+	if _, err := os.Stat(target); err != nil {
+		target = filepath.Dir(target)
+		if _, err := os.Stat(target); err != nil {
+			writeError(w, http.StatusNotFound, "Nothing has been saved yet.")
+			return
+		}
+	}
+	if err := s.opts.Dialogs.Reveal(target); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // --- drop ------------------------------------------------------------------------
 
 // handleUpload stores a dropped PDF in the instance's temp folder (DND-1).

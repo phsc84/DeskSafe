@@ -29,6 +29,9 @@ func main() {
 		st = settings.Load(settingsPath)
 	}
 	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version}
+	if pathErr == nil {
+		opts.SettingsPath = settingsPath // AR-8
+	}
 	// Remember the window for the next start (AR-7), saved on every change
 	// rather than on exit: the exe lingers after the window closes (AR-5).
 	// Not in development mode: there the page runs in whatever browser the

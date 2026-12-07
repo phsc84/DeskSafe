@@ -28,9 +28,11 @@ class App {
     addEventListener("keyup", (e) => { if (e.key === "Alt") document.body.classList.remove("show-keys"); });
     addEventListener("blur", () => document.body.classList.remove("show-keys"));
     this.setupDrop();
-    document.getElementById("quit").addEventListener("click", () => this.quit());
+    document.getElementById("settings-file").addEventListener("click", () => // AR-8
+      api.revealSettings().catch((e) => this.current.result.error(S.failSettings, e.message)));
     api.keepAlive((st) => {
-      document.getElementById("version").textContent = st.version || "";
+      const v = document.getElementById("version");
+      v.textContent = v.title = st.version || "";
     }, () => this.gone());
     api.watchWindow();
   }
@@ -169,16 +171,6 @@ class App {
       if (!pdfs.length) { if (files.length) this.current.result.error(S.failDrop); return; }
       this.current.drop(pdfs);
     });
-  }
-
-  async quit() {
-    try {
-      await api.quit();
-      this.gone();
-    } catch (e) {
-      if (e.status === 409) this.current.result.error(S.failBusyQuit);
-      else this.gone();
-    }
   }
 
   /** The server has ended: say so instead of failing silently (UI-10). */

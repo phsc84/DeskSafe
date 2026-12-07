@@ -44,6 +44,9 @@ type Options struct {
 	// that time must already find the new place. Optional; called from
 	// request handlers, so possibly concurrently.
 	OnWindow func(settings.Window)
+	// SettingsPath is settings.json, shown in Explorer on request (AR-8).
+	// Empty: there is none.
+	SettingsPath string
 }
 
 // Server is one instance of the local server.
@@ -120,7 +123,7 @@ func New(opts Options) (*Server, error) {
 // browsers never send to the server (AR-3).
 func (s *Server) URL() string { return s.origin + "/#t=" + s.token }
 
-// Done is closed when the server decided to end (quit, window closed,
+// Done is closed when the server decided to end (window closed,
 // idle).
 func (s *Server) Done() <-chan struct{} { return s.done }
 
@@ -186,8 +189,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/reveal", s.handleReveal)
 	api.HandleFunc("POST /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, http.StatusOK, s.status()) })
 	api.HandleFunc("POST /api/bye", s.handleBye)
-	api.HandleFunc("POST /api/quit", s.handleQuit)
 	api.HandleFunc("POST /api/window", s.handleWindow)
+	api.HandleFunc("POST /api/settings/reveal", s.handleRevealSettings)
 	static := http.FileServerFS(s.opts.Assets)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -232,15 +235,6 @@ func (s *Server) handleBye(w http.ResponseWriter, r *http.Request) {
 	s.byeAt = time.Now()
 	s.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) handleQuit(w http.ResponseWriter, r *http.Request) {
-	if s.busy() {
-		writeError(w, http.StatusConflict, "An operation is still running.")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-	go func() { time.Sleep(100 * time.Millisecond); s.stop() }()
 }
 
 // handleWindow passes the window's place, as the page reports it, to

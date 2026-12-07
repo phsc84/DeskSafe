@@ -41,7 +41,7 @@ export async function call(path, body, { method = "POST", raw = null, headers = 
 export const openDialog = (title, multiple) => call("dialog/open", { title, multiple });
 export const saveDialog = (title, near, opts) => call("dialog/save", { title, near, ...opts });
 export const reveal = (handle) => call("reveal", { handle });
-export const quit = () => call("quit");
+export const revealSettings = () => call("settings/reveal");
 
 /** Uploads a dropped file (DND-1). */
 export const upload = (file) =>
