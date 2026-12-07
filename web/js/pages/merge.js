@@ -12,6 +12,7 @@ export class MergePage extends Page {
     super(app, "merge");
     this.files = [];
     this.hint = this.el.querySelector("[data-hint]");
+    this.optimize = this.el.querySelector("[data-optimize]"); // MG-7
     this.table = new Table(this.el.querySelector("[data-table]"), {
       name: S.tableFiles,
       columns: [
@@ -49,6 +50,7 @@ export class MergePage extends Page {
     this.table.host.hidden = n === 0;
     const pages = this.files.reduce((a, f) => a + f.pages, 0);
     this.info.textContent = n ? S.infoMerge(plural(n, S.unitFile), plural(pages, S.unitPage)) : "";
+    this.optimize.disabled = this.app.busy;
     this.enable({ add: true, up: sel, down: sel, remove: sel, clear: n > 0, run: n >= 2 }); // MG-4
   }
 
@@ -78,7 +80,7 @@ export class MergePage extends Page {
     if (files.length < 2) return;
     this.runJob({
       saveTitle: S.titleSaveMerged, near: files[0].handle, save: { name: "merged.pdf" },
-      request: { tool: "merge", inputs: files.map((f) => f.handle) },
+      request: { tool: "merge", inputs: files.map((f) => f.handle), options: { optimize: this.optimize.checked } },
       running: S.runMerge, failText: S.failMerge,
       done: (j) => S.doneMerge(plural(files.length, S.unitFile), j.output.name, duration(j.ms)),
     });

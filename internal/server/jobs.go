@@ -13,7 +13,7 @@ import (
 // pdfOps is the part of internal/pdf the jobs use; tests may slow it down.
 type pdfOps interface {
 	PageCount(ctx context.Context, in string) (int, error)
-	Merge(ctx context.Context, inputs []string, out string) error
+	Merge(ctx context.Context, inputs []string, out string, optimize bool) error
 	Rearrange(ctx context.Context, in, out string, pages []int) error
 	Compress(ctx context.Context, in, out string, level pdf.Level) (pdf.CompressStats, error)
 }
@@ -21,8 +21,8 @@ type pdfOps interface {
 type realPDF struct{}
 
 func (realPDF) PageCount(ctx context.Context, in string) (int, error) { return pdf.PageCount(ctx, in) }
-func (realPDF) Merge(ctx context.Context, in []string, out string) error {
-	return pdf.Merge(ctx, in, out)
+func (realPDF) Merge(ctx context.Context, in []string, out string, optimize bool) error {
+	return pdf.Merge(ctx, in, out, optimize)
 }
 func (realPDF) Rearrange(ctx context.Context, in, out string, pages []int) error {
 	return pdf.Rearrange(ctx, in, out, pages)
@@ -53,8 +53,9 @@ type jobRequest struct {
 	Inputs  []string `json:"inputs"`
 	Output  string   `json:"output"`
 	Options struct {
-		Pages []int  `json:"pages,omitempty"` // rearrange
-		Level string `json:"level,omitempty"` // compress
+		Pages    []int  `json:"pages,omitempty"`    // rearrange
+		Level    string `json:"level,omitempty"`    // compress
+		Optimize bool   `json:"optimize,omitempty"` // merge: optimize losslessly too (MG-7)
 	} `json:"options"`
 }
 
@@ -143,8 +144,9 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 		if len(inputs) < 2 {
 			return nil, http.StatusBadRequest, "Add at least two PDF files to merge."
 		}
+		optimize := req.Options.Optimize
 		return func(ctx context.Context) (map[string]any, error) {
-			err := write(func(tmp string) error { return s.pdf.Merge(ctx, inputs, tmp) })
+			err := write(func(tmp string) error { return s.pdf.Merge(ctx, inputs, tmp, optimize) })
 			return map[string]any{"files": len(inputs)}, err
 		}, 0, ""
 	case "rearrange":

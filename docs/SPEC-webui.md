@@ -68,7 +68,7 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/dialog/open` | Native Open dialog. Body: `{title, multiple}`. Returns `{files: [FileInfo]}` or `{cancelled: true}`. |
 | `POST /api/dialog/save` | Native Save dialog. Body: `{title, suggest: {handle, suffix} or {name, folderOf}}`. Returns `{output: OutputInfo}` or `{cancelled: true}`. |
 | `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`). Returns `FileInfo`. |
-| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}`. Returns `{job}`. |
+| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`. Returns `{job}`. |
 | `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). |
 | `POST /api/reveal` | Shows an output in Explorer (`explorer /select,`). Body: `{handle}`. |
 | `POST /api/ping`, `POST /api/bye`, `POST /api/quit` | Lifecycle (AR-5). |
@@ -155,6 +155,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **MG-4** Enabled: Move up/down and Remove with a selection; Clear with rows; **Merge…** with at least two rows.
 - **MG-5** Merge… opens the Save dialog with `merged.pdf` in the first file's folder (Documents for a dropped first file).
 - **MG-6** Info line: `N files · M pages`.
+- **MG-7** Checkbox **Optimize losslessly** (Alt+O) left of Merge…, off by default and not remembered: off, Merge only merges; on, the result is also optimized as Compress does at Lossless (identical fonts and images stored once, unused objects dropped, object streams). Off by default because the optimizing, though lossless, is extra processing that could go wrong on unusual files. Disabled while busy (UI-6).
 
 ### 6.2 Sort and delete pages
 

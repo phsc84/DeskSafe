@@ -120,6 +120,9 @@ tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--accent
 .tool-desc { color: var(--text-2); font-size: 12px; }
 
 /* Compression levels */
+.check { display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.check input { margin: 0; accent-color: var(--accent); }
+.check:has(input:disabled) { color: #A0A8B2; cursor: default; }
 .levels { flex: 0 0 auto; gap: 10px; margin: 0; }
 .levels label { display: grid; grid-template-columns: 20px 1fr; column-gap: 6px; cursor: pointer; }
 .levels input { margin: 2px 0 0; accent-color: var(--accent); }

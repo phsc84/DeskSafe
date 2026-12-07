@@ -20,7 +20,14 @@ Specified in [SPEC-webui.md](SPEC-webui.md).
 
 All functions take a `context.Context`.
 
-- `Merge(inputs, out)` – ≥ 2 inputs, order preserved.
+Each operation does only what its name says. Merge and Rearrange run pdfcpu
+without optimizing (no deduplication, no dropping of unused objects, no
+resource-dict cleanup) and write a classic xref table without object or xref
+streams; making files smaller is Compress's job, or Merge's when the user
+asks for it (`optimize`).
+
+- `Merge(inputs, out, optimize)` – ≥ 2 inputs, order preserved; with
+  `optimize` also the lossless optimizing of Compress step 3 (SPEC-webui MG-7).
 - `Rearrange(in, out, pages)` – exactly the given pages in the given order;
   each at most once, at least one (covers sorting and deleting).
 - `Compress(in, out, level)`:

@@ -17,9 +17,26 @@ func init() {
 	api.DisableConfigDir()
 }
 
+// newConf is pdfcpu's default configuration, which optimizes losslessly on
+// read and before writing (dedupes resources, drops unused objects) and packs
+// objects into compressed object streams. Compress always wants that; Merge
+// only when asked.
 func newConf() *model.Configuration {
 	conf := model.NewDefaultConfiguration()
 	conf.ValidationMode = model.ValidationRelaxed // real-world PDFs are messy
+	return conf
+}
+
+// plainConf is newConf without any of pdfcpu's optimizing or compressing, so
+// an operation does only what it says (SPEC-pdf).
+func plainConf() *model.Configuration {
+	conf := newConf()
+	conf.Optimize = false
+	conf.OptimizeBeforeWriting = false
+	conf.OptimizeResourceDicts = false
+	conf.OptimizeDuplicateContentStreams = false
+	conf.WriteObjectStream = false
+	conf.WriteXRefStream = false
 	return conf
 }
 
@@ -32,12 +49,17 @@ func PageCount(ctx context.Context, in string) (int, error) {
 	return pc.PageCount, nil
 }
 
-// Merge concatenates inputs (in the given order) into out.
-func Merge(ctx context.Context, inputs []string, out string) error {
+// Merge concatenates inputs (in the given order) into out. With optimize,
+// the result is also optimized losslessly, as Compress does at Lossless.
+func Merge(ctx context.Context, inputs []string, out string, optimize bool) error {
 	if len(inputs) < 2 {
 		return fmt.Errorf("merge needs at least two input files")
 	}
-	return api.MergeCreateFile(ctx, inputs, out, false, newConf())
+	conf := plainConf()
+	if optimize {
+		conf = newConf()
+	}
+	return api.MergeCreateFile(ctx, inputs, out, false, conf)
 }
 
 // Rearrange writes in to out containing exactly the given pages in the given
@@ -61,7 +83,7 @@ func Rearrange(ctx context.Context, in, out string, pages []int) error {
 		}
 		seen[p] = true
 	}
-	return api.CollectFile(ctx, in, out, intsToStrings(pages), newConf())
+	return api.CollectFile(ctx, in, out, intsToStrings(pages), plainConf())
 }
 
 func intsToStrings(pages []int) []string {

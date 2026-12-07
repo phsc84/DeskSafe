@@ -1,6 +1,8 @@
 package pdf
 
 import (
+	"bytes"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -20,7 +22,7 @@ func TestOperations(t *testing.T) {
 	ctx, dir := t.Context(), t.TempDir()
 	out := func(name string) string { return filepath.Join(dir, name) }
 
-	if err := Merge(ctx, []string{fivePages, fivePages}, out("merged.pdf")); err != nil {
+	if err := Merge(ctx, []string{fivePages, fivePages}, out("merged.pdf"), false); err != nil {
 		t.Fatal(err)
 	}
 	if n := pages(t, out("merged.pdf")); n != 10 {
@@ -36,6 +38,55 @@ func TestOperations(t *testing.T) {
 	for _, bad := range [][]int{{}, {1, 1}, {6}, {0}} {
 		if err := Rearrange(ctx, fivePages, out("bad.pdf"), bad); err == nil {
 			t.Errorf("rearrange %v: expected error", bad)
+		}
+	}
+}
+
+// Merge (unless asked to optimize) and Rearrange must not optimize or
+// compress: merging a file with itself keeps both copies of its image, which
+// pdfcpu's optimizing would dedupe, and no objects are packed into object
+// streams. With optimize, Merge does dedupe.
+func TestNoHiddenCompression(t *testing.T) {
+	ctx, dir := t.Context(), t.TempDir()
+	const photo = "testdata/photo.pdf"
+	in, err := os.Stat(photo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	size := func(f string) int64 {
+		t.Helper()
+		st, err := os.Stat(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.Size()
+	}
+	merged, optimized, re := filepath.Join(dir, "merged.pdf"), filepath.Join(dir, "optimized.pdf"), filepath.Join(dir, "re.pdf")
+	if err := Merge(ctx, []string{photo, photo}, merged, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := Merge(ctx, []string{photo, photo}, optimized, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := Rearrange(ctx, fivePages, re, []int{2, 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got, min := size(merged), in.Size()*19/10; got < min {
+		t.Errorf("merged %d bytes, want at least %d (image deduplicated?)", got, min)
+	}
+	if got, max := size(optimized), in.Size()*11/10; got > max {
+		t.Errorf("optimized merge %d bytes, want at most %d (image not deduplicated?)", got, max)
+	}
+	if n := pages(t, optimized); n != 2 {
+		t.Errorf("optimized merge: %d pages, want 2", n)
+	}
+	for _, f := range []string{merged, re} {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(data, []byte("/ObjStm")) {
+			t.Errorf("%s: written with object streams", filepath.Base(f))
 		}
 	}
 }

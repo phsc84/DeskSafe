@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -195,6 +197,37 @@ func (f *fixture) wait(id string) job {
 	return job{}
 }
 
+// spyPDF records the optimize flag Merge was called with.
+type spyPDF struct {
+	realPDF
+	optimize *[]bool
+}
+
+func (p spyPDF) Merge(ctx context.Context, in []string, out string, optimize bool) error {
+	*p.optimize = append(*p.optimize, optimize)
+	return p.realPDF.Merge(ctx, in, out, optimize)
+}
+
+func TestMergeOptimizeOption(t *testing.T) { // MG-7
+	f := newFixture(t)
+	var got []bool
+	f.s.pdf = spyPDF{optimize: &got}
+	in := f.openFiles(fivePages, fivePages)
+	for i, opts := range []map[string]any{{}, {"optimize": false}, {"optimize": true}} {
+		out := f.saveAs(in[0].Handle, filepath.Join(f.dir, fmt.Sprintf("m%d.pdf", i)), "merged")
+		w := f.do("POST", "/api/jobs", map[string]any{"tool": "merge", "inputs": []string{in[0].Handle, in[1].Handle}, "output": out.Handle, "options": opts})
+		if w.Code != 202 {
+			t.Fatalf("start: %d %s", w.Code, w.Body)
+		}
+		if j := f.wait(decode[job](t, w).ID); j.State != stateDone {
+			t.Fatalf("job: %+v", j)
+		}
+	}
+	if want := []bool{false, false, true}; !slices.Equal(got, want) {
+		t.Errorf("optimize %v, want %v", got, want)
+	}
+}
+
 func TestMergeFlow(t *testing.T) {
 	f := newFixture(t)
 	in := f.openFiles(fivePages, fivePages)
@@ -285,9 +318,9 @@ type slowPDF struct {
 	release chan struct{}
 }
 
-func (p slowPDF) Merge(ctx context.Context, in []string, out string) error {
+func (p slowPDF) Merge(ctx context.Context, in []string, out string, optimize bool) error {
 	<-p.release
-	return p.realPDF.Merge(ctx, in, out)
+	return p.realPDF.Merge(ctx, in, out, optimize)
 }
 
 func TestOneJobAtATimeAndLifecycle(t *testing.T) { // API-1, AR-5
