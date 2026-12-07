@@ -57,6 +57,27 @@ export async function runJob(req) {
   return job;
 }
 
+/** Reports the window's place (AR-7) so the next start opens it there.
+ * Browsers have no event for moving a window, so this checks once a second
+ * and reports only changes. When the window is maximized, the last normal
+ * bounds are kept, so un-maximizing after the next start restores them. */
+export function watchWindow() {
+  let normal = null, sent = "";
+  const check = () => {
+    const maximized = outerWidth >= screen.availWidth && outerHeight >= screen.availHeight;
+    if (!maximized) normal = { x: screenX, y: screenY, width: outerWidth, height: outerHeight };
+    if (!normal) return; // started maximized: the saved normal bounds stay as they are
+    const body = { ...normal, maximized };
+    const key = JSON.stringify(body);
+    if (key !== sent) {
+      sent = key;
+      call("window", body).catch(() => { sent = ""; });
+    }
+  };
+  check();
+  setInterval(check, 1000);
+}
+
 /** Keeps the server alive while the page is open and tells it when the
  * page goes (AR-5). onStatus gets each ping answer; onGone is called once
  * when the server can't be reached any more. */

@@ -2,7 +2,8 @@
 
 Small, fast everyday tools for Windows, in the spirit of PowerToys: one
 executable, no installer, no account, no telemetry. The interface is a local
-web page served by the executable itself and shown in an Edge app window;
+web page served by the executable itself and shown in a browser app window
+(Chrome or Edge);
 nothing is loaded from the internet and your files never leave the PC.
 
 *DeskSafe is the working name.*
@@ -37,26 +38,20 @@ one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
 | Medium (default) | + JPEG images re-encoded at q75, max 2400 px longest side |
 | High | + JPEG images re-encoded at q55, max 1600 px longest side |
 
-### Command line
-
-`DeskSafe-cli.exe` offers the PDF operations for scripting:
-
-```
-desksafe-cli pdf merge    -o out.pdf a.pdf b.pdf c.pdf
-desksafe-cli pdf sort     --order "3,1,2,4-" in.pdf      (or --reverse)
-desksafe-cli pdf delete   --pages "2,5-7,last" in.pdf
-desksafe-cli pdf compress --level lossless|medium|high in.pdf
-desksafe-cli pdf info     *.pdf
-```
-
 ## How it works
 
 `DeskSafe.exe` listens on `127.0.0.1` (random port), creates a session
-token, and opens `msedge --app=…` (or the default browser). The token
+token, and opens an app window (`--app=…`) in Chrome, else Edge, else the
+default browser; TidySafe uses the same rule. The token
 travels in the URL fragment and is required on every API call; the server
 also checks `Host` and `Origin` (DNS rebinding), sends a strict CSP, and
 only ever hands the page random handles for files, never paths. The
 process ends when the window closes. Details: [docs/SPEC-webui.md](docs/SPEC-webui.md).
+
+The window opens where you last closed it: size, position and maximized
+state are kept in `%LOCALAPPDATA%\DeskSafe\settings.json`. The browser runs
+the window with its own profile in `%LOCALAPPDATA%\DeskSafe\Chrome` or
+`…\Edge`. Deleting the folder resets all of it; nothing else is stored.
 
 ## Build
 
@@ -64,7 +59,7 @@ Requires Go 1.27. On Windows:
 
 ```
 go mod tidy
-.\build.ps1        # vet, test, build dist\DeskSafe.exe and dist\DeskSafe-cli.exe
+.\build.ps1        # vet, test, build dist\DeskSafe.exe
 ```
 
 Development on any platform (native dialogs are Windows-only):
@@ -89,10 +84,10 @@ go run github.com/tc-hib/go-winres@latest make --in winres/winres.json --out cmd
 
 ```
 cmd/desksafe/        entry point: server, browser, lifecycle
-cmd/desksafe-cli/    command line
 internal/server/     HTTP server, security, handles, jobs (tested)
 internal/dialog/     native Open/Save dialogs, Explorer (Windows)
-internal/launch/     Edge app window / default browser
+internal/launch/     browser app window (Chrome, Edge, default), window placement
+internal/settings/   settings.json in %LOCALAPPDATA%\DeskSafe
 internal/pdf/        PDF operations (pdfcpu + own JPEG recompression)
 internal/fsutil/     atomic writes, output naming
 web/                 the interface (HTML, CSS, JS modules) and its tests

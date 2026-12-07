@@ -5,10 +5,13 @@ package launch
 import (
 	"os/exec"
 	"runtime"
+
+	"github.com/phsc84/desksafe/internal/settings"
 )
 
-// Open shows url in the default browser.
-func Open(url string) error {
+// Open shows url in the default browser. The saved window and the data
+// folder are ignored: a browser tab has no window of its own to place.
+func Open(url string, _ *settings.Window, _ string) error {
 	cmd := "xdg-open"
 	if runtime.GOOS == "darwin" {
 		cmd = "open"

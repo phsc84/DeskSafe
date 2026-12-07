@@ -136,7 +136,7 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 		inputs[i] = in.path
 	}
 	dst := out.path
-	write := func(f func(tmp string) error) error { return fsutil.WriteAtomic(dst, true, f) } // API-2
+	write := func(f func(tmp string) error) error { return fsutil.WriteAtomic(dst, f) } // API-2
 
 	switch req.Tool {
 	case "merge":

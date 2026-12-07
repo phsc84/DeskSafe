@@ -38,23 +38,6 @@ func TestOperations(t *testing.T) {
 			t.Errorf("rearrange %v: expected error", bad)
 		}
 	}
-
-	if err := DeletePages(ctx, fivePages, out("del.pdf"), "2,4-"); err != nil {
-		t.Fatal(err)
-	}
-	if n := pages(t, out("del.pdf")); n != 2 {
-		t.Errorf("delete: %d pages, want 2", n)
-	}
-	if err := DeletePages(ctx, fivePages, out("del2.pdf"), "1-last"); err == nil {
-		t.Error("deleting all pages not rejected")
-	}
-
-	if err := Reorder(ctx, fivePages, out("sort.pdf"), "1,2"); err == nil {
-		t.Error("incomplete order not rejected")
-	}
-	if err := Reverse(ctx, fivePages, out("rev.pdf")); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestCompress(t *testing.T) {

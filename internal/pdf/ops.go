@@ -1,10 +1,11 @@
 // Package pdf implements the PDF tools (merge, sort, delete, compress) on top
-// of pdfcpu. It is UI-agnostic: the CLI and any future GUI call these functions.
+// of pdfcpu. It is UI-agnostic: the web interface's server calls these functions.
 package pdf
 
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
@@ -39,23 +40,6 @@ func Merge(ctx context.Context, inputs []string, out string) error {
 	return api.MergeCreateFile(ctx, inputs, out, false, newConf())
 }
 
-// Reorder writes in to out with pages arranged as given by spec (see
-// ParsePages). spec must list every page exactly once.
-func Reorder(ctx context.Context, in, out, spec string) error {
-	n, err := PageCount(ctx, in)
-	if err != nil {
-		return err
-	}
-	pages, err := ParsePages(spec, n)
-	if err != nil {
-		return err
-	}
-	if err := IsPermutation(pages, n); err != nil {
-		return err
-	}
-	return api.CollectFile(ctx, in, out, intsToStrings(pages), newConf())
-}
-
 // Rearrange writes in to out containing exactly the given pages in the given
 // order. Pages left out are dropped, so this covers sorting and deleting in
 // one step (used by the GUI). Each page may appear at most once.
@@ -80,27 +64,10 @@ func Rearrange(ctx context.Context, in, out string, pages []int) error {
 	return api.CollectFile(ctx, in, out, intsToStrings(pages), newConf())
 }
 
-// Reverse writes in to out with page order reversed.
-func Reverse(ctx context.Context, in, out string) error {
-	return Reorder(ctx, in, out, "last-1")
-}
-
-// DeletePages writes in to out without the pages given by spec.
-func DeletePages(ctx context.Context, in, out, spec string) error {
-	n, err := PageCount(ctx, in)
-	if err != nil {
-		return err
+func intsToStrings(pages []int) []string {
+	s := make([]string, len(pages))
+	for i, p := range pages {
+		s[i] = strconv.Itoa(p)
 	}
-	pages, err := ParsePages(spec, n)
-	if err != nil {
-		return err
-	}
-	uniq := map[int]bool{}
-	for _, p := range pages {
-		uniq[p] = true
-	}
-	if len(uniq) >= n {
-		return fmt.Errorf("refusing to delete all %d pages", n)
-	}
-	return api.RemovePagesFile(ctx, in, out, intsToStrings(pages), newConf())
+	return s
 }

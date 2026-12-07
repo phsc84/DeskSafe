@@ -2,7 +2,6 @@
 package fsutil
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,14 +9,9 @@ import (
 
 // WriteAtomic creates dst by letting write fill a temporary file in the same
 // directory and renaming it into place only on success. An existing dst is
-// replaced only if overwrite is true. The input files are never touched.
-func WriteAtomic(dst string, overwrite bool, write func(tmp string) error) error {
-	if !overwrite {
-		if _, err := os.Stat(dst); err == nil {
-			return fmt.Errorf("%s already exists (use -f to overwrite)", dst)
-		}
-	}
-
+// replaced (overwriting was confirmed in the Save dialog). The input files
+// are never touched.
+func WriteAtomic(dst string, write func(tmp string) error) error {
 	f, err := os.CreateTemp(filepath.Dir(dst), ".desksafe-*.tmp")
 	if err != nil {
 		return err

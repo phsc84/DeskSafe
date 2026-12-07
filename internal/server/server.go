@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/dialog"
+	"github.com/phsc84/desksafe/internal/settings"
 )
 
 // Options configure a Server.
@@ -57,6 +58,7 @@ type Server struct {
 	jobs     map[string]*job
 	lastSeen time.Time
 	byeAt    time.Time
+	window   *settings.Window // last reported by the page (AR-7)
 
 	done     chan struct{}
 	doneOnce sync.Once
@@ -181,6 +183,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, http.StatusOK, s.status()) })
 	api.HandleFunc("POST /api/bye", s.handleBye)
 	api.HandleFunc("POST /api/quit", s.handleQuit)
+	api.HandleFunc("POST /api/window", s.handleWindow)
 	static := http.FileServerFS(s.opts.Assets)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -234,6 +237,33 @@ func (s *Server) handleQuit(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 	go func() { time.Sleep(100 * time.Millisecond); s.stop() }()
+}
+
+// handleWindow keeps the window's place as the page reports it (AR-7). It
+// is only held in memory; the exe saves it once, on exit.
+func (s *Server) handleWindow(w http.ResponseWriter, r *http.Request) {
+	var win settings.Window
+	if !readJSON(w, r, &win) {
+		return
+	}
+	if !win.Valid() {
+		writeError(w, http.StatusBadRequest, "Invalid window bounds.")
+		return
+	}
+	s.mu.Lock()
+	s.window = &win
+	s.mu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// Window returns the window's place last reported by the page, if any.
+func (s *Server) Window() (settings.Window, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.window == nil {
+		return settings.Window{}, false
+	}
+	return *s.window, true
 }
 
 func (s *Server) busy() bool {

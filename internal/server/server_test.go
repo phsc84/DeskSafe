@@ -325,6 +325,28 @@ func TestOneJobAtATimeAndLifecycle(t *testing.T) { // API-1, AR-5
 	}
 }
 
+func TestWindowIsKept(t *testing.T) { // AR-7
+	f := newFixture(t)
+	if _, ok := f.s.Window(); ok {
+		t.Error("window before any report")
+	}
+	for _, bad := range []map[string]any{
+		{"x": 0, "y": 0, "width": 10, "height": 10},
+		{"x": 0, "y": 0, "width": 800, "height": 600, "path": "C:\\"}, // unknown field
+	} {
+		if w := f.do("POST", "/api/window", bad); w.Code != 400 {
+			t.Errorf("%v: %d, want 400", bad, w.Code)
+		}
+	}
+	good := map[string]any{"x": -1200, "y": 30, "width": 1100, "height": 800, "maximized": true}
+	if w := f.do("POST", "/api/window", good); w.Code != 204 {
+		t.Fatalf("report: %d", w.Code)
+	}
+	if w, ok := f.s.Window(); !ok || w.X != -1200 || w.Width != 1100 || !w.Maximized {
+		t.Errorf("kept %+v, %v", w, ok)
+	}
+}
+
 func TestStaleTempDirsAreRemoved(t *testing.T) { // DND-3
 	root := t.TempDir()
 	old := filepath.Join(root, tempPrefix+"old")

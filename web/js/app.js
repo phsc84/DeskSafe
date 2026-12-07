@@ -32,6 +32,7 @@ class App {
     api.keepAlive((st) => {
       document.getElementById("version").textContent = st.version || "";
     }, () => this.gone());
+    api.watchWindow();
   }
 
   get current() { return this.pages[this.currentId]; }
