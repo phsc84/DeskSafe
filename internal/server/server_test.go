@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/pdf"
+	"github.com/phsc84/desksafe/internal/settings"
 )
 
 const fivePages = "../pdf/testdata/five-pages.pdf"
@@ -325,11 +326,10 @@ func TestOneJobAtATimeAndLifecycle(t *testing.T) { // API-1, AR-5
 	}
 }
 
-func TestWindowIsKept(t *testing.T) { // AR-7
+func TestWindowIsPassedOn(t *testing.T) { // AR-7
 	f := newFixture(t)
-	if _, ok := f.s.Window(); ok {
-		t.Error("window before any report")
-	}
+	var got []settings.Window
+	f.s.opts.OnWindow = func(w settings.Window) { got = append(got, w) }
 	for _, bad := range []map[string]any{
 		{"x": 0, "y": 0, "width": 10, "height": 10},
 		{"x": 0, "y": 0, "width": 800, "height": 600, "path": "C:\\"}, // unknown field
@@ -342,8 +342,9 @@ func TestWindowIsKept(t *testing.T) { // AR-7
 	if w := f.do("POST", "/api/window", good); w.Code != 204 {
 		t.Fatalf("report: %d", w.Code)
 	}
-	if w, ok := f.s.Window(); !ok || w.X != -1200 || w.Width != 1100 || !w.Maximized {
-		t.Errorf("kept %+v, %v", w, ok)
+	want := settings.Window{X: -1200, Y: 30, Width: 1100, Height: 800, Maximized: true}
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("passed on %+v, want only %+v", got, want)
 	}
 }
 

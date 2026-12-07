@@ -17,11 +17,11 @@ export class ApiError extends Error {
 }
 
 /** Calls the API; resolves with the parsed JSON (or null for 204). */
-export async function call(path, body, { method = "POST", raw = null, headers = {} } = {}) {
+export async function call(path, body, { method = "POST", raw = null, headers = {}, keepalive = false } = {}) {
   let res;
   try {
     res = await fetch("/api/" + path, {
-      method,
+      method, keepalive,
       headers: {
         "X-DeskSafe-Token": sessionStorage.getItem(TOKEN_KEY) || "",
         ...(raw ? {} : { "Content-Type": "application/json" }),
@@ -59,11 +59,12 @@ export async function runJob(req) {
 
 /** Reports the window's place (AR-7) so the next start opens it there.
  * Browsers have no event for moving a window, so this checks once a second
- * and reports only changes. When the window is maximized, the last normal
+ * and reports only changes, plus once more when the page goes, so a move in
+ * the last second isn't lost. When the window is maximized, the last normal
  * bounds are kept, so un-maximizing after the next start restores them. */
 export function watchWindow() {
   let normal = null, sent = "";
-  const check = () => {
+  const check = (closing = false) => {
     const maximized = outerWidth >= screen.availWidth && outerHeight >= screen.availHeight;
     if (!maximized) normal = { x: screenX, y: screenY, width: outerWidth, height: outerHeight };
     if (!normal) return; // started maximized: the saved normal bounds stay as they are
@@ -71,11 +72,12 @@ export function watchWindow() {
     const key = JSON.stringify(body);
     if (key !== sent) {
       sent = key;
-      call("window", body).catch(() => { sent = ""; });
+      call("window", body, { keepalive: closing }).catch(() => { sent = ""; });
     }
   };
   check();
   setInterval(check, 1000);
+  addEventListener("pagehide", () => check(true));
 }
 
 /** Keeps the server alive while the page is open and tells it when the

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/launch"
@@ -21,16 +22,36 @@ func main() {
 	noBrowser := flag.Bool("no-browser", false, "print the URL instead of opening a browser (development)")
 	flag.Parse()
 
-	s, err := server.New(server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version})
-	if err != nil {
-		dialog.ShowError("DeskSafe", err.Error())
-		os.Exit(1)
-	}
 	dataDir, pathErr := settings.Dir()
 	settingsPath := filepath.Join(dataDir, "settings.json")
 	var st settings.Settings
 	if pathErr == nil {
 		st = settings.Load(settingsPath)
+	}
+	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version}
+	// Remember the window for the next start (AR-7), saved on every change
+	// rather than on exit: the exe lingers after the window closes (AR-5).
+	// Not in development mode: there the page runs in whatever browser the
+	// URL was opened in.
+	if !*noBrowser && pathErr == nil {
+		var mu sync.Mutex
+		opts.OnWindow = func(w settings.Window) {
+			mu.Lock()
+			defer mu.Unlock()
+			if st.Window != nil {
+				w = st.Window.Merge(w)
+				if w == *st.Window {
+					return
+				}
+			}
+			st.Window = &w
+			settings.Save(settingsPath, st) //nolint:errcheck // a convenience; nothing useful to tell the user
+		}
+	}
+	s, err := server.New(opts)
+	if err != nil {
+		dialog.ShowError("DeskSafe", err.Error())
+		os.Exit(1)
 	}
 	if *noBrowser {
 		fmt.Println(s.URL())
@@ -41,14 +62,5 @@ func main() {
 	if err := s.Serve(); err != nil {
 		dialog.ShowError("DeskSafe", err.Error())
 		os.Exit(1)
-	}
-	// Remember the window for the next start (AR-7). Not in development
-	// mode: there the page runs in whatever browser the URL was opened in.
-	if w, ok := s.Window(); ok && !*noBrowser && pathErr == nil {
-		if st.Window != nil {
-			w = st.Window.Merge(w)
-		}
-		st.Window = &w
-		settings.Save(settingsPath, st) //nolint:errcheck // a convenience; nothing to tell the user after the window closed
 	}
 }

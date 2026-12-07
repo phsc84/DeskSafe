@@ -39,6 +39,11 @@ type Options struct {
 	// (AR-5, default 3 min). ByeGrace is how long a page that said goodbye
 	// has to come back, e.g. after a reload (default 10 s).
 	IdleTimeout, ByeGrace time.Duration
+	// OnWindow gets each valid window report of the page (AR-7) and saves
+	// it at once: the exe outlives the window by ByeGrace, and a start in
+	// that time must already find the new place. Optional; called from
+	// request handlers, so possibly concurrently.
+	OnWindow func(settings.Window)
 }
 
 // Server is one instance of the local server.
@@ -58,7 +63,6 @@ type Server struct {
 	jobs     map[string]*job
 	lastSeen time.Time
 	byeAt    time.Time
-	window   *settings.Window // last reported by the page (AR-7)
 
 	done     chan struct{}
 	doneOnce sync.Once
@@ -239,8 +243,8 @@ func (s *Server) handleQuit(w http.ResponseWriter, r *http.Request) {
 	go func() { time.Sleep(100 * time.Millisecond); s.stop() }()
 }
 
-// handleWindow keeps the window's place as the page reports it (AR-7). It
-// is only held in memory; the exe saves it once, on exit.
+// handleWindow passes the window's place, as the page reports it, to
+// OnWindow (AR-7).
 func (s *Server) handleWindow(w http.ResponseWriter, r *http.Request) {
 	var win settings.Window
 	if !readJSON(w, r, &win) {
@@ -250,20 +254,10 @@ func (s *Server) handleWindow(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Invalid window bounds.")
 		return
 	}
-	s.mu.Lock()
-	s.window = &win
-	s.mu.Unlock()
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// Window returns the window's place last reported by the page, if any.
-func (s *Server) Window() (settings.Window, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.window == nil {
-		return settings.Window{}, false
+	if s.opts.OnWindow != nil {
+		s.opts.OnWindow(win)
 	}
-	return *s.window, true
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) busy() bool {
