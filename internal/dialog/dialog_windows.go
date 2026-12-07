@@ -44,6 +44,7 @@ const (
 	fosOverwritePrompt  = 0x00000002
 	fosStrictFileTypes  = 0x00000004
 	fosNoChangeDir      = 0x00000008
+	fosPickFolders      = 0x00000020
 	fosForceFileSystem  = 0x00000040
 	fosAllowMultiSelect = 0x00000200
 	fosPathMustExist    = 0x00000800
@@ -68,8 +69,11 @@ const (
 	vtArrayGetItemAt      = 8
 )
 
-// fileTypes is the type list of every dialog (DLG-3).
-var fileTypes = [][2]string{{"PDF files (*.pdf)", "*.pdf"}, {"All files (*.*)", "*.*"}}
+// Type lists (DLG-3): pdfTypes for the PDF tools, anyType for Rename.
+var (
+	pdfTypes = [][2]string{{"PDF files (*.pdf)", "*.pdf"}, {"All files (*.*)", "*.*"}}
+	anyType  = [][2]string{{"All files (*.*)", "*.*"}}
+)
 
 // native shows the dialogs on one dedicated COM thread (DLG-1).
 type native struct {
@@ -101,7 +105,21 @@ func (n *native) run(f func()) {
 }
 
 func (n *native) Open(title string, multiple bool) (paths []string, err error) {
-	n.run(func() { paths, err = openFiles(title, multiple) })
+	opts := uint32(fosFileMustExist)
+	if multiple {
+		opts |= fosAllowMultiSelect
+	}
+	n.run(func() { paths, err = openItems(title, opts, pdfTypes) })
+	return paths, err
+}
+
+func (n *native) OpenAny(title string) (paths []string, err error) {
+	n.run(func() { paths, err = openItems(title, fosFileMustExist|fosAllowMultiSelect, anyType) })
+	return paths, err
+}
+
+func (n *native) OpenFolders(title string) (paths []string, err error) {
+	n.run(func() { paths, err = openItems(title, fosPickFolders|fosAllowMultiSelect, nil) })
 	return paths, err
 }
 
@@ -155,18 +173,22 @@ func create(clsid, iid *windows.GUID) (comObject, error) {
 	return d, nil
 }
 
-func prepare(d comObject, title string, options uint32, folder string) {
+// prepare sets options, title, file types (none for a folder picker) and
+// the start folder.
+func prepare(d comObject, title string, options uint32, types [][2]string, folder string) {
 	var opts uint32
 	d.call(vtGetOptions, uintptr(unsafe.Pointer(&opts)))
 	d.call(vtSetOptions, uintptr(opts|options|fosForceFileSystem|fosPathMustExist|fosNoChangeDir))
 	d.call(vtSetTitle, uintptr(unsafe.Pointer(utf16(title))))
-	specs := make([]filterSpec, len(fileTypes))
-	for i, t := range fileTypes {
-		specs[i] = filterSpec{utf16(t[0]), utf16(t[1])}
+	if len(types) > 0 {
+		specs := make([]filterSpec, len(types))
+		for i, t := range types {
+			specs[i] = filterSpec{utf16(t[0]), utf16(t[1])}
+		}
+		d.call(vtSetFileTypes, uintptr(len(specs)), uintptr(unsafe.Pointer(&specs[0])))
+		d.call(vtSetFileTypeIndex, 1)
+		runtime.KeepAlive(specs)
 	}
-	d.call(vtSetFileTypes, uintptr(len(specs)), uintptr(unsafe.Pointer(&specs[0])))
-	d.call(vtSetFileTypeIndex, 1)
-	runtime.KeepAlive(specs)
 	if folder != "" {
 		var item comObject
 		if hr, _, _ := procSHCreateItemFromParsingName.Call(uintptr(unsafe.Pointer(utf16(folder))), 0,
@@ -200,17 +222,15 @@ func itemPath(item comObject) (string, error) {
 	return windows.UTF16PtrToString(name), nil
 }
 
-func openFiles(title string, multiple bool) ([]string, error) {
+// openItems shows the Open dialog (a folder picker with fosPickFolders)
+// and returns the chosen paths.
+func openItems(title string, opts uint32, types [][2]string) ([]string, error) {
 	d, err := create(&clsidFileOpenDialog, &iidIFileOpenDialog)
 	if err != nil {
 		return nil, err
 	}
 	defer d.release()
-	opts := uint32(fosFileMustExist)
-	if multiple {
-		opts |= fosAllowMultiSelect
-	}
-	prepare(d, title, opts, "")
+	prepare(d, title, opts, types, "")
 	if ok, err := show(d); !ok || err != nil {
 		return nil, err
 	}
@@ -243,7 +263,7 @@ func saveFile(title, suggested string) (string, error) {
 		return "", err
 	}
 	defer d.release()
-	prepare(d, title, fosOverwritePrompt|fosStrictFileTypes, filepath.Dir(suggested))
+	prepare(d, title, fosOverwritePrompt|fosStrictFileTypes, pdfTypes, filepath.Dir(suggested))
 	d.call(vtSetFileName, uintptr(unsafe.Pointer(utf16(filepath.Base(suggested)))))
 	d.call(vtSetDefaultExtension, uintptr(unsafe.Pointer(utf16("pdf"))))
 	if ok, err := show(d); !ok || err != nil {

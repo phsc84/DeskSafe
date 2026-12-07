@@ -28,9 +28,12 @@ type fakeDialogs struct {
 	save     []string
 	revealed []string
 	saved    []string // suggestions Save was called with
+	kinds    []string // which Open dialog was shown: pdf, any, folders
 }
 
-func (f *fakeDialogs) Open(string, bool) ([]string, error) {
+// Every Open dialog answers from the same queue.
+func (f *fakeDialogs) next(kind string) ([]string, error) {
+	f.kinds = append(f.kinds, kind)
 	if len(f.open) == 0 {
 		return nil, nil
 	}
@@ -38,6 +41,10 @@ func (f *fakeDialogs) Open(string, bool) ([]string, error) {
 	f.open = f.open[1:]
 	return p, nil
 }
+
+func (f *fakeDialogs) Open(string, bool) ([]string, error)  { return f.next("pdf") }
+func (f *fakeDialogs) OpenAny(string) ([]string, error)     { return f.next("any") }
+func (f *fakeDialogs) OpenFolders(string) ([]string, error) { return f.next("folders") }
 
 func (f *fakeDialogs) Save(_, suggested string) (string, error) {
 	f.saved = append(f.saved, suggested)

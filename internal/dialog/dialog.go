@@ -10,6 +10,12 @@ type Dialogs interface {
 	// Open shows the Open dialog for PDF files and returns the chosen
 	// paths; nil without error when the user cancelled.
 	Open(title string, multiple bool) ([]string, error)
+	// OpenAny shows the Open dialog for files of any type, with multiple
+	// selection (Rename, RN-1); nil without error when cancelled.
+	OpenAny(title string) ([]string, error)
+	// OpenFolders shows the folder picker with multiple selection (RN-1);
+	// nil without error when cancelled.
+	OpenFolders(title string) ([]string, error)
 	// Save shows the Save dialog proposing suggested (a full path) and
 	// returns the chosen path; "" without error when the user cancelled.
 	Save(title, suggested string) (string, error)

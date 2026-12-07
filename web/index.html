@@ -129,6 +129,82 @@
       </div>
       <div class="result" data-result></div>
     </section>
+
+    <!-- Rename (SPEC-webui 6.4) -->
+    <section class="page" id="page-rename" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
+      <h1>Rename files</h1>
+      <p class="desc">Rename many files and folders at once. The preview shows every new name before anything changes.</p>
+      <div class="rn-opts">
+        <label class="rn-field" for="rn-search"><u>S</u>earch for</label>
+        <input id="rn-search" type="text" data-opt="search" data-key="s" spellcheck="false" autocomplete="off">
+        <div class="rn-checks">
+          <label class="check"><input type="checkbox" data-opt="regex" data-key="x"><span>Use regular e<u>x</u>pressions</span></label>
+          <label class="check"><input type="checkbox" data-opt="matchAll" data-key="l" checked><span>Match a<u>l</u>l occurrences</span></label>
+          <label class="check"><input type="checkbox" data-opt="caseSensitive" data-key="i"><span>Case sens<u>i</u>tive</span></label>
+        </div>
+        <label class="rn-field" for="rn-replace">Replace <u>w</u>ith</label>
+        <input id="rn-replace" type="text" data-opt="replace" data-key="w" spellcheck="false" autocomplete="off">
+        <div class="rn-checks">
+          <label class="check" title="${} counters, e.g. ${start=1,padding=3}"><input type="checkbox" data-opt="enumerate" data-key="e"><span><u>E</u>numerate items</span></label>
+          <label class="check" title="${rstringalnum=N}, ${rstringalpha=N}, ${rstringdigit=N}, ${uuid}"><input type="checkbox" data-opt="random" data-key="v"><span>Random <u>v</u>alues</span></label>
+          <button class="link" data-vars aria-expanded="false" aria-controls="rn-vars">Variables</button>
+        </div>
+        <div class="rn-row">
+          <label class="rn-select"><span>Apply <u>t</u>o</span>
+            <select data-opt="applyTo" data-key="t">
+              <option value="name">Name only</option><option value="ext">Extension only</option><option value="both">Name and extension</option>
+            </select></label>
+          <label class="rn-select"><span>Capitali<u>z</u>ation</span>
+            <select data-opt="capitalization" data-key="z">
+              <option value="none">Unchanged</option><option value="lower">lowercase</option><option value="upper">UPPERCASE</option>
+              <option value="title">Title case</option><option value="words">Capitalize Each Word</option>
+            </select></label>
+          <label class="rn-select"><span><u>D</u>ate/time from</span>
+            <select data-opt="dateFrom" data-key="d">
+              <option value="created">Created</option><option value="modified">Modified</option>
+            </select></label>
+          <span class="rn-include">Include
+            <label class="check"><input type="checkbox" data-opt="files" checked><span>Files</span></label>
+            <label class="check"><input type="checkbox" data-opt="folders" checked><span>Folders</span></label>
+            <label class="check" title="Everything inside added folders, at all levels"><input type="checkbox" data-opt="inner" checked><span>Items inside folders</span></label>
+          </span>
+        </div>
+        <div class="rn-vars" id="rn-vars" hidden>
+          <dl>
+            <dt>$YYYY $YY</dt><dd>year</dd>
+            <dt>$MMMM $MMM $MM $M</dt><dd>month: name, short, 2 digits, number</dd>
+            <dt>$DDDD $DDD $DD $D</dt><dd>day: weekday, short, 2 digits, number</dd>
+            <dt>$hh $h · $mm $m · $ss $s · $fff</dt><dd>hour (24 h), minute, second, milliseconds</dd>
+            <dt>${} ${start=1,increment=1,padding=3}</dt><dd>counter (Enumerate items)</dd>
+            <dt>${rstringalnum=8} ${rstringalpha=8} ${rstringdigit=8} ${uuid}</dt><dd>random (Random values)</dd>
+            <dt>$&amp; $1 … $99 $&lt;name&gt;</dt><dd>match and groups (regular expressions)</dd>
+            <dt>$$</dt><dd>a literal $</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="table-host" data-table></div>
+          <p class="hint" data-hint>Add files or folders to rename. Dropped files can't be renamed.</p>
+        </div>
+        <div class="side">
+          <button data-action="add" data-key="a"><u>A</u>dd files…</button>
+          <button data-action="addFolder" data-key="o">Add f<u>o</u>lder…</button>
+          <span class="gap"></span>
+          <button data-action="remove" data-key="m">Re<u>m</u>ove</button>
+          <button data-action="clear" data-key="c"><u>C</u>lear</button>
+          <span class="gap"></span>
+          <button data-action="undo" data-key="u" title="Gives the items of the last rename their previous names"><u>U</u>ndo</button>
+        </div>
+      </div>
+      <div class="bar">
+        <span class="info" data-info></span>
+        <label class="check"><input type="checkbox" data-only-changed><span>Only changed</span></label>
+        <button class="primary" data-action="run" data-key="r"><u>R</u>ename</button>
+      </div>
+      <div class="result" data-result></div>
+    </section>
   </main>
 </div>
 

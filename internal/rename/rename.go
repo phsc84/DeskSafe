@@ -1,0 +1,184 @@
+// Package rename checks and carries out batch renames of files and folders
+// in place (SPEC-webui 6.4). The page computes the new names; this package
+// decides whether they may be used and applies them safely (RN-9).
+package rename
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"syscall"
+	"unicode/utf16"
+
+	"github.com/phsc84/desksafe/internal/fsutil"
+)
+
+// Op renames the item at From to To, a path in the same folder.
+type Op struct{ From, To string }
+
+// MaxName is the longest name Windows allows, in UTF-16 code units.
+const MaxName = 255
+
+var reserved = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true}
+
+func init() {
+	for i := 1; i <= 9; i++ {
+		reserved[fmt.Sprintf("COM%d", i)] = true
+		reserved[fmt.Sprintf("LPT%d", i)] = true
+	}
+}
+
+// ValidName reports why name can't be a file or folder name on Windows
+// (RN-7), or nil. The page applies the same rules for its preview.
+func ValidName(name string) error {
+	switch {
+	case name == "":
+		return errors.New("The name is empty.")
+	case name == "." || name == "..":
+		return errors.New("The name isn't allowed.")
+	case strings.ContainsAny(name, `\/:*?"<>|`):
+		return errors.New(`Names can't contain \ / : * ? " < > |.`)
+	case strings.ContainsFunc(name, func(r rune) bool { return r < 0x20 }):
+		return errors.New("Names can't contain control characters.")
+	case strings.HasSuffix(name, ".") || strings.HasSuffix(name, " "):
+		return errors.New("Names can't end with a dot or a space.")
+	case len(utf16.Encode([]rune(name))) > MaxName:
+		return fmt.Errorf("Names can't be longer than %d characters.", MaxName)
+	}
+	stem, _, _ := strings.Cut(name, ".")
+	if reserved[strings.ToUpper(strings.TrimRight(stem, " "))] {
+		return errors.New("Windows reserves this name.")
+	}
+	return nil
+}
+
+func key(path string) string { return strings.ToLower(filepath.Clean(path)) }
+
+// Check returns, for each op, why it can't be done, or nil (RN-9): the new
+// name must be valid and in the same folder, the item must still exist, no
+// two ops may give the same name, and the name mustn't be taken on disk,
+// unless by the item itself (a change of case) or by an item this batch
+// renames away.
+func Check(ops []Op) []error {
+	errs := make([]error, len(ops))
+	targets := map[string]int{}
+	sources := map[string]bool{}
+	for _, op := range ops {
+		targets[key(op.To)]++
+		sources[key(op.From)] = true
+	}
+	for i, op := range ops {
+		if filepath.Dir(op.To) != filepath.Dir(op.From) {
+			errs[i] = errors.New("The new name must stay in the same folder.")
+		} else if err := ValidName(filepath.Base(op.To)); err != nil {
+			errs[i] = err
+		} else if _, err := os.Lstat(op.From); err != nil {
+			errs[i] = errors.New("The item no longer exists.")
+		} else if targets[key(op.To)] > 1 {
+			errs[i] = errors.New("Another item gets the same name.")
+		} else if k := key(op.To); k != key(op.From) && !sources[k] {
+			if _, err := os.Lstat(op.To); err == nil {
+				errs[i] = errors.New("An item with this name already exists.")
+			}
+		}
+	}
+	return errs
+}
+
+// Order returns the indexes of ops in the order Execute renames them:
+// deepest paths first, so items inside a folder are renamed before the
+// folder and their paths stay valid.
+func Order(ops []Op) []int {
+	idx := make([]int, len(ops))
+	for i := range idx {
+		idx[i] = i
+	}
+	depth := func(i int) int { return strings.Count(filepath.Clean(ops[i].From), string(filepath.Separator)) }
+	slices.SortStableFunc(idx, func(a, b int) int { return depth(b) - depth(a) })
+	return idx
+}
+
+// Execute renames, in Order, and returns each op's error, or nil when it
+// was done. It never replaces an existing item. Items whose name another
+// op of the same depth wants (swaps, chains) first get a temporary name.
+// A failure doesn't stop the others.
+func Execute(ops []Op) []error {
+	errs := make([]error, len(ops))
+	order := Order(ops)
+	for start := 0; start < len(order); {
+		end := start + 1
+		d := strings.Count(filepath.Clean(ops[order[start]].From), string(filepath.Separator))
+		for end < len(order) && strings.Count(filepath.Clean(ops[order[end]].From), string(filepath.Separator)) == d {
+			end++
+		}
+		level := order[start:end]
+		start = end
+
+		wanted := map[string]bool{}
+		for _, i := range level {
+			wanted[key(ops[i].To)] = true
+		}
+		current := map[int]string{}
+		for _, i := range level { // phase 1: free names other ops want
+			current[i] = ops[i].From
+			if !wanted[key(ops[i].From)] || key(ops[i].From) == key(ops[i].To) {
+				continue
+			}
+			tmp := filepath.Join(filepath.Dir(ops[i].From), ".desksafe-rename-"+randomHex())
+			if err := fsutil.RenameNoReplace(ops[i].From, tmp); err != nil {
+				errs[i] = describe(err)
+				continue
+			}
+			current[i] = tmp
+		}
+		for _, i := range level { // phase 2: the new names
+			if errs[i] != nil {
+				continue
+			}
+			err := fsutil.RenameNoReplace(current[i], ops[i].To)
+			if err == nil {
+				continue
+			}
+			errs[i] = describe(err)
+			if current[i] != ops[i].From { // put the temporary name back
+				if fsutil.RenameNoReplace(current[i], ops[i].From) != nil {
+					errs[i] = fmt.Errorf("%v The item is now named %s.", errs[i], filepath.Base(current[i]))
+				}
+			}
+		}
+	}
+	return errs
+}
+
+// describe turns a rename error into one sentence for the user.
+func describe(err error) error {
+	var errno syscall.Errno
+	switch {
+	case errors.Is(err, fs.ErrExist):
+		return errors.New("An item with this name already exists.")
+	case errors.Is(err, fs.ErrNotExist):
+		return errors.New("The item no longer exists.")
+	case runtime.GOOS == "windows" && errors.As(err, &errno) && (errno == 32 || errno == 33): // sharing or lock violation
+		return errors.New("The item is in use by another program.")
+	case errors.Is(err, fs.ErrPermission):
+		return errors.New("Access denied. The item may be in use or protected.")
+	}
+	var le *os.LinkError
+	if errors.As(err, &le) {
+		return le.Err
+	}
+	return err
+}
+
+func randomHex() string {
+	b := make([]byte, 6)
+	rand.Read(b) //nolint:errcheck // never fails (crypto/rand)
+	return hex.EncodeToString(b)
+}

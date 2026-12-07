@@ -23,10 +23,17 @@ type file struct {
 	Size   int64  `json:"size,omitempty"`
 	Pages  int    `json:"pages,omitempty"`
 	Error  string `json:"error,omitempty"`
+	// Rename items (RN-1, RN-5): a folder; found inside an added folder;
+	// times in ms since 1970.
+	Dir      bool  `json:"dir,omitempty"`
+	Inner    bool  `json:"inner,omitempty"`
+	Created  int64 `json:"created,omitempty"`
+	Modified int64 `json:"modified,omitempty"`
 
-	path     string // never sent to the page
-	output   bool   // chosen in a Save dialog
-	uploaded bool   // dropped onto the page
+	path      string // never sent to the page
+	output    bool   // chosen in a Save dialog
+	uploaded  bool   // dropped onto the page
+	renamable bool   // added on the Rename page, so it may be renamed (SEC-6)
 }
 
 const maxUpload = 2 << 30 // SEC-7

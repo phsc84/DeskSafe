@@ -66,6 +66,9 @@ type Server struct {
 	jobs     map[string]*job
 	lastSeen time.Time
 	byeAt    time.Time
+	renaming map[string]*file // items added for Rename, by lowercase path (RN-1)
+	undo     []undoItem       // the last rename (RN-10)
+	renameMu sync.Mutex       // one rename or undo at a time
 
 	done     chan struct{}
 	doneOnce sync.Once
@@ -111,6 +114,7 @@ func New(opts Options) (*Server, error) {
 		pdf:      realPDF{},
 		files:    map[string]*file{},
 		jobs:     map[string]*job{},
+		renaming: map[string]*file{},
 		lastSeen: time.Now(),
 		done:     make(chan struct{}),
 	}
@@ -191,6 +195,9 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/bye", s.handleBye)
 	api.HandleFunc("POST /api/window", s.handleWindow)
 	api.HandleFunc("POST /api/settings/reveal", s.handleRevealSettings)
+	api.HandleFunc("POST /api/rename/add", s.handleRenameAdd)
+	api.HandleFunc("POST /api/rename", s.handleRename)
+	api.HandleFunc("POST /api/rename/undo", s.handleRenameUndo)
 	static := http.FileServerFS(s.opts.Assets)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

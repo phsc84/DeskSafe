@@ -38,6 +38,20 @@ export const S = {
   failDialog: "The file dialog couldn't be shown.",
   failGone: "DeskSafe isn't running any more.",
   failSettings: "The settings file couldn't be shown.",
+
+  // Rename (6.4)
+  tableRename: "Items to rename", colName: "Name", colNewName: "New name",
+  titleAddItems: "Add files to rename", titleAddFolders: "Add folders to rename",
+  unitItem: "item", unitProblem: "problem",
+  infoRename: (items, k) => `${items} · ${k} to rename`,
+  infoProblems: (p) => ` · ${p}`,
+  infoRenameError: (msg) => `Search: ${msg}`,
+  runRename: "Renaming…", runUndo: "Undoing…",
+  doneRename: (items, dur) => `Renamed ${items} · ${dur}`,
+  doneUndo: (items, dur) => `Restored the names of ${items} · ${dur}`,
+  doneRenamePartly: (k, n, m) => `Renamed ${k} of ${n} items; ${m} failed.`,
+  failRename: "The items couldn't be renamed.", failUndo: "The rename couldn't be undone.",
+  failDropRename: "Dropped files can't be renamed: the browser doesn't tell where they are. Use Add files… or Add folder….",
   details: "Hover for details",
 
   unitFile: "file", unitPage: "page",

@@ -18,7 +18,7 @@
 
 **Goal:** many small everyday tools (PDF first, later images, text, data) in one lean, offline Windows program. It should be as quick to extend as a web app, but without a hosted server, without telemetry and without downloading code at run time.
 
-**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, and the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3).
+**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders.
 
 **Out of scope, permanently:** network access beyond `127.0.0.1`, telemetry, analytics, external resources (fonts, CDNs), an installer, background processes after the window is closed. Local data is limited to `%LOCALAPPDATA%\DeskSafe` (AR-7).
 
@@ -75,8 +75,11 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/ping`, `POST /api/bye` | Lifecycle (AR-5). |
 | `POST /api/window` | The window's place (AR-7). Body: `{x, y, width, height, maximized}`. `204`, or `400` for implausible values. |
 | `POST /api/settings/reveal` | Shows `settings.json` (or its folder, while nothing is saved) in Explorer (AR-8). `204`, or `404` when there is neither. |
+| `POST /api/rename/add` | Open dialog or folder picker for Rename (RN-1). Body: `{folders, title}`. Returns `{items: [RenameItem]}` or `{cancelled: true}`; `422` above 20,000 items. |
+| `POST /api/rename` | Renames (RN-9). Body: `{items: [{handle, name}]}`. Returns `RenameResult`; `409` with `{error, problems: [{handle, error}]}` when a check fails (nothing renamed) or a job runs. |
+| `POST /api/rename/undo` | Undoes the last rename (RN-10). Returns `RenameResult`; `409` when there is nothing to undo. |
 
-`FileInfo = {handle, name, folder, size, pages}`, where `folder` is shown to the user and `pages` is the PDF page count (0 if not a readable PDF, with `error`). `OutputInfo = {handle, name, folder}`.
+`FileInfo = {handle, name, folder, size, pages}`, where `folder` is shown to the user and `pages` is the PDF page count (0 if not a readable PDF, with `error`). `OutputInfo = {handle, name, folder}`. `RenameItem = {handle, name, folder, dir, inner, created, modified}` (times in ms since 1970; `inner`: found inside an added folder). `RenameResult = {renamed, failed: [{handle, error}], items: [RenameItem], undo, ms}`, where `items` are all listed items whose name or folder changed and `undo` says whether Undo is available.
 
 - **API-1** One job at a time per instance; `POST /api/jobs` returns `409` while one runs. The page shows the busy state everywhere (UI-6).
 - **API-2** Jobs run `internal/pdf` with a context and write through `fsutil.WriteAtomic`. Overwriting was confirmed in the Save dialog.
@@ -91,7 +94,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **SEC-3** DNS-rebinding guard: the `Host` header must be exactly `127.0.0.1:<port>`; otherwise `421`. Applies to every request, static files included.
 - **SEC-4** `Origin`, when present, must be `http://127.0.0.1:<port>`; otherwise `403`. No CORS headers are ever sent.
 - **SEC-5** Static responses carry `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. No inline scripts. TidySafe uses the same policy with `form-action 'self'`, because it submits forms.
-- **SEC-6** The page never sends file paths. The server issues random, unguessable handles for files chosen in native dialogs or uploaded by drop, and resolves them itself. There's no endpoint that reads or writes an arbitrary path.
+- **SEC-6** The page never sends file paths. The server issues random, unguessable handles for files chosen in native dialogs or uploaded by drop, and resolves them itself. There's no endpoint that reads or writes an arbitrary path. Rename (6.4) is the only endpoint that changes an existing item: it accepts handles of items added on the Rename page and plain names (no separators, RN-7), so an item can only get a new name in its own folder.
 - **SEC-7** Upload limit 2 GB per file. Uploaded files go to a temp folder only this instance can find (`%TEMP%\desksafe-<random>`), which is deleted on exit.
 - **SEC-8** Tests cover SEC-1 to SEC-6 (wrong host, missing or wrong token, foreign origin, unknown handle).
 
@@ -99,7 +102,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 
 - **DLG-1** Open and Save use `IFileOpenDialog` / `IFileSaveDialog` (COM) on a dedicated OS thread (STA, `LockOSThread`), one dialog at a time.
 - **DLG-2** The dialog's owner is the current foreground window (the browser window that triggered it), so it appears on top and is modal to it. If that fails, the dialog is shown as top-most.
-- **DLG-3** File types: "PDF files (*.pdf)" and "All files (*.*)"; Open offers multiple selection where the page asks for it; Save proposes a name and folder (per tool, section 6) and asks before overwriting.
+- **DLG-3** File types: "PDF files (*.pdf)" and "All files (*.*)"; Open offers multiple selection where the page asks for it; Save proposes a name and folder (per tool, section 6) and asks before overwriting. Rename uses Open with "All files (*.*)" only and the folder picker (`FOS_PICKFOLDERS`), both with multiple selection.
 - **DND-1** Files dropped on the page are uploaded to the server (`/api/upload`) and get a handle; only `.pdf` files are accepted, other files produce an error line.
 - **DND-2** For a dropped file the "folder" is unknown (browsers don't reveal paths). The Save dialog then starts in the Documents folder, and *Show in Explorer* works for outputs as usual.
 - **DND-3** The temp folder of dropped files is removed on exit (AR-5) and on the next start of any instance (stale folders older than 24 h).
@@ -177,16 +180,51 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **CP-3** Compress… proposes `<name>-compressed.pdf` next to the original.
 - **CP-4** Result: `before → after (change %) · k of n images re-encoded · duration`; when the file didn't get smaller, the line adds " · already well optimized" (the file is still written).
 
+### 6.4 Rename (category Files)
+
+Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo metadata variables excepted, later). Unlike the PDF tools, it changes the user's files in place: the preview is the confirmation, and **Undo** takes the last rename back.
+
+```
+ Rename files
+ Rename many files and folders at once. The preview shows every new name before anything changes.
+ Search for   [______________________]  ☐ Use regular expressions  ☑ Match all occurrences  ☐ Case sensitive
+ Replace with [______________________]  ☐ Enumerate items  ☐ Random values   ‹Variables›
+ Apply to [Name only ▾]  Capitalization [Unchanged ▾]  Date/time from [Created ▾]   Include ☑ Files ☑ Folders ☑ Items inside folders
+ ┌ Name ────────────┬ New name ────────┬ Folder ─────────────┐  [ Add files…  ]
+ │ IMG_0001.jpg      │ Holiday 001.jpg  │ C:\Users\…\Photos   │  [ Add folder… ]
+ │ IMG_0002.jpg      │ Holiday 002.jpg  │ C:\Users\…\Photos   │  [ Remove ]  [ Clear ]
+ └───────────────────┴──────────────────┴─────────────────────┘  [ Undo ]
+ 12 items · 5 to rename                          ☐ Only changed  [[ Rename ]]
+```
+
+- **RN-1 Adding.** **Add files…** opens the Open dialog for any file type with multiple selection; **Add folder…** opens a folder picker with multiple selection. An added folder is listed together with everything inside it (all levels; links and junctions are listed neither nor followed); at most 20,000 items per add. The same item is listed once (adding it again is ignored). Files dropped on the window can't be renamed (the browser hands over contents, not paths); the result line says to use Add files…. Remove takes the selection off the list, Clear empties it; nothing on disk changes.
+- **RN-2 Which items are renamed.** An item is *eligible* if its kind is included (**Files**, **Folders**) and, for items found inside an added folder, **Items inside folders** is on. Only eligible items get a new name.
+- **RN-3 Apply to.** *Name only* (default): the part before the last dot; folders and names like `.gitignore` have no extension, so their whole name is the name. *Extension only*: the part after the last dot (folders unchanged). *Name and extension*: the whole name.
+- **RN-4 Search.** Plain text by default; with **Use regular expressions** a JavaScript regular expression (as PowerRename's default ECMAScript flavor, lookbehind included). **Match all occurrences** replaces every match, otherwise the first. **Case sensitive** off by default. An invalid expression shows its error in the info line and renames nothing. An empty search matches nothing; capitalization then applies to every eligible item.
+- **RN-5 Replace with.** Text with these variables, all English and in local time:
+  - `$$` a literal `$`. With regular expressions: `$&` the match, `$1`…`$99` groups, `$<name>` named groups.
+  - Dates of the item (created or modified, **Date/time from**): `$YYYY` `$YY` year, `$MMMM` `$MMM` `$MM` `$M` month (name, short name, 2 digits, number), `$DDDD` `$DDD` `$DD` `$D` day (weekday, short weekday, 2 digits, number), `$hh` `$h` hour (24 h), `$mm` `$m` minute, `$ss` `$s` second, `$fff` milliseconds.
+  - With **Enumerate items**: `${}` a counter, with optional `start=`, `increment=`, `padding=` (e.g. `${start=1,padding=3}` → 001, 002, …). Default start 0, increment 1, no padding, as PowerRename. The counter counts the eligible items that match, in list order.
+  - With **Random values**: `${rstringalnum=N}`, `${rstringalpha=N}`, `${rstringdigit=N}` random letters and/or digits, `${uuid}` a random UUID. Each item keeps its random values while the page is open, so preview and result agree.
+  - `${…}` that isn't enabled or not known stays as written. ‹Variables› shows this list on the page.
+- **RN-6 Capitalization**, applied after replacing, to the part chosen in Apply to: *Unchanged*, *lowercase*, *UPPERCASE*, *Title case* (words capitalized except short ones such as a, and, of, the – the first word always), *Capitalize Each Word*.
+- **RN-7 Preview.** Rows `Name · New name · Folder`; folders carry a folder glyph. *New name* is empty when the item stays as it is, or names the problem: an empty name, characters `\ / : * ? " < > |` or control characters, a trailing dot or space, a reserved name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with an extension), more than 255 characters, or the same name as another listed item in the same folder (case-insensitive). **Only changed** hides unchanged rows. The preview updates as you type.
+- **RN-8 Info line:** `N items · k to rename`, then ` · p problems` or the regular expression's error.
+- **RN-9 Rename** (Ctrl+S) is enabled when something would change and there are no problems. The server checks everything again before touching anything, including names already taken on disk by items not being renamed; if anything is wrong, nothing is renamed and the rows show why. Then it renames items inside folders before the folders themselves, uses temporary names for swaps (a ↔ b), never replaces an existing file, and goes on after a failure (e.g. a file in use). Result: `Renamed k items · duration`, or `Renamed k of n items; m failed` with the reasons in the tooltip. The list shows the new names afterwards.
+- **RN-10 Undo** gives the items of the last rename their previous names, with the same checks. It's available until the next rename, until Clear, and while DeskSafe runs; items renamed or removed meanwhile by others fail with a reason, the rest are restored.
+- **RN-11 Access keys:** Search for (S), Replace with (W), regular e**x**pressions, match a**l**l, case sens**i**tive, **E**numerate, random **v**alues, apply **t**o, capitali**z**ation, **d**ate/time from, Add files (A), Add f**o**lder, Re**m**ove, **C**lear, **U**ndo, **R**ename. Ctrl+O is Add files…. Options keep their values while DeskSafe runs; they aren't saved.
+
 ## 7. Packages
 
 | Package | Role |
 |---|---|
 | `cmd/desksafe` | Entry point: server, browser launch, lifecycle; `-no-browser` prints the URL instead (development) |
-| `internal/pdf`, `internal/fsutil` | Unchanged |
+| `internal/pdf`, `internal/fsutil` | PDF operations; atomic writes, output naming, rename without replacing |
 | `internal/server` | HTTP server, security middleware (section 4), handles, jobs, API |
 | `internal/dialog` | Native Open/Save dialogs and Explorer reveal (Windows); a stub on other platforms |
 | `internal/launch` | Finding Chrome or Edge, opening the app window or default browser; window arguments and monitor check (AR-7) |
 | `internal/settings` | `%LOCALAPPDATA%\DeskSafe`: `settings.json` (load, validate, atomic save); the browser profiles live beside it |
+| `internal/rename` | Rename (6.4): name rules, checks, execution (deepest first, temporary names for swaps, never replacing), folder listing |
 | `web/` | The interface (HTML, CSS, JS modules), embedded |
 
 Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreSafe copy). The COM dialog code needed by `internal/dialog` is taken over from it (origin noted in the file header).
@@ -202,7 +240,8 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 - Go unit tests (`internal/server`): security middleware (SEC-8), handles, uploads, all three tools through the API, one job at a time, lifecycle, temp-folder cleanup, window reports (AR-7), with fake dialogs; run with `-race`.
 - Go unit tests of `internal/settings` (save/load, bad files, rounding) and `internal/launch` (window arguments, monitor check).
 - Existing tests of `internal/pdf` stay.
-- JS unit tests for list editing and formats (UI-8).
+- JS unit tests for list editing and formats (UI-8), and for the rename logic (RN-2 to RN-7: options, variables, capitalization, problems).
+- Go unit tests of `internal/rename` (name rules, checks, swaps and chains, folders with contents, never replacing, listing with a junction) and of the rename API (adding, renaming, all-or-nothing checks, handles of other pages refused, undo).
 - End-to-end: the real server with fake dialogs, driven by Playwright in headless Chrome (dashboard, search, breadcrumb, all three tools, keyboard, drop, reload). Done during development; not part of the repository because it needs a browser.
 - Manual checklist on Windows 11: start, close window → process ends, second instance, window place restored (moved and resized, maximized, after unplugging a monitor) with Chrome and with Edge only, dialogs appear on top of the app window, drop, each tool, high contrast, 150 % scaling, keyboard-only operation.
 
@@ -220,3 +259,4 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 | 8 | A dashboard as start page, generated from one tool registry, like Deskbench's overview; the sidebar keeps every tool one click away. Revisit the sidebar (collapsible categories) beyond about 20 tools. | 2026-12-05 |
 | 9 | Remember the window's size and position (AR-7) in a settings file, `%LOCALAPPDATA%\DeskSafe\settings.json` (local, not roaming: positions depend on the PC's monitors), not the registry, so more settings can follow. Needs an own browser profile (AR-2), about 1 s slower start (PERF-2). Replaces "no settings files" in section 1. | 2026-12-07 |
 | 10 | Aligned with TidySafe (the Mac document agent): same look and shell, browser rule with own profile, request guard and headers, `127.0.0.1`, license, Go version. Lifecycle, authentication, the JS requirement and the window restore (AR-7) stay different. | 2026-12-07 |
+| 11 | Rename (6.4) as flexible as PowerToys PowerRename, photo metadata variables later. The page computes names (JavaScript regular expressions, PowerRename's default flavor) for an instant preview; the server checks again and renames all or nothing as far as the checks go. Folders with their contents and options; Undo for the last rename, which PowerRename lacks. Dropped files can't be renamed (no paths). | 2026-12-07 |

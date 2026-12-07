@@ -13,7 +13,7 @@ export function takeToken() {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) { super(message); this.status = status; }
+  constructor(message, status, data = {}) { super(message); this.status = status; this.data = data; }
 }
 
 /** Calls the API; resolves with the parsed JSON (or null for 204). */
@@ -34,7 +34,7 @@ export async function call(path, body, { method = "POST", raw = null, headers = 
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error || `HTTP ${res.status}`, res.status);
+  if (!res.ok) throw new ApiError(data.error || `HTTP ${res.status}`, res.status, data);
   return data;
 }
 
@@ -42,6 +42,11 @@ export const openDialog = (title, multiple) => call("dialog/open", { title, mult
 export const saveDialog = (title, near, opts) => call("dialog/save", { title, near, ...opts });
 export const reveal = (handle) => call("reveal", { handle });
 export const revealSettings = () => call("settings/reveal");
+
+/** Rename (SPEC-webui 6.4). */
+export const renameAdd = (folders, title) => call("rename/add", { folders, title });
+export const rename = (items) => call("rename", { items });
+export const renameUndo = () => call("rename/undo");
 
 /** Uploads a dropped file (DND-1). */
 export const upload = (file) =>

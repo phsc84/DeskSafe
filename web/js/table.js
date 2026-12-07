@@ -5,7 +5,7 @@
 export class Table {
   /**
    * @param host element to render into (gets focus)
-   * @param opts {name, columns: [{title, width, num, muted}], cells(item, i) → [text], tip(item) → text,
+   * @param opts {name, columns: [{title, width, num, muted}], cells(item, i) → [text or {text, cls}], tip(item) → text,
    *              onChange()}
    */
   constructor(host, opts) {
@@ -53,11 +53,11 @@ export class Table {
       tr.setAttribute("role", "row");
       const tip = this.opts.tip?.(item);
       if (tip) tr.title = tip;
-      this.opts.cells(item, i).forEach((text, k) => {
+      this.opts.cells(item, i).forEach((cell, k) => { // a string, or {text, cls}
         const td = document.createElement("td");
-        td.textContent = text;
+        td.textContent = typeof cell === "string" ? cell : cell.text;
         const c = this.opts.columns[k];
-        td.className = [c.num && "num", c.muted && "muted"].filter(Boolean).join(" ");
+        td.className = [c.num && "num", c.muted && "muted", cell?.cls].filter(Boolean).join(" ");
         tr.append(td);
       });
       return tr;

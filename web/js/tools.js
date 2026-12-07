@@ -5,6 +5,7 @@
 
 export const categories = [
   { id: "pdf", name: "PDF" },
+  { id: "files", name: "Files" },
 ];
 
 export const tools = [
@@ -22,6 +23,11 @@ export const tools = [
     id: "compress", category: "pdf", glyph: "", name: "Compress",
     desc: "Make a PDF smaller by optimizing it and re-encoding photos.",
     keywords: "shrink reduce size smaller optimize",
+  },
+  {
+    id: "rename", category: "files", glyph: "", name: "Rename",
+    desc: "Rename many files and folders at once, with a live preview.",
+    keywords: "bulk batch mass rename powerrename regex replace counter enumerate folder",
   },
 ];
 

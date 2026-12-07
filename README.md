@@ -23,9 +23,16 @@ one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
 | **Sort and delete pages** | Open a PDF, move pages (up, down, top, bottom), reverse, delete, then *Save as…*. Nothing is written until you save. |
 | **Compress** | Make a PDF smaller: lossless optimization, or JPEG re-encoding (medium/high). |
 
-- Native Open and Save dialogs; originals are never modified, results are
-  written atomically, *Show in Explorer* after each job.
-- Drag and drop: PDFs dropped on the window go to the shown page.
+### Files
+
+| Page | What it does |
+|---|---|
+| **Rename** | Bulk rename of files and folders with a live preview, as flexible as PowerToys PowerRename: plain or regular-expression search, name and/or extension, capitalization, counters, random values, file dates. Checked again before anything changes; never replaces an existing file; **Undo** for the last rename. |
+
+- Native Open and Save dialogs; the PDF tools never modify originals, results are
+  written atomically, *Show in Explorer* after each job. Rename changes names in
+  place, after the preview.
+- Drag and drop: PDFs dropped on the window go to the shown PDF page (Rename needs the dialogs: browsers don't reveal where dropped files are).
 - Keyboard: `Alt+0` all tools, `Alt+1`–`Alt+9` tools, `/` search, `Ctrl+O` open/add, `Ctrl+S` primary
   action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
   `Alt` + underlined letter for every button.
@@ -90,7 +97,8 @@ internal/dialog/     native Open/Save dialogs, Explorer (Windows)
 internal/launch/     browser app window (Chrome, Edge, default), window placement
 internal/settings/   settings.json in %LOCALAPPDATA%\DeskSafe
 internal/pdf/        PDF operations (pdfcpu + own JPEG recompression)
-internal/fsutil/     atomic writes, output naming
+internal/rename/     bulk rename: name checks, safe execution, folder listing
+internal/fsutil/     atomic writes, output naming, rename without replacing
 web/                 the interface (HTML, CSS, JS modules) and its tests
 winres/              manifest, icon, version info
 docs/                SPEC-webui.md, SPEC-pdf.md
