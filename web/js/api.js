@@ -39,6 +39,10 @@ export async function call(path, body, { method = "POST", raw = null, headers = 
 }
 
 export const openDialog = (title, multiple) => call("dialog/open", { title, multiple });
+/** Open dialog for pictures (SPEC-images IU-1). */
+export const openImages = (title) => call("dialog/open", { title, kind: "image" });
+/** Folder dialog for the output folder (OUT-1): {folder} or {cancelled}. */
+export const folderDialog = (title) => call("dialog/folder", { title });
 export const saveDialog = (title, near, opts) => call("dialog/save", { title, near, ...opts });
 export const reveal = (handle) => call("reveal", { handle });
 export const revealSettings = () => call("settings/reveal");
@@ -48,9 +52,12 @@ export const renameAdd = (folders, title) => call("rename/add", { folders, title
 export const rename = (items) => call("rename", { items });
 export const renameUndo = () => call("rename/undo");
 
-/** Uploads a dropped file (DND-1). */
-export const upload = (file) =>
-  call("upload", undefined, { raw: file, headers: { "X-File-Name": encodeURIComponent(file.name) } });
+/** Uploads a dropped file (DND-1); kind "image" for the image tools. */
+export const upload = (file, kind) =>
+  call("upload", undefined, {
+    raw: file,
+    headers: { "X-File-Name": encodeURIComponent(file.name), ...(kind ? { "X-File-Kind": kind } : {}) },
+  });
 
 /** Reads a PDF's structure for Archive (PDF/A) (SPEC-pdfa section 4). */
 export const analyze = (handle) => call("pdf/analyze", { handle });
@@ -59,13 +66,14 @@ export const analyze = (handle) => call("pdf/analyze", { handle });
 export const cancelJob = (id) => call(`jobs/${id}/cancel`);
 
 /** Starts a job and resolves when it has finished (done or failed).
- * onStart gets the job id, for Cancel. */
-export async function runJob(req, onStart) {
+ * onStart gets the job id, for Cancel; onPoll each running state. */
+export async function runJob(req, onStart, onPoll) {
   let job = await call("jobs", req);
   onStart?.(job.id);
   while (job.state === "running") {
     await new Promise((r) => setTimeout(r, 150));
     job = await call("jobs/" + job.id, undefined, { method: "GET" });
+    if (job.state === "running") onPoll?.(job);
   }
   return job;
 }

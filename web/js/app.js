@@ -9,10 +9,14 @@ import { PagesPage } from "./pages/pages.js";
 import { CompressPage } from "./pages/compress.js";
 import { RenamePage } from "./pages/rename.js";
 import { ArchivePage } from "./pages/archive.js";
+import { ConvertPage, ResizePage, ImageCompressPage } from "./pages/images.js";
 import { S } from "./strings.js";
 
 // Page classes of the registry's tools (UI-2a).
-const pageClasses = { merge: MergePage, pages: PagesPage, compress: CompressPage, pdfa: ArchivePage, rename: RenamePage };
+const pageClasses = {
+  merge: MergePage, pages: PagesPage, compress: CompressPage, pdfa: ArchivePage, rename: RenamePage,
+  convert: ConvertPage, resize: ResizePage, imgcompress: ImageCompressPage,
+};
 
 class App {
   constructor() {
@@ -161,7 +165,13 @@ class App {
     const overlay = document.getElementById("drop-overlay");
     let depth = 0;
     const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
-    addEventListener("dragenter", (e) => { if (hasFiles(e)) { depth++; overlay.hidden = this.busy || !this.current.actions || this.current.noDrop; } });
+    const accepts = (p) => p.accept || /\.pdf$/i; // pages say which files they take
+    addEventListener("dragenter", (e) => {
+      if (!hasFiles(e)) return;
+      depth++;
+      overlay.hidden = this.busy || !this.current.actions || this.current.noDrop;
+      overlay.querySelector("[data-drop-text]").textContent = this.current.dropText || S.dropPdfs;
+    });
     addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; overlay.hidden = true; } });
     addEventListener("dragover", (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = this.busy ? "none" : "copy"; } });
     addEventListener("drop", (e) => {
@@ -170,9 +180,9 @@ class App {
       if (this.busy) return;
       const files = [...e.dataTransfer.files];
       if (!this.current.actions || this.current.noDrop) { if (files.length) this.current.drop(files); return; } // DB-4, RN-1
-      const pdfs = files.filter((f) => /\.pdf$/i.test(f.name));
-      if (!pdfs.length) { if (files.length) this.current.result.error(S.failDrop); return; }
-      this.current.drop(pdfs);
+      const ok = files.filter((f) => accepts(this.current).test(f.name));
+      if (!ok.length) { if (files.length) this.current.result.error(this.current.failDropText || S.failDrop); return; }
+      this.current.drop(ok);
     });
   }
 

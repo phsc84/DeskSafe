@@ -393,7 +393,7 @@ func TestTooLarge(t *testing.T) {
 	b = binary.BigEndian.AppendUint32(b, crc32.ChecksumIEEE(append([]byte("IHDR"), ihdr...)))
 	path := writeFile(t, t.TempDir(), "huge.png", b)
 	_, err := Load(context.Background(), path)
-	if err == nil || !strings.Contains(err.Error(), "too large: 120 MP, limit 100 MP") {
+	if err == nil || !strings.Contains(err.Error(), "Too large: 120 MP, limit 100 MP") {
 		t.Fatalf("got %v", err)
 	}
 }

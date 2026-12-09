@@ -8,8 +8,9 @@
 
 import { experimental } from "./features.js";
 
-export const categories = [
+const allCategories = [
   { id: "pdf", name: "PDF" },
+  { id: "images", name: "Images" },
   { id: "files", name: "Files" },
 ];
 
@@ -35,6 +36,21 @@ const allTools = [
     keywords: "pdf/a pdfa archive long-term long term version convert iso 19005 ghostscript",
   },
   {
+    id: "convert", category: "images", glyph: "\uE8AB", name: "Convert", experimental: true,
+    desc: "Turn iPhone HEIC, WebP and other pictures into JPEG or PNG.",
+    keywords: "heic heif iphone webp jpeg jpg png picture photo image format change",
+  },
+  {
+    id: "resize", category: "images", glyph: "\uE740", name: "Resize", experimental: true,
+    desc: "Make pictures smaller in proportion, by a percentage.",
+    keywords: "scale shrink smaller pixels dimensions picture photo image",
+  },
+  {
+    id: "imgcompress", category: "images", glyph: "\uE73F", name: "Compress", experimental: true,
+    desc: "Make pictures smaller by saving them again as JPEG.",
+    keywords: "shrink reduce size smaller jpeg quality picture photo image",
+  },
+  {
     id: "rename", category: "files", glyph: "", name: "Rename",
     desc: "Rename many files and folders at once, with a live preview.",
     keywords: "bulk batch mass rename powerrename regex replace counter enumerate folder",
@@ -42,6 +58,9 @@ const allTools = [
 ];
 
 export const tools = allTools.filter((t) => experimental || !t.experimental);
+
+/** Categories that have tools to show. */
+export const categories = allCategories.filter((c) => tools.some((t) => t.category === c.id));
 
 export const categoryOf = (tool) => categories.find((c) => c.id === tool.category);
 export const toolsIn = (category) => tools.filter((t) => t.category === category.id);

@@ -181,3 +181,16 @@ tr[aria-selected="true"] td.rn-problem { color: var(--error); }
 .notes li { margin: 2px 0; }
 .notes.blocking { border-color: var(--error); background: var(--error-back); color: var(--error); }
 .file-meta { color: var(--text-2); font-size: 12px; }
+
+/* Images (docs/SPEC-images.md section 5) */
+.img-opts, .img-out { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 6px; }
+.img-opt-label { color: var(--text-2); padding: 0; }
+.img-opt-label.muted, .muted { color: var(--text-2); }
+.img-opt-note { flex-basis: 100%; }
+.img-percent input { width: 56px; }
+.img-folder { min-width: 0; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.img-gps { margin-left: auto; }
+td.bad { color: var(--error); }
+.progress.determinate::after { display: none; }
+.progress.determinate > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+@media (forced-colors: active) { .progress.determinate > i { background: Highlight; } }

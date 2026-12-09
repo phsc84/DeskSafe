@@ -74,10 +74,10 @@ type Info struct {
 }
 
 // ErrUnknownFormat: not a picture DeskSafe reads.
-var ErrUnknownFormat = errors.New("not a supported picture (HEIC, WebP, JPEG, PNG, GIF, BMP, TIFF)")
+var ErrUnknownFormat = errors.New("Not a supported picture (HEIC, WebP, JPEG, PNG, GIF, BMP, TIFF)")
 
 func tooLarge(w, h int) error {
-	return fmt.Errorf("too large: %d MP, limit %d MP", (int64(w)*int64(h)+500_000)/1_000_000, MaxPixels/1_000_000)
+	return fmt.Errorf("Too large: %d MP, limit %d MP", (int64(w)*int64(h)+500_000)/1_000_000, MaxPixels/1_000_000)
 }
 
 func readFile(path string) ([]byte, error) {

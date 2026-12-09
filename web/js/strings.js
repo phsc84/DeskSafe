@@ -51,6 +51,25 @@ export const S = {
   failAnalyze: "The PDF couldn't be read.",
   cancelled: "Cancelled. Nothing was written.",
 
+  // Images (SPEC-images section 5)
+  tableImages: "Pictures", colFormat: "Format", colPixels: "Size (px)", colFileSize: "File size", colResult: "Result",
+  titleAddImages: "Add pictures", titleOutFolder: "Choose the output folder",
+  unitPicture: "picture",
+  infoImages: (pics, size) => `${pics} · ${size}`,
+  infoUnreadable: (k) => ` · ${k} can't be read`,
+  noFolder: "No folder chosen",
+  droppedNeedFolder: "Dropped pictures have no folder: choose one.",
+  preview: (w, h, nw, nh) => `${w}×${h} → ${nw}×${nh}`,
+  runImages: (done, total, name) => `${done} of ${total}${name ? " · " + name : ""}`,
+  verb: { convert: "converted", resize: "resized", imgcompress: "compressed" },
+  doneImages: (k, verb, b, a, dur) => `${k} ${verb} · ${b} → ${a} · ${dur}`,
+  doneImagesFailed: (m) => ` · ${m} failed`,
+  failImages: "The pictures couldn't be processed.",
+  cancelledImages: (k) => (k ? `Cancelled. ${k} finished ${k === 1 ? "picture was" : "pictures were"} kept.` : "Cancelled. Nothing was written."),
+  failDropImages: "Only pictures can be dropped here.",
+  dropImages: "Drop pictures to add them",
+  dropPdfs: "Drop PDF files to add them",
+
   // Rename (6.4)
   tableRename: "Items to rename", colName: "Name", colNewName: "New name",
   titleAddItems: "Add files to rename", titleAddFolders: "Add folders to rename",
