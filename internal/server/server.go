@@ -192,6 +192,7 @@ func (s *Server) Handler() http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("POST /api/dialog/open", s.handleDialogOpen)
 	api.HandleFunc("POST /api/dialog/save", s.handleDialogSave)
+	api.HandleFunc("POST /api/dialog/folder", s.handleDialogFolder)
 	api.HandleFunc("POST /api/upload", s.handleUpload)
 	api.HandleFunc("POST /api/jobs", s.handleStartJob)
 	api.HandleFunc("GET /api/jobs/{id}", s.handleJob)
