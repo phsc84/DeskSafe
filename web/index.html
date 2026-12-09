@@ -130,6 +130,33 @@
       <div class="result" data-result></div>
     </section>
 
+    <!-- Archive (PDF/A) (docs/SPEC-pdfa.md section 7); experimental -->
+    <section class="page" id="page-pdfa" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
+      <h1>Archive (PDF/A)</h1>
+      <p class="desc">Convert a PDF to PDF/A-2b for long-term storage. The original stays as it is.</p>
+      <p class="note" data-note>A newer PDF version alone doesn't make files more durable. PDF/A does, by embedding everything needed to display the file. <button class="link">Hide</button></p>
+      <div class="body">
+        <div class="main-col">
+          <div class="file" data-file>
+            <div class="file-name" data-file-name>No file open.</div>
+            <div class="file-path" data-file-path></div>
+            <div class="file-meta" data-file-info></div>
+          </div>
+          <ul class="notes" data-notes hidden></ul>
+        </div>
+        <div class="side">
+          <button data-action="open" data-key="o"><u>O</u>pen PDF…</button>
+        </div>
+      </div>
+      <div class="bar">
+        <span class="info" data-info>Colours become RGB; scripts, attachments and non-printing annotations are removed.</span>
+        <button data-action="cancel" hidden>Cancel</button>
+        <button class="primary" data-action="run" data-key="c"><u>C</u>onvert…</button>
+      </div>
+      <div class="result" data-result></div>
+    </section>
+
     <!-- Rename (SPEC-webui 6.4) -->
     <section class="page" id="page-rename" hidden>
       <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>

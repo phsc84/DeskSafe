@@ -47,6 +47,9 @@ type Options struct {
 	// SettingsPath is settings.json, shown in Explorer on request (AR-8).
 	// Empty: there is none.
 	SettingsPath string
+	// Experimental shows and enables tools that aren't released yet
+	// (Archive (PDF/A), docs/SPEC-pdfa.md SP-7).
+	Experimental bool
 }
 
 // Server is one instance of the local server.
@@ -59,6 +62,7 @@ type Server struct {
 	tempDir string
 	http    *http.Server
 	pdf     pdfOps
+	pdfa    pdfaOps
 
 	mu       sync.Mutex
 	files    map[string]*file
@@ -112,6 +116,7 @@ func New(opts Options) (*Server, error) {
 		host:     ln.Addr().String(),
 		tempDir:  tmp,
 		pdf:      realPDF{},
+		pdfa:     realPDFA{},
 		files:    map[string]*file{},
 		jobs:     map[string]*job{},
 		renaming: map[string]*file{},
@@ -190,6 +195,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/upload", s.handleUpload)
 	api.HandleFunc("POST /api/jobs", s.handleStartJob)
 	api.HandleFunc("GET /api/jobs/{id}", s.handleJob)
+	api.HandleFunc("POST /api/jobs/{id}/cancel", s.handleCancelJob)
+	api.HandleFunc("POST /api/pdf/analyze", s.handleAnalyze)
 	api.HandleFunc("POST /api/reveal", s.handleReveal)
 	api.HandleFunc("POST /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, http.StatusOK, s.status()) })
 	api.HandleFunc("POST /api/bye", s.handleBye)
@@ -224,6 +231,11 @@ func (s *Server) Handler() http.Handler {
 		}
 		w.Header().Set("Content-Security-Policy", csp) // SEC-5
 		w.Header().Set("X-Frame-Options", "DENY")
+		if r.URL.Path == "/js/features.js" { // which tools the page shows
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			fmt.Fprintf(w, "export const experimental = %t;\n", s.opts.Experimental)
+			return
+		}
 		static.ServeHTTP(w, r)
 	})
 }

@@ -39,6 +39,18 @@ export const S = {
   failGone: "DeskSafe isn't running any more.",
   failSettings: "The settings file couldn't be shown.",
 
+  // Archive (PDF/A) (SPEC-pdfa section 7)
+  titleSavePdfa: "Save PDF/A",
+  runAnalyze: "Reading the file structure…", runPdfa: "Converting…",
+  pdfaLine: (version, claim) => `PDF ${version || "?"} · ${claim || "not PDF/A"}`,
+  pdfaClaim: (c) => `PDF/A-${c.part}${(c.conformance || "").toLowerCase()}`,
+  donePdfa: (b, a, pages, dur) => `${b} → ${a} · ${pages} · ${dur} · PDF/A-2b`,
+  pdfaChecksPassed: " · basic checks passed",
+  pdfaChecksFailed: (list) => ` · check failed: ${list}`,
+  failPdfa: "The PDF couldn't be converted.",
+  failAnalyze: "The PDF couldn't be read.",
+  cancelled: "Cancelled. Nothing was written.",
+
   // Rename (6.4)
   tableRename: "Items to rename", colName: "Name", colNewName: "New name",
   titleAddItems: "Add files to rename", titleAddFolders: "Add folders to rename",

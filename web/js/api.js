@@ -52,9 +52,17 @@ export const renameUndo = () => call("rename/undo");
 export const upload = (file) =>
   call("upload", undefined, { raw: file, headers: { "X-File-Name": encodeURIComponent(file.name) } });
 
-/** Starts a job and resolves when it has finished (done or failed). */
-export async function runJob(req) {
+/** Reads a PDF's structure for Archive (PDF/A) (SPEC-pdfa section 4). */
+export const analyze = (handle) => call("pdf/analyze", { handle });
+
+/** Asks a running job to stop; it then ends as failed, "Cancelled.". */
+export const cancelJob = (id) => call(`jobs/${id}/cancel`);
+
+/** Starts a job and resolves when it has finished (done or failed).
+ * onStart gets the job id, for Cancel. */
+export async function runJob(req, onStart) {
   let job = await call("jobs", req);
+  onStart?.(job.id);
   while (job.state === "running") {
     await new Promise((r) => setTimeout(r, 150));
     job = await call("jobs/" + job.id, undefined, { method: "GET" });

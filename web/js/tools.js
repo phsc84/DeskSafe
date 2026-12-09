@@ -2,13 +2,18 @@
 // Alt+digit shortcuts are generated from it. To add a tool: add an entry
 // here, its <section id="page-<id>"> to index.html, and its page class in
 // app.js.
+//
+// Tools marked experimental are shown only when DeskSafe runs with
+// -experimental (or DESKSAFE_EXPERIMENTAL=1): they wait for tests.
+
+import { experimental } from "./features.js";
 
 export const categories = [
   { id: "pdf", name: "PDF" },
   { id: "files", name: "Files" },
 ];
 
-export const tools = [
+const allTools = [
   {
     id: "merge", category: "pdf", glyph: "", name: "Merge",
     desc: "Combine PDF files into one, in the order you set.",
@@ -25,11 +30,18 @@ export const tools = [
     keywords: "shrink reduce size smaller optimize",
   },
   {
+    id: "pdfa", category: "pdf", glyph: "\uE7B8", name: "Archive (PDF/A)", experimental: true,
+    desc: "Convert a PDF to PDF/A-2b for long-term storage.",
+    keywords: "pdf/a pdfa archive long-term long term version convert iso 19005 ghostscript",
+  },
+  {
     id: "rename", category: "files", glyph: "", name: "Rename",
     desc: "Rename many files and folders at once, with a live preview.",
     keywords: "bulk batch mass rename powerrename regex replace counter enumerate folder",
   },
 ];
+
+export const tools = allTools.filter((t) => experimental || !t.experimental);
 
 export const categoryOf = (tool) => categories.find((c) => c.id === tool.category);
 export const toolsIn = (category) => tools.filter((t) => t.category === category.id);

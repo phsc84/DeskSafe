@@ -174,3 +174,10 @@ tr[aria-selected="true"] td.rn-problem { color: var(--error); }
   button.primary { border: 2px solid ButtonText !important; }
 }
 @media (prefers-reduced-motion: reduce) { .progress::after { animation: none; left: 0; width: 100%; opacity: .5; } }
+
+/* Archive (PDF/A): one-time note and the analysis findings (SPEC-pdfa PU-2, PU-6). */
+.note { margin: 0; color: var(--text-2); font-size: 12px; }
+.notes { margin: 0; padding: 8px 12px 8px 28px; border: 1px solid var(--lines); border-radius: var(--radius); background: var(--surface-alt); }
+.notes li { margin: 2px 0; }
+.notes.blocking { border-color: var(--error); background: var(--error-back); color: var(--error); }
+.file-meta { color: var(--text-2); font-size: 12px; }
