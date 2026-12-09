@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 6 (2026-12-09): implemented behind `-experimental` (SPEC-webui decision 12); libde265 shim ABI 2; HS-2, HS-3 and the Windows check open. Draft 5: HS-1 done, fork `wazero-libde265` released. Draft 2: metadata is kept (IM-7), licences settled. Draft 3: decoder updates (IM-3a), patent note (section 11). Draft 4: own HEIC decoder for iPhone photos (Go HEIF reader + own libde265 fork), HEIC spike (section 2a). |
+| Status | Draft 6 (2026-12-09): implemented behind `-experimental` (SPEC-webui decision 12); libde265 shim ABI 2; HS-4 done; HS-2, HS-3 and the Windows check open. Draft 5: HS-1 done, fork `wazero-libde265` released. Draft 2: metadata is kept (IM-7), licences settled. Draft 3: decoder updates (IM-3a), patent note (section 11). Draft 4: own HEIC decoder for iPhone photos (Go HEIF reader + own libde265 fork), HEIC spike (section 2a). |
 | Builds on | [SPEC-webui.md](SPEC-webui.md): shell, dashboard, security, dialogs, API. Section 8 lists what changes there. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libde265. |
 
 ## 0. How to use this document
@@ -51,7 +51,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 - **HS-1** Build libde265 to WASM with wasi-sdk in `phsc84/wazero-libde265`, with a shim that decodes one tile. **Done (2026-12-09):** libde265 v1.1.3, wasi-sdk 34, single-threaded, no SIMD; one patch (unused `<signal.h>` includes). libde265 uses setjmp/longjmp only in ARM-specific code, so the module is built **without exception handling and doesn't depend on TP-8a**. Module 324 KB, reproducible. In wazero v1.12.0, 8- and 10-bit 512×512 tiles decode bit-exactly like FFmpeg, and malformed input is rejected.
 - **HS-2** Test set from real iPhones: standard 12 MP photo, 48 MP "HEIF Max", portrait mode (depth map), HDR (gain map), front camera, a photo rotated in the Photos app, an edited photo, a Live Photo still, a burst frame; at least two iPhone generations. These photos contain GPS and other personal metadata: they stay in DeskSafe's repository only in a private place or with the location removed, never in the public fork. *(open)*
 - **HS-3** Reference: the same photos exported as 16-bit PNG on a Mac (Preview or `sips`) or decoded with `heif-dec`. Go if: per-channel difference after conversion to 8-bit at most 2, mean at most 0.5; orientation identical; a 12 MP photo decodes in under 1 s on the reference PC (Ryzen 5 PRO 3400GE); WASM module at most 3 MB (met: 324 KB). Speed so far (IPERF-3): 1.16 s for a synthetic 12 MP grid (48 tiles of 512×512) including container and colour conversion, on a 2-core 2.1 GHz Xeon build machine, where the fork's tile benchmark is 24 ms per tile against 11 ms on a GitHub runner. *(open)*
-- **HS-4** Fuzzing: `go test -fuzz` on `internal/heif` for at least one hour without a panic or an out-of-range read. The seeds are small files with fake tiles; Parse doesn't decode, and large seeds stall the fuzzer's minimisation. *(see the PR for the run)*
+- **HS-4** Fuzzing: `go test -fuzz` on `internal/heif` for at least one hour without a panic or an out-of-range read. The seeds are small files with fake tiles; Parse doesn't decode, and large seeds stall the fuzzer's minimisation. **Done (2026-12-09):** 1 hour, 131.5 million inputs, no failure (Go 1.27, one worker).
 - **HS-5** Results go into this document (IM-4b defaults, section 7 numbers), and the status changes to Draft 7.
 
 ## 3. Shared processing rules
