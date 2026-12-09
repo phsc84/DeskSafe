@@ -9,6 +9,7 @@ import (
 	"os"
 	"testing"
 
+	ht "github.com/phsc84/desksafe/internal/heif/heiftest"
 	"github.com/phsc84/desksafe/third_party/libde265"
 )
 
@@ -66,9 +67,9 @@ func compare(t *testing.T, got *image.RGBA, gr image.Rectangle, ref image.Image,
 	}
 }
 
-func decode(t *testing.T, m *muxFile) (*Image, *image.RGBA) {
+func decode(t *testing.T, m *ht.File) (*Image, *image.RGBA) {
 	t.Helper()
-	im, err := Parse(m.bytes())
+	im, err := Parse(m.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,9 +83,9 @@ func decode(t *testing.T, m *muxFile) (*Image, *image.RGBA) {
 func TestSingleTile(t *testing.T) {
 	for _, name := range []string{"tile8", "tile10", "tile8full"} {
 		t.Run(name, func(t *testing.T) {
-			m := &muxFile{primary: 1}
-			hvcC, data := hevcItem(readTile(t, name))
-			m.items = []*muxItem{{id: 1, typ: "hvc1", data: data, props: []int{-m.addProp(hvcC), m.addProp(ispe(512, 512))}}}
+			m := &ht.File{Primary: 1}
+			hvcC, data := ht.HEVCItem(readTile(t, name))
+			m.Items = []*ht.Item{{ID: 1, Typ: "hvc1", Data: data, Props: []int{-m.AddProp(hvcC), m.AddProp(ht.Ispe(512, 512))}}}
 			_, out := decode(t, m)
 			if out.Rect.Dx() != 512 || out.Rect.Dy() != 512 {
 				t.Fatalf("size %v", out.Rect)
@@ -99,8 +100,8 @@ func TestGridCropRotate(t *testing.T) {
 	ref := readRef(t, "tile8")
 	for _, idat := range []bool{false, true} {
 		for v := 0; v <= 2; v++ {
-			m := photo(tile, 2, 3, 1400, 1000, mkbox("irot", []byte{1}))
-			m.idat, m.iloc = idat, v
+			m := ht.Photo(tile, 2, 3, 1400, 1000, ht.Box("irot", []byte{1}))
+			m.Idat, m.Iloc = idat, v
 			if idat && v == 0 {
 				continue // construction method needs iloc v1+
 			}
@@ -128,7 +129,7 @@ func TestGridCropRotate(t *testing.T) {
 func TestMirror(t *testing.T) {
 	ref := readRef(t, "tile8")
 	for axis := 0; axis <= 1; axis++ {
-		_, out := decode(t, photo(readTile(t, "tile8"), 1, 1, 512, 512, mkbox("imir", []byte{byte(axis)})))
+		_, out := decode(t, ht.Photo(readTile(t, "tile8"), 1, 1, 512, 512, ht.Box("imir", []byte{byte(axis)})))
 		flip := image.NewRGBA(out.Rect)
 		for y := 0; y < 512; y++ {
 			for x := 0; x < 512; x++ {
@@ -144,15 +145,15 @@ func TestMirror(t *testing.T) {
 }
 
 func TestMetadata(t *testing.T) {
-	m := photo(readTile(t, "tile8"), 1, 1, 512, 512, nclx(1, 13, 1, false))
+	m := ht.Photo(readTile(t, "tile8"), 1, 1, 512, 512, ht.Nclx(1, 13, 1, false))
 	tiff := []byte("MM\x00*\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00")
-	icc := mkbox("colr", []byte("prof"), []byte("fake icc"))
-	m.items[0].props = append(m.items[0].props, m.addProp(icc))
-	m.items = append(m.items,
-		&muxItem{id: 50, typ: "Exif", data: exifItem(tiff)},
-		&muxItem{id: 51, typ: "mime", contentType: "application/rdf+xml", data: []byte("<x:xmpmeta/>")})
-	m.refs = append(m.refs, muxRef{typ: "cdsc", from: 50, to: []uint32{1}}, muxRef{typ: "cdsc", from: 51, to: []uint32{1}})
-	im, err := Parse(m.bytes())
+	icc := ht.Box("colr", []byte("prof"), []byte("fake icc"))
+	m.Items[0].Props = append(m.Items[0].Props, m.AddProp(icc))
+	m.Items = append(m.Items,
+		&ht.Item{ID: 50, Typ: "Exif", Data: ht.ExifItem(tiff)},
+		&ht.Item{ID: 51, Typ: "mime", ContentType: "application/rdf+xml", Data: []byte("<x:xmpmeta/>")})
+	m.Refs = append(m.Refs, ht.Ref{Typ: "cdsc", From: 50, To: []uint32{1}}, ht.Ref{Typ: "cdsc", From: 51, To: []uint32{1}})
+	im, err := Parse(m.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,27 +173,27 @@ func TestMetadata(t *testing.T) {
 
 func TestRefused(t *testing.T) {
 	tile := readTile(t, "tile8")
-	alpha := func() *muxFile {
-		m := photo(tile, 1, 1, 512, 512)
-		hvcC, data := hevcItem(tile)
-		aux := mkbox("auxC", full(0, 0), []byte("urn:mpeg:hevc:2015:auxid:1\x00"))
-		m.items = append(m.items, &muxItem{id: 60, typ: "hvc1", data: data, props: []int{-m.addProp(hvcC), m.addProp(aux)}})
-		m.refs = append(m.refs, muxRef{typ: "auxl", from: 60, to: []uint32{1}})
+	alpha := func() *ht.File {
+		m := ht.Photo(tile, 1, 1, 512, 512)
+		hvcC, data := ht.HEVCItem(tile)
+		aux := ht.Box("auxC", ht.FullBox(0, 0), []byte("urn:mpeg:hevc:2015:auxid:1\x00"))
+		m.Items = append(m.Items, &ht.Item{ID: 60, Typ: "hvc1", Data: data, Props: []int{-m.AddProp(hvcC), m.AddProp(aux)}})
+		m.Refs = append(m.Refs, ht.Ref{Typ: "auxl", From: 60, To: []uint32{1}})
 		return m
 	}
-	tooMany := func() *muxFile { return photo(tile, 17, 17, 512*17, 512*17) }
+	tooMany := func() *ht.File { return ht.Photo(tile, 17, 17, 512*17, 512*17) }
 	cases := []struct {
 		name string
 		data []byte
 		want error
 	}{
-		{"brand", (&muxFile{brand: "avif", primary: 1}).bytes(), ErrUnsupported},
-		{"clap", photo(tile, 1, 1, 512, 512, mkbox("clap", make([]byte, 32))).bytes(), ErrUnsupported},
-		{"essential unknown", photo(tile, 1, 1, 512, 512, mkbox("zzzz", nil)).bytes(), ErrUnsupported},
-		{"alpha", alpha().bytes(), ErrUnsupported},
-		{"too many tiles", tooMany().bytes(), ErrUnsupported},
-		{"grid larger than tiles", photo(tile, 1, 1, 600, 512).bytes(), ErrInvalid},
-		{"truncated", photo(tile, 1, 1, 512, 512).bytes()[:300], ErrInvalid},
+		{"brand", (&ht.File{Brand: "avif", Primary: 1}).Bytes(), ErrUnsupported},
+		{"clap", ht.Photo(tile, 1, 1, 512, 512, ht.Box("clap", make([]byte, 32))).Bytes(), ErrUnsupported},
+		{"essential unknown", ht.Photo(tile, 1, 1, 512, 512, ht.Box("zzzz", nil)).Bytes(), ErrUnsupported},
+		{"alpha", alpha().Bytes(), ErrUnsupported},
+		{"too many tiles", tooMany().Bytes(), ErrUnsupported},
+		{"grid larger than tiles", ht.Photo(tile, 1, 1, 600, 512).Bytes(), ErrInvalid},
+		{"truncated", ht.Photo(tile, 1, 1, 512, 512).Bytes()[:300], ErrInvalid},
 		{"not heif", []byte("hello world, not a picture"), ErrInvalid},
 	}
 	for _, c := range cases {
@@ -206,7 +207,7 @@ func TestRefused(t *testing.T) {
 }
 
 func TestIsHEIF(t *testing.T) {
-	if !IsHEIF(photo(readTile(t, "tile8"), 1, 1, 512, 512).bytes()) {
+	if !IsHEIF(ht.Photo(readTile(t, "tile8"), 1, 1, 512, 512).Bytes()) {
 		t.Fatal("HEIC not detected")
 	}
 	if IsHEIF([]byte("\x89PNG\r\n\x1a\n")) {
@@ -215,7 +216,7 @@ func TestIsHEIF(t *testing.T) {
 }
 
 func TestCancel(t *testing.T) {
-	im, err := Parse(photo(readTile(t, "tile8"), 2, 2, 1024, 1024).bytes())
+	im, err := Parse(ht.Photo(readTile(t, "tile8"), 2, 2, 1024, 1024).Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,14 +232,14 @@ func FuzzParse(f *testing.F) {
 	// the seeds small; Parse doesn't decode, and minimising large inputs
 	// would stall the fuzzer.
 	tile := []byte("\x00\x00\x01\x40\x01\x0c\x00\x00\x01\x42\x01\x01\x00\x00\x01\x44\x01\xc1\x00\x00\x01\x26\x01\xaf")
-	f.Add(photo(tile, 1, 2, 1000, 512, mkbox("irot", []byte{3}), mkbox("imir", []byte{0})).bytes())
-	m := photo(tile, 1, 1, 512, 512, nclx(1, 13, 1, false))
-	m.idat, m.iloc = true, 1
-	m.items = append(m.items, &muxItem{id: 50, typ: "Exif", data: exifItem([]byte("II*\x00\x08\x00\x00\x00\x00\x00"))})
-	f.Add(m.bytes())
-	m = photo(tile, 1, 1, 512, 512)
-	m.iloc = 2
-	f.Add(m.bytes())
+	f.Add(ht.Photo(tile, 1, 2, 1000, 512, ht.Box("irot", []byte{3}), ht.Box("imir", []byte{0})).Bytes())
+	m := ht.Photo(tile, 1, 1, 512, 512, ht.Nclx(1, 13, 1, false))
+	m.Idat, m.Iloc = true, 1
+	m.Items = append(m.Items, &ht.Item{ID: 50, Typ: "Exif", Data: ht.ExifItem([]byte("II*\x00\x08\x00\x00\x00\x00\x00"))})
+	f.Add(m.Bytes())
+	m = ht.Photo(tile, 1, 1, 512, 512)
+	m.Iloc = 2
+	f.Add(m.Bytes())
 	f.Fuzz(func(t *testing.T, b []byte) {
 		im, err := Parse(b)
 		if err != nil {
@@ -251,7 +252,7 @@ func FuzzParse(f *testing.F) {
 }
 
 func BenchmarkDecode12MP(b *testing.B) {
-	im, err := Parse(photo(readTile(b, "tile8"), 6, 8, 4032, 3024).bytes())
+	im, err := Parse(ht.Photo(readTile(b, "tile8"), 6, 8, 4032, 3024).Bytes())
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -263,7 +264,7 @@ func BenchmarkDecode12MP(b *testing.B) {
 }
 
 func BenchmarkParse(b *testing.B) {
-	data := photo(readTile(b, "tile8"), 6, 8, 4032, 3024).bytes()
+	data := ht.Photo(readTile(b, "tile8"), 6, 8, 4032, 3024).Bytes()
 	for b.Loop() {
 		if _, err := Parse(data); err != nil {
 			b.Fatal(err)

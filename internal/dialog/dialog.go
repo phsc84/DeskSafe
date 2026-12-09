@@ -13,6 +13,12 @@ type Dialogs interface {
 	// OpenAny shows the Open dialog for files of any type, with multiple
 	// selection (Rename, RN-1); nil without error when cancelled.
 	OpenAny(title string) ([]string, error)
+	// OpenImages shows the Open dialog for pictures (IU-1), with multiple
+	// selection; nil without error when cancelled.
+	OpenImages(title string) ([]string, error)
+	// OpenFolder shows the folder picker for one folder (OUT-1); "" without
+	// error when cancelled.
+	OpenFolder(title string) (string, error)
 	// OpenFolders shows the folder picker with multiple selection (RN-1);
 	// nil without error when cancelled.
 	OpenFolders(title string) ([]string, error)

@@ -15,6 +15,8 @@ func New() Dialogs { return unsupported{} }
 
 func (unsupported) Open(string, bool) ([]string, error)  { return nil, ErrUnsupported }
 func (unsupported) OpenAny(string) ([]string, error)     { return nil, ErrUnsupported }
+func (unsupported) OpenImages(string) ([]string, error)  { return nil, ErrUnsupported }
+func (unsupported) OpenFolder(string) (string, error)    { return "", ErrUnsupported }
 func (unsupported) OpenFolders(string) ([]string, error) { return nil, ErrUnsupported }
 func (unsupported) Save(string, string) (string, error)  { return "", ErrUnsupported }
 func (unsupported) Reveal(string) error                  { return ErrUnsupported }
