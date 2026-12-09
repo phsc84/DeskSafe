@@ -237,7 +237,7 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 
 ## 8. Size and performance
 
-- **PERF-1** Exe size about 32 MB: 11.2 MB for server + pdfcpu, the interface < 0.5 MB, and since 2026-12-09 the embedded Ghostscript (17.6 MB, SPEC-pdfa PPERF-1) and libde265 (0.3 MB) modules plus wazero. Measured 32.4 MB (CI, Windows amd64).
+- **PERF-1** Exe size about 32 MB: 11.2 MB for server + pdfcpu, the interface < 0.5 MB, and since 2026-12-09 the embedded Ghostscript (17.6 MB, SPEC-pdfa PPERF-1) and libde265 (0.3 MB) modules plus wazero. Measured 32.4 MB (CI, Windows amd64); with the image tools (`golang.org/x/image`, `internal/heif`, `internal/img`) 34.6 MB (local build, 2026-12-09).
 - **PERF-2** From start to usable window about 2 s on a current PC; the browser start dominates. Measured 2026-12-07 (version 158, browser already running): the window appears after 1.5–2.0 s with Chrome and 1.9–2.0 s with Edge in their own profile (AR-2), against 0.75–1.0 s when a running Edge takes it over. The own profile is the price of AR-7.
 - **PERF-3** Uploads stream to disk; no file is held in memory as a whole by the server, except where pdfcpu needs it, and decoded pictures (SPEC-images IPERF-2).
 
