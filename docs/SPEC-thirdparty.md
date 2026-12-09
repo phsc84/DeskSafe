@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 3 (2026-12-09): both forks released as v0.1.0 and embedded in DeskSafe (section 8). Draft 2: forks set up and verified. Draft 1 (2026-12-08). |
+| Status | Draft 4 (2026-12-09): libde265 shim ABI 2 (VUI colour description), used by the image tools (SPEC-images); release v0.2.0 to be created. Draft 3: both forks released as v0.1.0 and embedded in DeskSafe (section 8). Draft 2: forks set up and verified. Draft 1 (2026-12-08). |
 | Used by | [SPEC-pdfa.md](SPEC-pdfa.md) (Ghostscript), SPEC-images (libde265, to come). |
 
 ## 0. How to use this document
@@ -76,9 +76,9 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | Upstream | `ghostpdl-10.08.0` | `v1.1.3` |
 | Patches | 0 (`build/wasi-stubs.c`: `popen`/`pclose` fail cleanly, counter-based `mktemp`; `build/arch-wasm32.h` replaces `genarch`) | 1 (unused `<signal.h>` includes; candidate for an upstream pull request) |
 | Exception handling | yes (setjmp/longjmp) | no |
-| Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`) |
+| Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`, ABI 2) |
 | Reproducible | yes, same SHA-256 locally, in CI and in the release | yes, same SHA-256 locally, in CI and in the release |
 | Verified in wazero v1.12.0 | PDF → PDF/A-2b; veraPDF 1.28.2 PASS; second run in a fresh instance; cancel; refusal without exception handling; in DeskSafe's tests on Linux and Windows | 8- and 10-bit tiles bit-exact with FFmpeg; malformed input rejected; instantiated in DeskSafe's `wasmrt` test |
-| Speed (GitHub runner, wazero) | 6-page sample PDF about 3.4–4.0 s (Node/V8: 0.5 s) | about 14 ms per 512×512 tile, so about 0.7 s per 12 MP photo |
-| Release | `v0.1.0` (SHA-256 `f1d3affd…`) | `v0.1.0` (SHA-256 `1244a50f…`) |
-| In DeskSafe | `third_party/ghostscript`, used by `internal/pdfa` | `third_party/libde265`, not used yet |
+| Speed (GitHub runner, wazero) | 6-page sample PDF about 3.4–4.0 s (Node/V8: 0.5 s) | about 11 ms per 512×512 tile, so about 0.5 s per 12 MP photo; DeskSafe runs it uninterruptible (SPEC-images IPERF-3) |
+| Release | `v0.1.0` (SHA-256 `f1d3affd…`) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`) to be created |
+| In DeskSafe | `third_party/ghostscript`, used by `internal/pdfa` | `third_party/libde265`, used by `internal/heif` |
