@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Draft 4 (2026-12-09): libde265 shim ABI 2 (VUI colour description), used by the image tools (SPEC-images); release v0.2.0 to be created. Draft 3: both forks released as v0.1.0 and embedded in DeskSafe (section 8). Draft 2: forks set up and verified. Draft 1 (2026-12-08). |
-| Used by | [SPEC-pdfa.md](SPEC-pdfa.md) (Ghostscript), SPEC-images (libde265, to come). |
+| Used by | [SPEC-pdfa.md](SPEC-pdfa.md) (Ghostscript), [SPEC-images.md](SPEC-images.md) (libde265). |
 
 ## 0. How to use this document
 
@@ -40,7 +40,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 
 ## 4. Runtime (`internal/wasmrt`)
 
-- **TP-8** One package wraps wazero for every module: compile once per process (`Compile`, also callable ahead of time); a fresh instance per call (`Run` for WASI commands, `Instantiate` for reactors), so no state carries over between files; the runtime closes an instance when its context ends (cancel, timeout); a per-module memory limit; non-zero exit codes and traps become Go errors (`*ExitError` with the tail of stderr), never a crash of the exe.
+- **TP-8** One package wraps wazero for every module: compile once per process (`Compile`, also callable ahead of time); a fresh instance per call (`Run` for WASI commands, `Instantiate` for reactors), so no state carries over between files; the runtime closes an instance when its context ends (cancel, timeout), unless the module is marked `Uninterruptible` (libde265, SPEC-images IPERF-3), whose caller checks the context between calls; a per-module memory limit; non-zero exit codes and traps become Go errors (`*ExitError` with the tail of stderr), never a crash of the exe.
 - **TP-8a** wazero version: at least v1.12.0 (first release with exception handling) **and** a release in which the use-after-free in exception handling (wazero/wazero#2522) is fixed. Until such a release exists, tools whose modules use exception handling (TP-3) stay behind `-experimental` (SPEC-pdfa section 2a). Exception handling is enabled only for modules that need it (`Options.ExceptionHandling`). Without it, wazero refuses the Ghostscript module at compile time, so a missing flag can't go unnoticed.
 - **TP-9** Sandbox: modules get no network, only the environment variables the caller passes (Ghostscript: `TMPDIR`), and at most one host folder, mounted at a fixed guest path: for Ghostscript a private work folder per conversion inside the instance's temp folder, removed afterwards (SPEC-pdfa PA-1a). Reactors (libde265) get no file system at all; data passes through linear memory. Commands get the real wall clock and a cryptographic random source (Ghostscript writes dates and document IDs).
 
