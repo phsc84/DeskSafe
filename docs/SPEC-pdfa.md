@@ -1,0 +1,172 @@
+# Specification: DeskSafe PDF/A conversion
+
+| | |
+|---|---|
+| Status | Draft 3 (2026-12-09): implemented behind `-experimental` (section 2a); spike tests with real files (SP-1 to SP-3) and the wazero fix (SP-7) still open. Draft 2: engine part of the spike done (SP-4, SP-6). Draft 1 (2026-12-08). |
+| Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, dialogs, API. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for Ghostscript. Section 9 lists what changes in SPEC-webui. |
+
+## 0. How to use this document
+
+Same rules as SPEC-webui section 0: requirement IDs (`PA-1`, `AN-1`, `CK-1`, …) are testable, text wins over wireframes, security (SPEC-webui section 4) is not weakened by anything here. Numbers marked *(spike)* are proposals that the spike confirms or replaces.
+
+## 1. Purpose and scope
+
+**Goal:** make PDFs fit for long-term storage, so they still open and look the same in decades.
+
+**Why PDF/A instead of a newer PDF version:** readers stay backward compatible, so an old version number is not a risk in itself, and raising it alone changes nothing about durability. Files become hard to use later through what they depend on: fonts that aren't embedded, device-dependent colours, encryption, JavaScript, external content. PDF/A (ISO 19005) removes these dependencies. The tool converts to **PDF/A-2b** (based on PDF 1.7): it guarantees that the pages look the same later and is widely supported.
+
+**In scope (v1):** a new tool **Archive (PDF/A)** (`#pdfa`) in the category PDF, for one file at a time: analysis, conversion, basic checks of the result.
+
+**Not offered (yet):** batches of files; PDF/A-1b, -2u, -2a, -3b or -4; OCR of scans (a scanned PDF becomes a valid PDF/A, but its text is not searchable); full validation as veraPDF does it; removing a user password.
+
+## 2. Spike (gate before release)
+
+- **SP-1** Test set of at least 20 real PDFs: scans, Word/Excel exports, a LaTeX file, an Office file with transparency, CMYK print data, a form with fields, a file with JavaScript, one with attachments, one with permissions-only encryption, one with a user password, one with unembedded fonts, a large file (> 50 MB), a PDF 2.0 file, a broken file. *(open)*
+- **SP-2** Measured per file: passes veraPDF (PDF/A-2b profile) yes/no, visual difference (pages rendered before and after, compared), duration, peak memory, output size. Also measured once: exe size growth. *(open; veraPDF runs in the fork's CI already, see SP-6)*
+- **SP-3** Go if *(spike)*: at least 90 % of the files pass veraPDF, and each failure is explained; no visible change except the expected ones (PA-6, AN-3); a typical 10-page Office PDF takes under 10 s on the reference PC (Ryzen 5 PRO 3400GE); exe growth at most +30 MB (measured: 17.6 MB module, PPERF-1). The time limit is the main risk: wazero runs the module about 7× slower than V8 (PPERF-3).
+- **SP-4** Stripped build. **Done:** the fork is configured with `--with-drivers=pdfwrite` and without PCL, XPS, GhostPDL, CUPS, X11, fontconfig, threads, Tesseract and contributed drivers; the module contains only the devices `pdfwrite`, `bbox` and `nullpage`, with init files, fonts and ICC profiles compiled in (`%rom%`).
+- **SP-5** The results are written into this document and the status changes. *(engine results done in Draft 2; SP-1 to SP-3 results to follow)*
+- **SP-6** Own build in the fork `phsc84/wazero-ghostscript`. **Done (2026-12-09):** Ghostscript 10.08.0 builds with wasi-sdk 34 (setjmp/longjmp via exception handling) without any Ghostscript patch; WASI gaps are filled by the fork's `build/wasi-stubs.c` (`popen`, `pclose`, `mktemp`), and `build/arch-wasm32.h` replaces `genarch`. In wazero v1.12.0 with exception handling, `examples/annots.pdf` (6 pages) converts to PDF/A-2b, and veraPDF 1.28.2 reports PASS (with the PA-3 arguments). The fork's CI builds twice (reproducible SHA-256), tests in Node and wazero, runs veraPDF, and publishes releases.
+- **SP-7** Release additionally requires a wazero release in which wazero/wazero#2522 (use-after-free in exception handling) is fixed (TP-8a). Until then the tool stays behind `-experimental` (section 2a).
+
+## 2a. Experimental until released
+
+- **PX-1** The tool is shown, and the job `pdfa` accepted, only when DeskSafe runs with `-experimental` or with the environment variable `DESKSAFE_EXPERIMENTAL=1`. Otherwise the registry entry is filtered out and `POST /api/jobs` answers "Unknown tool." for `pdfa`.
+- **PX-2** The page learns the setting from `/js/features.js`, which the server answers itself (`export const experimental = true|false;`); the embedded file of the same name says `false` for tests and plain file servers. No inline script, so the CSP (SEC-5) stays as it is.
+- **PX-3** With `-experimental`, Ghostscript is compiled in the background right after start, so the first conversion doesn't wait for it.
+- **PX-4** Removing the flag from the tool (`experimental: true` in `web/js/tools.js`, the check in `prepareJob`) releases it, once SP-1 to SP-3 and SP-7 are done.
+
+## 3. Engine
+
+- **PA-1** Ghostscript runs as WASM built with wasi-sdk from DeskSafe's own fork `phsc84/wazero-ghostscript` (SPEC-thirdparty), embedded from `third_party/ghostscript/` and run through `internal/wasmrt`: no CGo, no DLLs, no executable unpacked to disk. The Go code that calls Ghostscript is DeskSafe's own (`internal/pdfa`).
+- **PA-1a** File system: for each conversion a private work folder is created in the instance's temp folder (`%TEMP%\desksafe-<random>`, SEC-7) and mounted as `/work`; it holds the definition file, a copy of the input, Ghostscript's temporary files and the output, and is removed when the conversion ends, also on error or cancel. Ghostscript can't reach anything else on the host (TP-9). This replaces the in-memory file system of Draft 2: wazero offers writable file systems only as host directories, and an own in-memory implementation isn't worth it here.
+- **PA-2** Updates follow SPEC-thirdparty section 5 (TP-10 to TP-13). The WASM sandbox keeps memory errors inside its own memory, which reduces the risk of crafted files but doesn't replace updating.
+- **PA-3** Arguments: `-dSAFER -dBATCH -dNOPAUSE -dQUIET -sDEVICE=pdfwrite -dPDFA=2 -dPDFACompatibilityPolicy=1 -sColorConversionStrategy=RGB -dWriteObjStms=false -dWriteXRefStm=false`, plus the PDF/A definition file (PA-4), with `--permit-file-read=/work/` and `TMPDIR=/work`. Policy 1 means: what PDF/A forbids is dropped from the output and the conversion goes on, instead of failing. `-dWriteObjStms=false -dWriteXRefStm=false` are required: with pdfwrite's default object and xref streams, veraPDF rejects the output under PDF/A-2 rule 6.1.7.1-1 (stream `Length`); without them it passes. The fork's CI keeps checking the default variant, so a change upstream or in veraPDF shows up.
+- **PA-4** The PDF/A definition file is upstream's `lib/PDFA_def.ps` with the ICC profile taken from the module itself: `/ICCProfile (%rom%iccprofiles/srgb.icc)` (`internal/pdfa/PDFA_def.ps`, embedded). No separate ICC file is needed.
+- **PA-5** Runtime as SPEC-thirdparty TP-8, TP-8a and TP-9: compiled once per process, a fresh instance per conversion, exception handling enabled, memory limit 1 GB *(spike)*, real wall clock and random source (Ghostscript writes dates and document IDs).
+- **PA-6** Expected changes from conversion: colours are converted to RGB (CMYK print data may shift slightly); JavaScript, attachments and transparency groups that PDF/A-2 doesn't allow are removed; annotations that PDF/A doesn't allow (e.g. non-printing ones) are dropped; form fields may lose their interactivity and keep only their current appearance. The analysis warns about these before converting (AN-3).
+
+## 4. Analysis
+
+Runs with pdfcpu when a file is opened, before anything is converted (`POST /api/pdf/analyze`).
+
+- **AN-1** Shown: PDF version, page count, size, and whether the file already claims PDF/A (`pdfaid` in the XMP metadata, with part and level).
+- **AN-2** Blocking: a user password (the file can't be opened without it) → "This PDF needs a password to open. Remove the password first."; a file over the size limit (PA-7). A file pdfcpu can't read gets the warning "The file structure couldn't be read completely; Ghostscript will try to repair it." and conversion stays possible; if Ghostscript fails too, the result line shows the error.
+- **AN-3** Warnings, shown as a list above the button; conversion stays possible:
+
+  | Found | Warning |
+  |---|---|
+  | Encryption (owner password only) | "Encryption is removed (PDF/A doesn't allow it)." |
+  | JavaScript (`JS` entries, `JavaScript` actions or name tree) | "Scripts are removed." |
+  | Attachments (`EmbeddedFiles`, `EF`) | "Attachments are removed." |
+  | Form fields | "Form fields keep their current content but may no longer be editable." |
+  | Fonts not embedded | "k fonts are not embedded; similar fonts are substituted, so text may look different." |
+  | CMYK or spot colours (`DeviceCMYK`, `Separation`, `DeviceN` in any object) | "Print colours are converted to RGB." |
+  | Already PDF/A | "Already marked as PDF/A-xx. Converting again is possible but usually not needed." |
+
+- **AN-4** No pages are rendered for the analysis; it reads only the file structure.
+
+## 5. Checks after conversion
+
+- **CK-1** After each conversion, pdfcpu checks the output: `pdfaid` part 2 conformance B in the XMP metadata; an output intent; every font embedded; no encryption; no JavaScript; no attachments; no object streams (PA-3); page count equal to the input (when the input could be read).
+- **CK-2** All checks passed → result line ends with "PDF/A-2b · basic checks passed". A failed check → the file is still written, and the line says which check failed. The wording never says "validated" or "certified", because these checks are a subset of what veraPDF tests.
+- **CK-3** veraPDF is used only during development and in the fork's CI, not shipped.
+
+## 6. Limits and robustness
+
+- **PA-7** Input limit 200 MB *(spike)*: Ghostscript's working memory and the copies in the work folder grow with the input. Larger files are refused before conversion: "Too large: N MB, limit 200 MB."
+- **PA-8** Cancel: the job runs with a context; `POST /api/jobs/{id}/cancel` ends it, and `internal/wasmrt` closes the module when the context ends (TP-8), so Ghostscript stops right away. The job ends as failed with "Cancelled."; nothing is written.
+- **PA-9** Timeout: a conversion that runs longer than 10 minutes is stopped as in PA-8, and the error says "stopped after 10 minutes". *(spike)*
+- **PA-10** A non-zero exit code or a trap inside the WASM module ends as a failed job with "conversion failed (Ghostscript error)" plus Ghostscript's last error line, never as a crash of the exe.
+- **PA-11** Originals are never modified (as in SPEC-pdf). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
+
+## 7. Interface
+
+```
+ All tools › PDF
+ Archive (PDF/A)
+ Convert a PDF to PDF/A-2b for long-term storage. The original stays as it is.
+ A newer PDF version alone doesn't make files more durable. …   ‹Hide›
+ ┌ card ─────────────────────────────────────────────────┐  [ Open PDF… ]
+ │ Invoice_2019.pdf · 12 pages · 3.4 MB                   │
+ │ …\Documents\Taxes\Invoice_2019.pdf                     │
+ │ PDF 1.4 · not PDF/A                                    │
+ └───────────────────────────────────────────────────────┘
+ • 2 fonts are not embedded; similar fonts are substituted, so text may look different.
+ • Form fields keep their current content but may no longer be editable.
+
+ Colours become RGB; scripts, attachments … are removed.     [ Cancel ] [[ Convert… ]]
+ ███████████░░░░░░  Converting…
+ (ok) 3.4 MB → 3.9 MB · 12 pages · 6.1 s · PDF/A-2b · basic checks passed
+                                                       ‹Show in Explorer›
+```
+
+- **PU-1** Open PDF… (or a drop) loads one file and shows the file line as CP-1, plus the line from AN-1. Without a file: "No file open."
+- **PU-2** Warnings (AN-3) are shown in a list below the file card. A blocking finding (AN-2) is shown instead, in the error colour, and disables **Convert…**.
+- **PU-3** Convert… opens the Save dialog with `<name>-pdfa.pdf` next to the original (Documents for a dropped file).
+- **PU-4** While it runs: the progress bar with "Converting…" (Ghostscript reports no reliable progress) and **Cancel**, which is visible only then (PA-8). The rest of the page is disabled (UI-6).
+- **PU-5** Result line: `before → after · pages · duration · PDF/A-2b` and the outcome from CK-2. On failure: the error (PA-10, PA-9); after Cancel: "Cancelled. Nothing was written."
+- **PU-6** A short note under the description, dismissible with **Hide** for the rest of the session: "A newer PDF version alone doesn't make files more durable. PDF/A does, by embedding everything needed to display the file."
+- **PU-7** Shortcuts as UI-3: `Ctrl+O` open, `Ctrl+S` convert, `Esc` cancel a run.
+
+## 8. Size and performance
+
+- **PPERF-1** Exe growth: the module is 17.6 MB (about 11 MB gzip), within the +30 MB budget. libde265 (0.3 MB) is embedded too, for the HEIC tools to come.
+- **PPERF-2** Peak memory per conversion: noted here after SP-1. With PA-5, PA-7 and one job at a time (API-1), it is bounded.
+- **PPERF-3** Duration, `examples/annots.pdf` (6 pages), on a GitHub runner: about 3.4–4.0 s in wazero, 0.5 s in Node (V8). On the reference PC and for the SP-1 set: noted here after the spike.
+
+## 9. Changes to SPEC-webui
+
+| Where | Change |
+|---|---|
+| Section 1 | Tool Archive (PDF/A) in the PDF category (experimental, section 2a). |
+| UI-2a | Registry entry `pdfa` in category PDF, after Compress, marked `experimental`. |
+| UI-3 | With `-experimental`, Archive (PDF/A) takes `Alt+4` and Rename moves to `Alt+5` (sidebar order). |
+| Section 3 | New `POST /api/pdf/analyze` with `{handle}` → `{version, pages, size, pdfa: {part, conformance} or null, blocking: [msg], warnings: [msg]}`; `422` when the file can't be analysed at all. New `POST /api/jobs/{id}/cancel` → `204` (`404` for an unknown job); for every job, a cancelled one ends as failed with "Cancelled.". `POST /api/jobs` accepts tool `pdfa` with one input (only with `-experimental`). New static `/js/features.js` (PX-2). |
+| Section 2 | Flag `-experimental` / `DESKSAFE_EXPERIMENTAL=1`. |
+| PERF-1 | Exe size grows by PPERF-1. |
+
+## 10. Packages
+
+| Package | Role |
+|---|---|
+| `internal/pdfa` | Ghostscript wrapper (PA-1 to PA-5, PA-8 to PA-10), embedded definition file, analysis (section 4), checks (section 5) |
+| `internal/wasmrt` | Shared wazero runtime (SPEC-thirdparty section 4) |
+| `third_party/ghostscript/` | Embedded `ghostscript.wasm`, `VERSION`, `SHA256SUMS`, licence (SPEC-thirdparty TP-5) |
+| `internal/server` | Analyze endpoint, job `pdfa`, cancel for all jobs, `/js/features.js` |
+| `cmd/desksafe` | Flag `-experimental`, background compile (PX-3) |
+| `web/` | Registry entry, page `pages/archive.js`, `features.js` |
+
+## 11. Decisions
+
+| # | Decision | Date |
+|---|---|---|
+| 1 | Convert to PDF/A instead of raising the PDF version: only PDF/A addresses long-term readability. | 2026-12-08 |
+| 2 | PDF/A-2b only in v1: same look guaranteed, PDF 1.7 base, widely supported; stricter levels need tagged structure that most files lack. | 2026-12-08 |
+| 3 | Ghostscript as WASM, same pattern as HEIC: no CGo, no DLLs, no executable unpacked, no installation for the user. | 2026-12-08 |
+| 4 | Own fork `phsc84/wazero-ghostscript` from the start, stripped to `pdfwrite` (SP-4), maintained under SPEC-thirdparty. If a security fix can't be taken over, the tool is disabled (TP-12). | 2026-12-08 |
+| 5 | Licences: Ghostscript is AGPL-3.0 and may be combined with DeskSafe (GPL-3.0) under GPL-3.0 section 13 (SPEC-thirdparty TP-14). `THIRD_PARTY_LICENSES` lists it; `build.ps1` copies the licence texts next to the exe. | 2026-12-08 |
+| 6 | Basic checks with pdfcpu instead of shipping veraPDF (Java); the interface never claims full validation. | 2026-12-08 |
+| 7 | Toolchain wasi-sdk (SPEC-thirdparty decision 7). Release waits for a wazero release with #2522 fixed (SP-7). | 2026-12-09 |
+| 8 | Write PDF/A without object streams and xref streams (PA-3): with them, veraPDF rejects pdfwrite's output (rule 6.1.7.1-1); without them it passes. Files get slightly larger (6-page sample: 386 → 415 KB). | 2026-12-09 |
+| 9 | Integrated now, but only visible with `-experimental` until the spike and the wazero fix are done (section 2a). | 2026-12-09 |
+| 10 | A private work folder in the instance's temp folder instead of an in-memory file system (PA-1a). | 2026-12-09 |
+| 11 | No command-line tool: DeskSafe has none (the earlier `desksafe-cli` was removed). | 2026-12-09 |
+
+## 12. Test plan
+
+- Spike test set (SP-1) becomes the regression set: each release, and each update of the Ghostscript module or of wazero (TP-6, TP-11), converts it and runs veraPDF during development; results are compared with the previous run.
+- The fork's CI covers: reproducible build, conversion in Node and wazero, veraPDF PDF/A-2b, cancel, refusal without exception handling, benchmark.
+- Go tests (`internal/pdfa`, in CI on Linux and Windows): claim parsing, analysis of a normal and an unreadable file, conversion of `five-pages.pdf` with every CK-1 check passing and a PDF/A-2b claim, cancel mid-conversion (work folder removed, nothing written), a file that isn't a PDF ends as an error, the size message. To add with SP-1 files: every AN-3 warning, AN-2 blocking, timeout with a shortened limit.
+- Go tests (`internal/wasmrt`): reactor instantiation (libde265), broken module, stderr tail. (`third_party/...`): checksums.
+- Server tests: tool off without `-experimental`, `features.js`, analyze (known and unknown handle), job, cancel, unknown job.
+- End-to-end (Playwright, during development): open, warnings, convert, cancel, drop.
+- Manual check on Windows 11: converted files open in Edge, Acrobat Reader and SumatraPDF, look like the originals, and Acrobat shows the PDF/A bar.
+
+## 13. README notes
+
+Added to the section "Third-party code and patents":
+
+> To convert PDFs to PDF/A, DeskSafe includes Ghostscript (AGPL-3.0), compiled to WebAssembly from [phsc84/wazero-ghostscript](https://github.com/phsc84/wazero-ghostscript). The release notes name the exact version and link its source code.
+>
+> DeskSafe checks converted files for the most important PDF/A requirements, but it is not a certified validator. If you need proof of conformance, check the file with [veraPDF](https://verapdf.org).
