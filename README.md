@@ -24,6 +24,23 @@ one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
 | **Compress** | Make a PDF smaller: lossless optimization, or JPEG re-encoding (medium/high). |
 | **Archive (PDF/A)** *(experimental)* | Convert a PDF to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Hidden until its tests are done: start with `-experimental` or set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
 
+### Images *(experimental)*
+
+Hidden until tested with real iPhone photos: start with `-experimental` or
+set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-images.md](docs/SPEC-images.md).
+
+| Page | What it does |
+|---|---|
+| **Convert** | Turn iPhone HEIC, WebP and other pictures (JPEG, PNG, GIF, BMP, TIFF) into JPEG or PNG. |
+| **Resize** | Shrink pictures in proportion by a percentage of the longer side. |
+| **Compress** | Make pictures smaller by saving them again as JPEG (quality 85, 75 or 60). |
+
+All three take many pictures at once, write next to each original or into a
+chosen folder (never overwriting: `name (1).jpg`), turn pictures upright,
+keep the colour profile and all EXIF/XMP metadata (GPS can be removed), and
+can be cancelled. HEIC is read by DeskSafe's own HEIF reader in Go, with the
+HEVC tiles decoded by libde265 as WebAssembly.
+
 ### Files
 
 | Page | What it does |
@@ -121,11 +138,13 @@ internal/pdf/        PDF operations (pdfcpu + own JPEG recompression)
 internal/rename/     bulk rename: name checks, safe execution, folder listing
 internal/fsutil/     atomic writes, output naming, rename without replacing
 internal/pdfa/       Archive (PDF/A): analysis, Ghostscript conversion, checks
+internal/heif/       HEIC reader (iPhone): container in Go, tiles via libde265
+internal/img/        image tools: decoding, orientation, metadata, batch engine
 internal/wasmrt/     wazero runtime shared by the WebAssembly modules
 third_party/         embedded WebAssembly modules (Ghostscript, libde265)
 web/                 the interface (HTML, CSS, JS modules) and its tests
 winres/              manifest, icon, version info
-docs/                SPEC-webui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-thirdparty.md
+docs/                SPEC-webui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-images.md, SPEC-thirdparty.md
 ```
 
 ## License

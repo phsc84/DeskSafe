@@ -45,6 +45,14 @@ func (f *fakeDialogs) next(kind string) ([]string, error) {
 func (f *fakeDialogs) Open(string, bool) ([]string, error)  { return f.next("pdf") }
 func (f *fakeDialogs) OpenAny(string) ([]string, error)     { return f.next("any") }
 func (f *fakeDialogs) OpenFolders(string) ([]string, error) { return f.next("folders") }
+func (f *fakeDialogs) OpenImages(string) ([]string, error)  { return f.next("images") }
+func (f *fakeDialogs) OpenFolder(string) (string, error) {
+	p, err := f.next("folder")
+	if len(p) == 0 {
+		return "", err
+	}
+	return p[0], err
+}
 
 func (f *fakeDialogs) Save(_, suggested string) (string, error) {
 	f.saved = append(f.saved, suggested)

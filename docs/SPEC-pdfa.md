@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 3 (2026-12-09): implemented behind `-experimental` (section 2a); spike tests with real files (SP-1 to SP-3) and the wazero fix (SP-7) still open. Draft 2: engine part of the spike done (SP-4, SP-6). Draft 1 (2026-12-08). |
+| Status | Draft 4 (2026-12-10): no longer waits for a wazero fix of #2522; SP-7 is now an own check (SPEC-thirdparty TP-8a, TP-8b). Draft 3 (2026-12-09): implemented behind `-experimental` (section 2a); spike tests with real files (SP-1 to SP-3) and SP-7 still open. Draft 2: engine part of the spike done (SP-4, SP-6). Draft 1 (2026-12-08). |
 | Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, dialogs, API. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for Ghostscript. Section 9 lists what changes in SPEC-webui. |
 
 ## 0. How to use this document
@@ -27,7 +27,10 @@ Same rules as SPEC-webui section 0: requirement IDs (`PA-1`, `AN-1`, `CK-1`, …
 - **SP-4** Stripped build. **Done:** the fork is configured with `--with-drivers=pdfwrite` and without PCL, XPS, GhostPDL, CUPS, X11, fontconfig, threads, Tesseract and contributed drivers; the module contains only the devices `pdfwrite`, `bbox` and `nullpage`, with init files, fonts and ICC profiles compiled in (`%rom%`).
 - **SP-5** The results are written into this document and the status changes. *(engine results done in Draft 2; SP-1 to SP-3 results to follow)*
 - **SP-6** Own build in the fork `phsc84/wazero-ghostscript`. **Done (2026-12-09):** Ghostscript 10.08.0 builds with wasi-sdk 34 (setjmp/longjmp via exception handling) without any Ghostscript patch; WASI gaps are filled by the fork's `build/wasi-stubs.c` (`popen`, `pclose`, `mktemp`), and `build/arch-wasm32.h` replaces `genarch`. In wazero v1.12.0 with exception handling, `examples/annots.pdf` (6 pages) converts to PDF/A-2b, and veraPDF 1.28.2 reports PASS (with the PA-3 arguments). The fork's CI builds twice (reproducible SHA-256), tests in Node and wazero, runs veraPDF, and publishes releases.
-- **SP-7** Release additionally requires a wazero release in which wazero/wazero#2522 (use-after-free in exception handling) is fixed (TP-8a). Until then the tool stays behind `-experimental` (section 2a).
+- **SP-7** Protection against the wazero exception-handling bug [wazero/wazero#2522](https://github.com/wazero/wazero/issues/2522) (proposed fix [#2523](https://github.com/wazero/wazero/pull/2523)). The release **doesn't wait for a wazero fix**: the analysis of 2026-12-10 showed that the Ghostscript module can't trigger the bug (SPEC-thirdparty TP-8a). Required instead, all implemented and passing:
+  - the `exnref` pattern check in the fork's CI (TP-8b) *(open)*;
+  - Ghostscript runs on wazero's compiler engine only, with no fallback to the interpreter, plus the Go test for it (TP-8a) *(open; `wasmrt` currently uses `wazero.NewRuntimeConfig()`)*;
+  - the check of the exception rooting on every wazero update, as long as #2522 isn't fixed in a release (TP-8a), noted in the update's pull request.
 
 ## 2a. Experimental until released
 
@@ -43,7 +46,7 @@ Same rules as SPEC-webui section 0: requirement IDs (`PA-1`, `AN-1`, `CK-1`, …
 - **PA-2** Updates follow SPEC-thirdparty section 5 (TP-10 to TP-13). The WASM sandbox keeps memory errors inside its own memory, which reduces the risk of crafted files but doesn't replace updating.
 - **PA-3** Arguments: `-dSAFER -dBATCH -dNOPAUSE -dQUIET -sDEVICE=pdfwrite -dPDFA=2 -dPDFACompatibilityPolicy=1 -sColorConversionStrategy=RGB -dWriteObjStms=false -dWriteXRefStm=false`, plus the PDF/A definition file (PA-4), with `--permit-file-read=/work/` and `TMPDIR=/work`. Policy 1 means: what PDF/A forbids is dropped from the output and the conversion goes on, instead of failing. `-dWriteObjStms=false -dWriteXRefStm=false` are required: with pdfwrite's default object and xref streams, veraPDF rejects the output under PDF/A-2 rule 6.1.7.1-1 (stream `Length`); without them it passes. The fork's CI keeps checking the default variant, so a change upstream or in veraPDF shows up.
 - **PA-4** The PDF/A definition file is upstream's `lib/PDFA_def.ps` with the ICC profile taken from the module itself: `/ICCProfile (%rom%iccprofiles/srgb.icc)` (`internal/pdfa/PDFA_def.ps`, embedded). No separate ICC file is needed.
-- **PA-5** Runtime as SPEC-thirdparty TP-8, TP-8a and TP-9: compiled once per process, a fresh instance per conversion, exception handling enabled, memory limit 1 GB *(spike)*, real wall clock and random source (Ghostscript writes dates and document IDs).
+- **PA-5** Runtime as SPEC-thirdparty TP-8, TP-8a and TP-9: compiled once per process, a fresh instance per conversion, exception handling enabled, compiler engine only (TP-8a), memory limit 1 GB *(spike)*, real wall clock and random source (Ghostscript writes dates and document IDs).
 - **PA-6** Expected changes from conversion: colours are converted to RGB (CMYK print data may shift slightly); JavaScript, attachments and transparency groups that PDF/A-2 doesn't allow are removed; annotations that PDF/A doesn't allow (e.g. non-printing ones) are dropped; form fields may lose their interactivity and keep only their current appearance. The analysis warns about these before converting (AN-3).
 
 ## 4. Analysis
@@ -147,18 +150,19 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 | 4 | Own fork `phsc84/wazero-ghostscript` from the start, stripped to `pdfwrite` (SP-4), maintained under SPEC-thirdparty. If a security fix can't be taken over, the tool is disabled (TP-12). | 2026-12-08 |
 | 5 | Licences: Ghostscript is AGPL-3.0 and may be combined with DeskSafe (GPL-3.0) under GPL-3.0 section 13 (SPEC-thirdparty TP-14). `THIRD_PARTY_LICENSES` lists it; `build.ps1` copies the licence texts next to the exe. | 2026-12-08 |
 | 6 | Basic checks with pdfcpu instead of shipping veraPDF (Java); the interface never claims full validation. | 2026-12-08 |
-| 7 | Toolchain wasi-sdk (SPEC-thirdparty decision 7). Release waits for a wazero release with #2522 fixed (SP-7). | 2026-12-09 |
+| 7 | Toolchain wasi-sdk (SPEC-thirdparty decision 7). ~~Release waits for a wazero release with #2522 fixed (SP-7).~~ Replaced by decision 12. | 2026-12-09 |
 | 8 | Write PDF/A without object streams and xref streams (PA-3): with them, veraPDF rejects pdfwrite's output (rule 6.1.7.1-1); without them it passes. Files get slightly larger (6-page sample: 386 → 415 KB). | 2026-12-09 |
-| 9 | Integrated now, but only visible with `-experimental` until the spike and the wazero fix are done (section 2a). | 2026-12-09 |
+| 9 | Integrated now, but only visible with `-experimental` until the spike (SP-1 to SP-3) and SP-7 are done (section 2a). | 2026-12-09 |
 | 10 | A private work folder in the instance's temp folder instead of an in-memory file system (PA-1a). | 2026-12-09 |
 | 11 | No command-line tool: DeskSafe has none (the earlier `desksafe-cli` was removed). | 2026-12-09 |
+| 12 | No wait for a wazero fix of #2522: the module's use of `exnref` can't trigger it; guarded by own checks (SP-7, SPEC-thirdparty decision 11). | 2026-12-10 |
 
 ## 12. Test plan
 
 - Spike test set (SP-1) becomes the regression set: each release, and each update of the Ghostscript module or of wazero (TP-6, TP-11), converts it and runs veraPDF during development; results are compared with the previous run.
-- The fork's CI covers: reproducible build, conversion in Node and wazero, veraPDF PDF/A-2b, cancel, refusal without exception handling, benchmark.
+- The fork's CI covers: reproducible build, conversion in Node and wazero, veraPDF PDF/A-2b, cancel, refusal without exception handling, benchmark, `exnref` pattern check (TP-8b).
 - Go tests (`internal/pdfa`, in CI on Linux and Windows): claim parsing, analysis of a normal and an unreadable file, conversion of `five-pages.pdf` with every CK-1 check passing and a PDF/A-2b claim, cancel mid-conversion (work folder removed, nothing written), a file that isn't a PDF ends as an error, the size message. To add with SP-1 files: every AN-3 warning, AN-2 blocking, timeout with a shortened limit.
-- Go tests (`internal/wasmrt`): reactor instantiation (libde265), broken module, stderr tail. (`third_party/...`): checksums.
+- Go tests (`internal/wasmrt`): reactor instantiation (libde265), broken module, stderr tail, a module with exception handling isn't run on the interpreter (TP-8a). (`third_party/...`): checksums.
 - Server tests: tool off without `-experimental`, `features.js`, analyze (known and unknown handle), job, cancel, unknown job.
 - End-to-end (Playwright, during development): open, warnings, convert, cancel, drop.
 - Manual check on Windows 11: converted files open in Edge, Acrobat Reader and SumatraPDF, look like the originals, and Acrobat shows the PDF/A bar.

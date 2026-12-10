@@ -157,6 +157,86 @@
       <div class="result" data-result></div>
     </section>
 
+    <!-- Images (docs/SPEC-images.md section 5); experimental. The three pages
+         share the list, output and run parts from #image-common. -->
+    <section class="page img-page" id="page-convert" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
+      <h1>Convert pictures</h1>
+      <p class="desc">Turn iPhone HEIC, WebP and other pictures into JPEG or PNG. The originals stay as they are.</p>
+      <fieldset class="img-opts" data-options>
+        <legend class="sr-only">Conversion</legend>
+        <span class="img-opt-label">Format</span>
+        <label class="check"><input type="radio" name="cv-format" value="jpeg" data-opt="format" data-key="j" checked><span><u>J</u>PEG</span></label>
+        <label class="check"><input type="radio" name="cv-format" value="png" data-opt="format" data-key="n"><span>P<u>N</u>G</span></label>
+        <span class="img-opt-label" data-quality-label>Quality</span>
+        <label class="check"><input type="radio" name="cv-quality" value="90" data-opt="quality" data-key="i" checked><span>H<u>i</u>gh</span></label>
+        <label class="check"><input type="radio" name="cv-quality" value="80" data-opt="quality" data-key="m"><span><u>M</u>edium</span></label>
+        <label class="check"><input type="radio" name="cv-quality" value="70" data-opt="quality" data-key="s"><span><u>S</u>mall</span></label>
+      </fieldset>
+      <div data-common></div>
+      <template data-run-label>Con<u>v</u>ert</template>
+    </section>
+
+    <section class="page img-page" id="page-resize" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
+      <h1>Resize pictures</h1>
+      <p class="desc">Make pictures smaller in proportion; nothing is cut off. The originals stay as they are.</p>
+      <fieldset class="img-opts" data-options>
+        <legend class="sr-only">Size</legend>
+        <label class="img-opt-label" for="rs-percent">Shrin<u>k</u> the longer side by</label>
+        <span class="img-percent"><input id="rs-percent" type="number" min="1" max="99" step="1" value="50" data-opt="percent" data-key="k"> %</span>
+        <span class="muted" data-preview></span>
+        <span class="note img-opt-note">HEIC, WebP and other formats are saved as JPEG.</span>
+      </fieldset>
+      <div data-common></div>
+      <template data-run-label>Resi<u>z</u>e</template>
+    </section>
+
+    <section class="page img-page" id="page-imgcompress" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
+      <h1>Compress pictures</h1>
+      <p class="desc">Make pictures smaller by saving them again as JPEG. The originals stay as they are.</p>
+      <fieldset class="img-opts" data-options>
+        <legend class="sr-only">Compression level</legend>
+        <span class="img-opt-label">Level</span>
+        <label class="check"><input type="radio" name="ic-level" value="light" data-opt="level" data-key="l"><span><u>L</u>ight (quality 85)</span></label>
+        <label class="check"><input type="radio" name="ic-level" value="medium" data-opt="level" data-key="m" checked><span><u>M</u>edium (75, recommended)</span></label>
+        <label class="check"><input type="radio" name="ic-level" value="strong" data-opt="level" data-key="t"><span>S<u>t</u>rong (60)</span></label>
+        <span class="note img-opt-note">Pictures with transparency stay PNG.</span>
+      </fieldset>
+      <div data-common></div>
+      <template data-run-label>Com<u>p</u>ress</template>
+    </section>
+
+    <template id="image-common">
+      <div class="body">
+        <div class="card">
+          <div class="table-host" data-table></div>
+          <p class="hint" data-hint>Drop pictures here, or click Add pictures…</p>
+        </div>
+        <div class="side">
+          <button data-action="add" data-key="a"><u>A</u>dd pictures…</button>
+          <span class="gap"></span>
+          <button data-action="remove" data-key="r"><u>R</u>emove</button>
+          <button data-action="clear" data-key="c"><u>C</u>lear</button>
+        </div>
+      </div>
+      <fieldset class="img-out">
+        <legend class="img-opt-label">Output</legend>
+        <label class="check"><input type="radio" name="out" value="beside" data-out data-key="x" checked><span>Ne<u>x</u>t to each original</span></label>
+        <label class="check"><input type="radio" name="out" value="folder" data-out data-key="f"><span>In this <u>f</u>older:</span></label>
+        <span class="img-folder" data-folder></span>
+        <button data-action="choose" data-key="h">C<u>h</u>oose…</button>
+        <label class="check img-gps" title="Removes the location from EXIF and XMP. Everything else is kept."><input type="checkbox" data-gps data-key="g"><span>Remove location (<u>G</u>PS)</span></label>
+      </fieldset>
+      <div class="bar">
+        <span class="info" data-info></span>
+        <button data-action="cancel" hidden>Cancel</button>
+        <button class="primary" data-action="run"></button>
+      </div>
+      <div class="result" data-result></div>
+    </template>
+
     <!-- Rename (SPEC-webui 6.4) -->
     <section class="page" id="page-rename" hidden>
       <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
@@ -235,7 +315,7 @@
   </main>
 </div>
 
-<div class="drop-overlay" id="drop-overlay" hidden><div>Drop PDF files to add them</div></div>
+<div class="drop-overlay" id="drop-overlay" hidden><div data-drop-text>Drop PDF files to add them</div></div>
 <div class="ended" id="ended" hidden><div><h2>DeskSafe has ended.</h2><p>You can close this window.</p></div></div>
 </body>
 </html>

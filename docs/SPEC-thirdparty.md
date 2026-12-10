@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Draft 3 (2026-12-09): both forks released as v0.1.0 and embedded in DeskSafe (section 8). Draft 2: forks set up and verified. Draft 1 (2026-12-08). |
-| Used by | [SPEC-pdfa.md](SPEC-pdfa.md) (Ghostscript), SPEC-images (libde265, to come). |
+| Status | Draft 6 (2026-12-10): wazero/wazero#2522 is no longer a release condition; instead the exception-handling pattern is checked (TP-8a, TP-8b). Draft 5 (2026-12-10): every patch must reference the upstream issue/fix (TP-1a). Draft 4 (2026-12-09): libde265 shim ABI 2 (VUI colour description), used by the image tools (SPEC-images); released as v0.2.0. Draft 3: both forks released as v0.1.0 and embedded in DeskSafe (section 8). Draft 2: forks set up and verified. Draft 1 (2026-12-08). |
+| Used by | [SPEC-pdfa.md](SPEC-pdfa.md) (Ghostscript), [SPEC-images.md](SPEC-images.md) (libde265). |
 
 ## 0. How to use this document
 
@@ -25,6 +25,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 
 - **TP-0** "Upstream" always means the original library project. Starting points are copied once into the fork (patches, build scripts) and from then on belong to DeskSafe; their original repositories are neither tracked nor needed for a build. The README of each fork names the starting point and the commit it was taken from, as credit and for the licence record.
 - **TP-1** Each library fork is a separate public repository containing: the upstream source as a shallow git submodule pinned to a release tag (`upstream/<name>`); `UPSTREAM` with repo, tag, commit and tag pattern; `patches/` with numbered patches, each starting with a comment saying why it is needed; `build/` with a Dockerfile (base image pinned by digest, wasi-sdk pinned by version and SHA-256) and one build script; a small C shim with the functions DeskSafe calls (only for libde265); tests; licence files.
+- **TP-1a** Every patch, workaround or stub that deviates from upstream — in a fork (`patches/`, `build/wasi-stubs.c`, build flags that work around a bug) or in DeskSafe itself (e.g. a workaround for a wazero bug) — names the related upstream issue and/or fix (issue, pull request, commit or release) with its URL, if one exists. The reference goes into the patch header comment and into the fork README's patch list (or a code comment and the spec in DeskSafe). If none exists, the header says so with the date checked (`Upstream: none found (checked YYYY-MM-DD)`), and the patch is a candidate for an upstream issue or pull request, whose URL is added once opened. TP-13 uses these references to decide when a patch can be dropped.
 - **TP-2** No upstream file is deleted or rewritten in place. Stripping happens through configure and build options (e.g. Ghostscript with only the `pdfwrite` device, no X11, CUPS or printer drivers) and, where unavoidable, through small patches. Functions that WASI lacks are provided by the fork's own C files (e.g. `build/wasi-stubs.c`), not by patching upstream.
 - **TP-3** Toolchain: **wasi-sdk** for both libraries, at a fixed version (currently 34), targeting WASI preview 1 (`wasm32-wasip1`). No forked compiler.
   - Code that uses setjmp/longjmp (Ghostscript) is compiled with `-mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false` and linked with wasi-libc's `libsetjmp`. This produces the current form of the WebAssembly exception-handling instructions (`try_table`/`exnref`), the only form wazero accepts.
@@ -40,8 +41,18 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 
 ## 4. Runtime (`internal/wasmrt`)
 
-- **TP-8** One package wraps wazero for every module: compile once per process (`Compile`, also callable ahead of time); a fresh instance per call (`Run` for WASI commands, `Instantiate` for reactors), so no state carries over between files; the runtime closes an instance when its context ends (cancel, timeout); a per-module memory limit; non-zero exit codes and traps become Go errors (`*ExitError` with the tail of stderr), never a crash of the exe.
-- **TP-8a** wazero version: at least v1.12.0 (first release with exception handling) **and** a release in which the use-after-free in exception handling (wazero/wazero#2522) is fixed. Until such a release exists, tools whose modules use exception handling (TP-3) stay behind `-experimental` (SPEC-pdfa section 2a). Exception handling is enabled only for modules that need it (`Options.ExceptionHandling`). Without it, wazero refuses the Ghostscript module at compile time, so a missing flag can't go unnoticed.
+- **TP-8** One package wraps wazero for every module: compile once per process (`Compile`, also callable ahead of time); a fresh instance per call (`Run` for WASI commands, `Instantiate` for reactors), so no state carries over between files; the runtime closes an instance when its context ends (cancel, timeout), unless the module is marked `Uninterruptible` (libde265, SPEC-images IPERF-3), whose caller checks the context between calls; a per-module memory limit; non-zero exit codes and traps become Go errors (`*ExitError` with the tail of stderr), never a crash of the exe.
+- **TP-8a** wazero version: at least v1.12.0 (first release with exception handling). Exception handling is enabled only for modules that need it (`Options.ExceptionHandling`); without it, wazero refuses the Ghostscript module at compile time, so a missing flag can't go unnoticed.
+  - **Known bug:** wazero's exception handling has a use-after-free ([wazero/wazero#2522](https://github.com/wazero/wazero/issues/2522)); proposed fix [wazero/wazero#2523](https://github.com/wazero/wazero/pull/2523), not merged as of the last check. DeskSafe **doesn't wait for the fix**, because its modules can't trigger the bug:
+    - The bug needs a caught `exnref` to be kept while another exception is thrown, and rethrown later.
+    - `ghostscript.wasm` uses `exnref` only as `catch_all_ref` followed directly by `throw_ref` (8 sites, nothing in between; no `exnref` in globals, tables or function signatures). All other handlers (16) catch the longjmp tag by value, without `exnref`. Analysed on v0.1.0, 2026-12-10.
+    - In wazero v1.12.0's compiler engine, `callEngine.pendingException` keeps the caught exception rooted until the next exception is allocated (`ExitCodeThrowAlloc`), so it is still alive at the `throw_ref`.
+  - **Conditions** that keep this true; each is a test, and a failure blocks the release of every tool that uses exception handling:
+    - The module only uses the safe pattern: TP-8b.
+    - **Compiler engine only:** `wasmrt` uses `wazero.NewRuntimeConfigCompiler()` for modules with `Options.ExceptionHandling` and returns an error where the compiler isn't supported, instead of falling back to the interpreter, whose exception handling hasn't been analysed. A Go test checks that such a module isn't run by the interpreter.
+    - **wazero updates:** until #2522 is fixed in a release, every wazero update (Dependabot, TP-10) is merged only after the rooting in `internal/engine/wazevo/call_engine.go` (`pendingException`, `ExitCodeThrowAlloc`, `ExitCodeThrow`) has been checked again and the result noted in the pull request.
+  - Once a wazero release fixes #2522, the manual check on updates is dropped; TP-8b stays as a cheap guard.
+- **TP-8b** The CI of every fork whose module uses exception handling (currently `wazero-ghostscript`) disassembles the built module (`wasm-tools print`, pinned version) and fails if `exnref` is used in any other way than the TP-8a pattern: each `catch_ref`/`catch_all_ref` must be followed, at its block's end, directly by `local.set n; local.get n; throw_ref` with the same local; no `exnref` in globals, tables, function types or imports/exports. The CI log names the number of sites found. A failure blocks the fork's release.
 - **TP-9** Sandbox: modules get no network, only the environment variables the caller passes (Ghostscript: `TMPDIR`), and at most one host folder, mounted at a fixed guest path: for Ghostscript a private work folder per conversion inside the instance's temp folder, removed afterwards (SPEC-pdfa PA-1a). Reactors (libde265) get no file system at all; data passes through linear memory. Commands get the real wall clock and a cryptographic random source (Ghostscript writes dates and document IDs).
 
 ## 5. Updates and security
@@ -49,7 +60,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 - **TP-10** Each library fork has a scheduled GitHub Actions job (weekly) that compares the pinned upstream tag (Ghostscript or libde265, TP-0) with the newest upstream release and queries OSV.dev for advisories affecting the pinned commit. Anything new opens an issue in the fork repository. In addition, the upstream repositories are watched for releases on GitHub. Starting points (TP-0) are not checked. Dependabot keeps the Go modules (wazero), the GitHub Actions and the fork's base image up to date, in the forks and in DeskSafe.
 - **TP-11** Response to a security fix upstream: update the submodule and `UPSTREAM`, reapply the patches, build, release the fork, update DeskSafe (TP-6), release DeskSafe. Target: within 14 days of the upstream fix for advisories rated high or critical, otherwise with the next DeskSafe release. The same target applies to security fixes in wazero.
 - **TP-12** If a fix can't be taken over within 30 days (patches no longer apply and can't be fixed, toolchain broken), the affected tool is disabled in the next DeskSafe release, with a short note on its page, rather than shipped with a known vulnerability.
-- **TP-13** Every patch in `patches/` is checked against each new upstream release: patches that upstream has made unnecessary are removed. The number of patches is listed in the fork's README; a growing count is a warning sign that the fork is drifting.
+- **TP-13** Every patch in `patches/` is checked against each new upstream release: patches that upstream has made unnecessary (per the reference in TP-1a) are removed. The number of patches is listed in the fork's README; a growing count is a warning sign that the fork is drifting.
 
 ## 6. Licences
 
@@ -68,17 +79,19 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | 7 | wasi-sdk as the one standard toolchain for both libraries; setjmp/longjmp via WebAssembly exception handling, which wazero supports since v1.12.0. No compiler fork to maintain. | 2026-12-09 |
 | 8 | The emscripten fallback isn't needed: Ghostscript 10.08.0 builds with wasi-sdk 34 without patches and runs in wazero v1.12.0. `wazero-emscripten` is not created. | 2026-12-09 |
 | 9 | Each module in its own Go package under `third_party/`, so a tool only adds the modules it imports. | 2026-12-09 |
+| 10 | Patches and workarounds always reference the upstream issue and/or fix, in the forks and in DeskSafe (TP-1a). | 2026-12-10 |
+| 11 | ~~Release of exception-handling tools waits for a wazero release fixing #2522.~~ Replaced: no wait; the modules' use of `exnref` can't trigger #2522, which is guarded by TP-8b, the compiler engine and a check on each wazero update (TP-8a). No wazero patch or fork. | 2026-12-10 |
 
 ## 8. Status of the forks (2026-12-09)
 
 | | `wazero-ghostscript` | `wazero-libde265` |
 |---|---|---|
 | Upstream | `ghostpdl-10.08.0` | `v1.1.3` |
-| Patches | 0 (`build/wasi-stubs.c`: `popen`/`pclose` fail cleanly, counter-based `mktemp`; `build/arch-wasm32.h` replaces `genarch`) | 1 (unused `<signal.h>` includes; candidate for an upstream pull request) |
-| Exception handling | yes (setjmp/longjmp) | no |
-| Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`) |
+| Patches | 0 (`build/wasi-stubs.c`: `popen`/`pclose` fail cleanly, counter-based `mktemp`; `build/arch-wasm32.h` replaces `genarch`) | 1: `0001-remove-unused-signal-include.patch` (unused `<signal.h>` in `motion.cc` and `slice.cc`). Upstream: none found (checked 2026-12-10: no issue or PR in strukturag/libde265; the includes are still in `master` at `4fb298e`). Candidate for an upstream PR. **TP-1a open:** the patch header still says only "candidate for a pull request" |
+| Exception handling | yes (setjmp/longjmp); `exnref` pattern safe for #2522 (TP-8a). **Open:** TP-8b check in CI | no |
+| Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`, ABI 2) |
 | Reproducible | yes, same SHA-256 locally, in CI and in the release | yes, same SHA-256 locally, in CI and in the release |
 | Verified in wazero v1.12.0 | PDF → PDF/A-2b; veraPDF 1.28.2 PASS; second run in a fresh instance; cancel; refusal without exception handling; in DeskSafe's tests on Linux and Windows | 8- and 10-bit tiles bit-exact with FFmpeg; malformed input rejected; instantiated in DeskSafe's `wasmrt` test |
-| Speed (GitHub runner, wazero) | 6-page sample PDF about 3.4–4.0 s (Node/V8: 0.5 s) | about 14 ms per 512×512 tile, so about 0.7 s per 12 MP photo |
-| Release | `v0.1.0` (SHA-256 `f1d3affd…`) | `v0.1.0` (SHA-256 `1244a50f…`) |
-| In DeskSafe | `third_party/ghostscript`, used by `internal/pdfa` | `third_party/libde265`, not used yet |
+| Speed (GitHub runner, wazero) | 6-page sample PDF about 3.4–4.0 s (Node/V8: 0.5 s) | about 11 ms per 512×512 tile, so about 0.5 s per 12 MP photo; DeskSafe runs it uninterruptible (SPEC-images IPERF-3) |
+| Release | `v0.1.0` (SHA-256 `f1d3affd…`) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`) |
+| In DeskSafe | `third_party/ghostscript`, used by `internal/pdfa` | `third_party/libde265`, used by `internal/heif` |

@@ -19,6 +19,26 @@ export class ResultLine {
     this.el.setAttribute("aria-busy", "true");
   }
 
+  /** Determinate progress (SPEC-images IU-4): fraction 0..1. */
+  progress(fraction, text) {
+    let bar = this.el.querySelector(".progress.determinate");
+    if (!bar) {
+      this.el.className = "result running";
+      bar = document.createElement("span");
+      bar.className = "progress determinate";
+      bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-valuemin", "0");
+      bar.setAttribute("aria-valuemax", "100");
+      bar.append(document.createElement("i"));
+      this.el.replaceChildren(bar, this.#text(""));
+      this.el.setAttribute("aria-busy", "true");
+    }
+    const pct = Math.round(100 * Math.max(0, Math.min(1, fraction)));
+    bar.firstChild.style.width = pct + "%";
+    bar.setAttribute("aria-valuenow", String(pct));
+    this.el.querySelector(".text").textContent = text;
+  }
+
   /** Success; output is the written file ({handle}) for Show in Explorer. */
   ok(text, output) {
     this.el.className = "result ok";

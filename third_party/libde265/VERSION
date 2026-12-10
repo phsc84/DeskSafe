@@ -1,5 +1,5 @@
 upstream: libde265 v1.1.3 (ba62bf4cfb3242f3bf0a45617ff09e35236e4d82)
-fork: v0.1.0 (913e68bbba3efe1e3a724d45f471ad3bfb4bbf26)
+fork: v0.2.0 (a380667e0904a06b0aeeb73e675ad31c5d6b9541)
 toolchain: wasi-sdk 34.0
 flags: -O2 -fno-exceptions -ffunction-sections -fdata-sections, wasm32-wasip1, reactor
 patches: 1

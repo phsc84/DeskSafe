@@ -18,7 +18,7 @@
 
 **Goal:** many small everyday tools (PDF first, later images, text, data) in one lean, offline Windows program. It should be as quick to extend as a web app, but without a hosted server, without telemetry and without downloading code at run time.
 
-**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders.
+**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)).
 
 **Out of scope, permanently:** network access beyond `127.0.0.1`, telemetry, analytics, external resources (fonts, CDNs), an installer, background processes after the window is closed. Local data is limited to `%LOCALAPPDATA%\DeskSafe` (AR-7).
 
@@ -66,11 +66,12 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/dialog/open` | Native Open dialog. Body: `{title, multiple}`. Returns `{files: [FileInfo]}` or `{cancelled: true}`. |
+| `POST /api/dialog/open` | Native Open dialog. Body: `{title, multiple, kind}`; `kind: "image"` shows the picture filter with multiple selection (SPEC-images IU-1). Returns `{files: [FileInfo]}` or `{cancelled: true}`. |
+| `POST /api/dialog/folder` | Folder picker for an output folder (SPEC-images OUT-1). Body: `{title}`. Returns `{folder: {handle, name, folder}}` or `{cancelled: true}`. The handle is only valid as a job's `output`. |
 | `POST /api/dialog/save` | Native Save dialog. Body: `{title, suggest: {handle, suffix} or {name, folderOf}}`. Returns `{output: OutputInfo}` or `{cancelled: true}`. |
-| `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`). Returns `FileInfo`. |
-| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Returns `{job}`. |
-| `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). |
+| `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`; `X-File-Kind: image` on the image pages). Returns `FileInfo`. |
+| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
+| `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). Image batches add `progress: {done, total, current}` and per-file `results: [{name, output, before, after, width, height, note, error}]`, kept after a cancel; `output` is then the first written file (IU-5). |
 | `POST /api/jobs/{id}/cancel` | Asks a running job to stop (PDF/A PA-8); it ends as `failed` with "Cancelled.". `204`, or `404` for an unknown job. Jobs that can't be interrupted finish normally. |
 | `POST /api/pdf/analyze` | Archive (PDF/A) analysis (SPEC-pdfa section 4). Body: `{handle}`. Returns `{version, pages, size, pdfa, blocking, warnings}`; `422` when the file can't be analysed at all. |
 | `POST /api/reveal` | Shows an output in Explorer (`explorer /select,`). Body: `{handle}`. |
@@ -81,7 +82,7 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/rename` | Renames (RN-9). Body: `{items: [{handle, name}]}`. Returns `RenameResult`; `409` with `{error, problems: [{handle, error}]}` when a check fails (nothing renamed) or a job runs. |
 | `POST /api/rename/undo` | Undoes the last rename (RN-10). Returns `RenameResult`; `409` when there is nothing to undo. |
 
-`FileInfo = {handle, name, folder, size, pages}`, where `folder` is shown to the user and `pages` is the PDF page count (0 if not a readable PDF, with `error`). `OutputInfo = {handle, name, folder}`. `RenameItem = {handle, name, folder, dir, inner, created, modified}` (times in ms since 1970; `inner`: found inside an added folder). `RenameResult = {renamed, failed: [{handle, error}], items: [RenameItem], undo, ms}`, where `items` are all listed items whose name or folder changed and `undo` says whether Undo is available.
+`FileInfo = {handle, name, folder, size, kind, pages, format, width, height}`, where `folder` is shown to the user, `kind` is `pdf` or `image`, `pages` is the PDF page count (0 if not a readable PDF, with `error`), and pictures have `format`, `width` and `height` as displayed (with `error` when unreadable). `OutputInfo = {handle, name, folder}`. `RenameItem = {handle, name, folder, dir, inner, created, modified}` (times in ms since 1970; `inner`: found inside an added folder). `RenameResult = {renamed, failed: [{handle, error}], items: [RenameItem], undo, ms}`, where `items` are all listed items whose name or folder changed and `undo` says whether Undo is available.
 
 - **API-1** One job at a time per instance; `POST /api/jobs` returns `409` while one runs. The page shows the busy state everywhere (UI-6).
 - **API-2** Jobs run `internal/pdf` with a context and write through `fsutil.WriteAtomic`. Overwriting was confirmed in the Save dialog.
@@ -104,8 +105,8 @@ The threat: other web pages in the user's browser, and other local processes, tr
 
 - **DLG-1** Open and Save use `IFileOpenDialog` / `IFileSaveDialog` (COM) on a dedicated OS thread (STA, `LockOSThread`), one dialog at a time.
 - **DLG-2** The dialog's owner is the current foreground window (the browser window that triggered it), so it appears on top and is modal to it. If that fails, the dialog is shown as top-most.
-- **DLG-3** File types: "PDF files (*.pdf)" and "All files (*.*)"; Open offers multiple selection where the page asks for it; Save proposes a name and folder (per tool, section 6) and asks before overwriting. Rename uses Open with "All files (*.*)" only and the folder picker (`FOS_PICKFOLDERS`), both with multiple selection.
-- **DND-1** Files dropped on the page are uploaded to the server (`/api/upload`) and get a handle; only `.pdf` files are accepted, other files produce an error line.
+- **DLG-3** File types: "PDF files (*.pdf)" and "All files (*.*)"; Open offers multiple selection where the page asks for it; Save proposes a name and folder (per tool, section 6) and asks before overwriting. Rename uses Open with "All files (*.*)" only and the folder picker (`FOS_PICKFOLDERS`), both with multiple selection. The image tools use their own picture filter (SPEC-images IU-1) and the folder picker for one folder.
+- **DND-1** Files dropped on the page are uploaded to the server (`/api/upload`) and get a handle; each page says which files it accepts (`.pdf` for the PDF tools, pictures for the image tools, SPEC-images IU-1); other files produce an error line.
 - **DND-2** For a dropped file the "folder" is unknown (browsers don't reveal paths). The Save dialog then starts in the Documents folder, and *Show in Explorer* works for outputs as usual.
 - **DND-3** The temp folder of dropped files is removed on exit (AR-5) and on the next start of any instance (stale folders older than 24 h).
 
@@ -132,7 +133,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **UI-1** Same visual language as RestoreSafe: its light palette and spacing (values taken from `widget.Light`), Segoe UI Variable, Segoe Fluent Icons via the system font (no web fonts). High contrast follows `forced-colors: active`. TidySafe copies this palette and shell (`internal/ui/static/app.css` there). When the token block in `web/css/app.css` changes, update TidySafe's copy too.
 - **UI-2** Navigation: the sidebar shows **All tools** (the dashboard) and below it every tool, grouped under its category heading. The URL hash selects the page (`#home`, `#merge`, `#pages`, `#compress`) so reloads keep it; the start page is the dashboard. Tool pages show a breadcrumb `All tools › <Category>` above the title; both parts lead to the dashboard (the category part scrolls to its section).
 - **UI-2a** One registry (`web/js/tools.js`) lists every tool: id, category, name, one-line description, glyph, search keywords and its page. Dashboard, sidebar, breadcrumbs and shortcuts are generated from it; adding a tool means one registry entry plus its page.
-- **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` the tools in sidebar order (Ctrl+digit belongs to the browser), `/` or `Ctrl+K` search (on the dashboard; from a tool page it opens the dashboard first), `Ctrl+O` open/add, `Ctrl+S` primary action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Full keyboard operation; visible focus.
+- **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` the tools in sidebar order (Ctrl+digit belongs to the browser; with `-experimental`, Archive (PDF/A) is `Alt+4`, the image tools `Alt+5` to `Alt+7` and Rename `Alt+8`), `/` or `Ctrl+K` search (on the dashboard; from a tool page it opens the dashboard first), `Ctrl+O` open/add, `Ctrl+S` primary action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Full keyboard operation; visible focus.
 
 ### 6.0a Dashboard
 
@@ -227,6 +228,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `internal/launch` | Finding Chrome or Edge, opening the app window or default browser; window arguments and monitor check (AR-7) |
 | `internal/settings` | `%LOCALAPPDATA%\DeskSafe`: `settings.json` (load, validate, atomic save); the browser profiles live beside it |
 | `internal/rename` | Rename (6.4): name rules, checks, execution (deepest first, temporary names for swaps, never replacing), folder listing |
+| `internal/heif`, `internal/img` | Image tools: HEIC reader with libde265 as WebAssembly, decoding, metadata, batch engine ([SPEC-images.md](SPEC-images.md)) |
 | `internal/pdfa`, `internal/wasmrt` | Archive (PDF/A) with Ghostscript as WebAssembly; the shared wazero runtime ([SPEC-pdfa.md](SPEC-pdfa.md), [SPEC-thirdparty.md](SPEC-thirdparty.md)) |
 | `third_party/ghostscript`, `third_party/libde265` | Embedded WebAssembly modules from DeskSafe's own forks, with version, checksum and licence (SPEC-thirdparty TP-5) |
 | `web/` | The interface (HTML, CSS, JS modules), embedded; `/js/features.js` is answered by the server (SPEC-pdfa PX-2) |
@@ -235,9 +237,9 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 
 ## 8. Size and performance
 
-- **PERF-1** Exe size about 32 MB: 11.2 MB for server + pdfcpu, the interface < 0.5 MB, and since 2026-12-09 the embedded Ghostscript (17.6 MB, SPEC-pdfa PPERF-1) and libde265 (0.3 MB) modules plus wazero. Measured 32.4 MB (CI, Windows amd64).
+- **PERF-1** Exe size about 32 MB: 11.2 MB for server + pdfcpu, the interface < 0.5 MB, and since 2026-12-09 the embedded Ghostscript (17.6 MB, SPEC-pdfa PPERF-1) and libde265 (0.3 MB) modules plus wazero. Measured 32.4 MB (CI, Windows amd64); with the image tools (`golang.org/x/image`, `internal/heif`, `internal/img`) 34.6 MB (local build, 2026-12-09).
 - **PERF-2** From start to usable window about 2 s on a current PC; the browser start dominates. Measured 2026-12-07 (version 158, browser already running): the window appears after 1.5–2.0 s with Chrome and 1.9–2.0 s with Edge in their own profile (AR-2), against 0.75–1.0 s when a running Edge takes it over. The own profile is the price of AR-7.
-- **PERF-3** Uploads stream to disk; no file is held in memory as a whole by the server, except where pdfcpu needs it.
+- **PERF-3** Uploads stream to disk; no file is held in memory as a whole by the server, except where pdfcpu needs it, and decoded pictures (SPEC-images IPERF-2).
 
 ## 9. Test plan
 

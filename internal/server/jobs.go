@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
+	"github.com/phsc84/desksafe/internal/img"
 	"github.com/phsc84/desksafe/internal/pdf"
 	"github.com/phsc84/desksafe/internal/pdfa"
 )
@@ -64,6 +65,9 @@ type job struct {
 	Result map[string]any `json:"result,omitempty"`
 	Error  string         `json:"error,omitempty"`
 	Millis int64          `json:"ms"`
+	// Image batches (SPEC-images IU-3, IU-4).
+	Progress *img.Progress    `json:"progress,omitempty"`
+	Results  []img.FileResult `json:"results,omitempty"`
 
 	cancel context.CancelFunc // ends a running job (POST /api/jobs/{id}/cancel)
 }
@@ -76,6 +80,11 @@ type jobRequest struct {
 		Pages    []int  `json:"pages,omitempty"`    // rearrange
 		Level    string `json:"level,omitempty"`    // compress
 		Optimize bool   `json:"optimize,omitempty"` // merge: optimize losslessly too (MG-7)
+		// Image tools (SPEC-images section 5); level is shared with compress.
+		Format   string `json:"format,omitempty"`
+		Quality  int    `json:"quality,omitempty"`
+		Percent  int    `json:"percent,omitempty"`
+		StripGPS bool   `json:"stripGPS,omitempty"`
 	} `json:"options"`
 }
 
@@ -84,7 +93,15 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	run, status, msg := s.prepareJob(req)
+	var j *job
+	var run func(context.Context) (map[string]any, error)
+	var status int
+	var msg string
+	if isImageTool(req.Tool) {
+		run, status, msg = s.prepareImageJob(func() *job { return j }, req)
+	} else {
+		run, status, msg = s.prepareJob(req)
+	}
 	if run == nil {
 		writeError(w, status, msg)
 		return
@@ -98,7 +115,7 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	j := &job{ID: randomHex(8), Tool: req.Tool, State: stateRunning, Output: out, cancel: cancel}
+	j = &job{ID: randomHex(8), Tool: req.Tool, State: stateRunning, Output: out, cancel: cancel}
 	s.job, s.jobs[j.ID] = j, j
 	started := j.snapshot()
 	s.mu.Unlock()
@@ -110,6 +127,7 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		j.Millis = time.Since(start).Milliseconds()
+		j.Result = result // image batches keep what was done before a cancel
 		if err != nil {
 			j.State, j.Error = stateFailed, err.Error()
 			if errors.Is(err, context.Canceled) {

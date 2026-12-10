@@ -29,6 +29,11 @@ type Options struct {
 	// MemoryLimit is the most linear memory an instance may use, in bytes
 	// (rounded down to 64 KiB pages). 0 means wazero's default (4 GiB).
 	MemoryLimit uint64
+	// Uninterruptible compiles the module without the checks that let a
+	// cancelled context stop running code. They cost about two thirds of
+	// libde265's speed; its caller checks the context between calls
+	// instead, so a cancel waits for at most one call (one tile).
+	Uninterruptible bool
 }
 
 // Module is a WebAssembly module that is compiled on first use and then
@@ -60,7 +65,7 @@ func (m *Module) Compile() error {
 		}
 		cfg := wazero.NewRuntimeConfig().
 			WithCoreFeatures(features).
-			WithCloseOnContextDone(true) // PA-8: cancel stops the module
+			WithCloseOnContextDone(!m.opts.Uninterruptible) // PA-8: cancel stops the module
 		if m.opts.MemoryLimit > 0 {
 			cfg = cfg.WithMemoryLimitPages(uint32(m.opts.MemoryLimit / 65536))
 		}

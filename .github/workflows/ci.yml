@@ -22,6 +22,8 @@ jobs:
       - run: go mod verify
       - run: go vet ./...
       - run: go test -race -count=1 ./...
+      - name: Fuzz the HEIF reader briefly (SPEC-images HS-4)
+        run: go test -run '^$' -fuzz FuzzParse -fuzztime 60s ./internal/heif
       - uses: actions/setup-node@v7
         with:
           node-version: "22"

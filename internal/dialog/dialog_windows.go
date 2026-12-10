@@ -69,10 +69,16 @@ const (
 	vtArrayGetItemAt      = 8
 )
 
-// Type lists (DLG-3): pdfTypes for the PDF tools, anyType for Rename.
+// Type lists (DLG-3): pdfTypes for the PDF tools, imageTypes for the image
+// tools (IU-1), anyType for Rename.
 var (
-	pdfTypes = [][2]string{{"PDF files (*.pdf)", "*.pdf"}, {"All files (*.*)", "*.*"}}
-	anyType  = [][2]string{{"All files (*.*)", "*.*"}}
+	pdfTypes   = [][2]string{{"PDF files (*.pdf)", "*.pdf"}, {"All files (*.*)", "*.*"}}
+	imageTypes = [][2]string{
+		{"Pictures (*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff)",
+			"*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff"},
+		{"All files (*.*)", "*.*"},
+	}
+	anyType = [][2]string{{"All files (*.*)", "*.*"}}
 )
 
 // native shows the dialogs on one dedicated COM thread (DLG-1).
@@ -116,6 +122,20 @@ func (n *native) Open(title string, multiple bool) (paths []string, err error) {
 func (n *native) OpenAny(title string) (paths []string, err error) {
 	n.run(func() { paths, err = openItems(title, fosFileMustExist|fosAllowMultiSelect, anyType) })
 	return paths, err
+}
+
+func (n *native) OpenImages(title string) (paths []string, err error) {
+	n.run(func() { paths, err = openItems(title, fosFileMustExist|fosAllowMultiSelect, imageTypes) })
+	return paths, err
+}
+
+func (n *native) OpenFolder(title string) (path string, err error) {
+	var paths []string
+	n.run(func() { paths, err = openItems(title, fosPickFolders, nil) })
+	if len(paths) > 0 {
+		path = paths[0]
+	}
+	return path, err
 }
 
 func (n *native) OpenFolders(title string) (paths []string, err error) {

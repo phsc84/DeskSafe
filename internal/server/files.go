@@ -29,11 +29,18 @@ type file struct {
 	Inner    bool  `json:"inner,omitempty"`
 	Created  int64 `json:"created,omitempty"`
 	Modified int64 `json:"modified,omitempty"`
+	// Pictures (SPEC-images IU-2): kind "image", detected format, size in
+	// pixels as displayed. PDFs have kind "pdf".
+	Kind   string `json:"kind,omitempty"`
+	Format string `json:"format,omitempty"`
+	Width  int    `json:"width,omitempty"`
+	Height int    `json:"height,omitempty"`
 
 	path      string // never sent to the page
 	output    bool   // chosen in a Save dialog
 	uploaded  bool   // dropped onto the page
 	renamable bool   // added on the Rename page, so it may be renamed (SEC-6)
+	outDir    bool   // an output folder chosen in the folder dialog (OUT-1)
 }
 
 const maxUpload = 2 << 30 // SEC-7
@@ -55,6 +62,7 @@ func (s *Server) lookup(handle string) (*file, bool) {
 
 // inspect fills size and page count of an input file.
 func (s *Server) inspect(f *file) *file {
+	f.Kind = "pdf"
 	if fi, err := os.Stat(f.path); err == nil {
 		f.Size = fi.Size()
 	}
@@ -73,11 +81,19 @@ func (s *Server) handleDialogOpen(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Title    string `json:"title"`
 		Multiple bool   `json:"multiple"`
+		Kind     string `json:"kind"` // "image" for the image tools (IU-1)
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	paths, err := s.opts.Dialogs.Open(orDefault(req.Title, "Open PDF"), req.Multiple)
+	images := req.Kind == "image"
+	var paths []string
+	var err error
+	if images {
+		paths, err = s.opts.Dialogs.OpenImages(orDefault(req.Title, "Add pictures"))
+	} else {
+		paths, err = s.opts.Dialogs.Open(orDefault(req.Title, "Open PDF"), req.Multiple)
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -88,7 +104,13 @@ func (s *Server) handleDialogOpen(w http.ResponseWriter, r *http.Request) {
 	}
 	files := make([]*file, 0, len(paths))
 	for _, p := range paths {
-		files = append(files, s.register(s.inspect(&file{path: p, Name: filepath.Base(p), Folder: filepath.Dir(p)})))
+		f := &file{path: p, Name: filepath.Base(p), Folder: filepath.Dir(p)}
+		if images {
+			f = inspectImage(f)
+		} else {
+			f = s.inspect(f)
+		}
+		files = append(files, s.register(f))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"files": files})
 }
@@ -174,15 +196,21 @@ func (s *Server) handleRevealSettings(w http.ResponseWriter, r *http.Request) {
 
 // --- drop ------------------------------------------------------------------------
 
-// handleUpload stores a dropped PDF in the instance's temp folder (DND-1).
+// handleUpload stores a dropped PDF, or a picture when the page sends
+// X-File-Kind: image, in the instance's temp folder (DND-1, IU-1).
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
+	images := r.Header.Get("X-File-Kind") == "image"
 	name, err := url.PathUnescape(r.Header.Get("X-File-Name"))
 	name = filepath.Base(strings.ReplaceAll(name, `\`, "/"))
 	if err != nil || name == "" || name == "." || name == "/" {
 		writeError(w, http.StatusBadRequest, "The file name is missing.")
 		return
 	}
-	if !strings.EqualFold(filepath.Ext(name), ".pdf") {
+	switch {
+	case images && !hasImageExt(name):
+		writeError(w, http.StatusUnsupportedMediaType, "Only pictures can be dropped here.")
+		return
+	case !images && !strings.EqualFold(filepath.Ext(name), ".pdf"):
 		writeError(w, http.StatusUnsupportedMediaType, "Only PDF files can be dropped here.")
 		return
 	}
@@ -211,8 +239,13 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "The file couldn't be received.")
 		return
 	}
-	f := s.register(s.inspect(&file{path: path, Name: name, uploaded: true}))
-	writeJSON(w, http.StatusOK, f)
+	f := &file{path: path, Name: name, uploaded: true}
+	if images {
+		f = inspectImage(f)
+	} else {
+		f = s.inspect(f)
+	}
+	writeJSON(w, http.StatusOK, s.register(f))
 }
 
 // --- JSON helpers -------------------------------------------------------------------
