@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"strings"
 	"testing"
 
 	ht "github.com/phsc84/desksafe/internal/heif/heiftest"
@@ -268,6 +269,23 @@ func BenchmarkParse(b *testing.B) {
 	for b.Loop() {
 		if _, err := Parse(data); err != nil {
 			b.Fatal(err)
+		}
+	}
+}
+
+// TestTrapIsError checks TP-8: a trap inside the module (a crash in the C
+// code) ends as an error for that picture, and the decoder keeps working.
+func TestTrapIsError(t *testing.T) {
+	m := ht.Photo(readTile(t, "tile8"), 1, 1, 512, 512)
+	im, err := Parse(m.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := NewDecoder(ht.TrapModule())
+	for i := 0; i < 2; i++ { // a fresh instance each time
+		_, err := d.Decode(context.Background(), im)
+		if err == nil || !errors.Is(err, ErrDecoder) || !strings.Contains(err.Error(), "unreachable") || strings.Contains(err.Error(), "\n") {
+			t.Fatalf("run %d: err = %v, want the trap", i+1, err)
 		}
 	}
 }

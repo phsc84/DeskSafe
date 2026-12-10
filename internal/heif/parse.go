@@ -18,6 +18,10 @@ var ErrUnsupported = errors.New("HEIC variant not supported (iPhone photos only)
 // ErrInvalid is a file that isn't a well-formed HEIF file (IM-4c).
 var ErrInvalid = errors.New("not a valid HEIC file")
 
+// ErrDecoder is a trap or another failure inside the libde265 module: a
+// crash in the C code, kept inside the WASM sandbox (TP-8).
+var ErrDecoder = errors.New("HEIC decoder failed (libde265 error)")
+
 func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
 }

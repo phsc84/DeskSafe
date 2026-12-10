@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2026-12-10: agreed. Phase 0 in progress. |
+| Status | 2026-12-10: agreed. Phase 0: items 1 and 4 done; 2 and 3 in the fork repositories. |
 | Covers | [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
 
 ## State of the specs (2026-12-10)

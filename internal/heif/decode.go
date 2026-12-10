@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"image"
+	"strings"
 
 	"github.com/tetratelabs/wazero/api"
 
@@ -85,7 +86,12 @@ func (s *shim) call(name string, args ...uint64) (uint32, error) {
 	}
 	r, err := f.Call(s.ctx, args...)
 	if err != nil {
-		return 0, err
+		if ctxErr := s.ctx.Err(); ctxErr != nil {
+			return 0, ctxErr
+		}
+		// A trap: keep its first line, not wazero's stack trace.
+		msg, _, _ := strings.Cut(err.Error(), "\n")
+		return 0, fmt.Errorf("%w: %s: %s", ErrDecoder, name, msg)
 	}
 	if len(r) == 0 {
 		return 0, nil
