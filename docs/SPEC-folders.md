@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 2 (2026-12-10): open points decided (decisions 6–8). Not implemented. Draft 1 (2026-12-10). |
+| Status | Draft 3 (2026-12-10): FP-3 naming changed, Delete originals gated (FR-8a), PDF/A duration note (FP-6), package table (section 12), decisions 9–11. Not implemented; planned in [PLAN.md](PLAN.md) phase 2. Draft 2: open points decided (decisions 6–8). Draft 1 (2026-12-10). |
 | Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, dialogs, API. [SPEC-pdfa.md](SPEC-pdfa.md): Archive (PDF/A). [SPEC-images.md](SPEC-images.md): Convert, batch engine. Section 9 lists what changes in those documents. |
 
 ## 0. How to use this document
@@ -42,6 +42,7 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 ## 4. Deleting originals
 
 - **FR-8** Checkbox **Delete originals after successful conversion**, off by default and not remembered (it is off every time the page opens and after each run).
+- **FR-8a** While Convert or Archive (PDF/A) is still experimental, **Delete originals** is offered only after their real-file tests have passed (SPEC-pdfa SP-1 to SP-3, SPEC-images HS-2 and HS-3); until then the checkbox is absent and the server refuses `deleteOriginals: true` for that tool.
 - **FR-9** An original is deleted only when all of these hold:
   1. the output was written completely and renamed into place (IM-11, `fsutil`);
   2. the output was opened again and verified (FP-4, FC-4);
@@ -106,9 +107,10 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 
 - **FP-1** Files `*.pdf`. One file at a time (PA-5 memory, API-1); the per-file limits PA-7 (size), PA-9 (timeout) and PA-10 (errors) apply to each file, and a failure only fails that file (IM-12).
 - **FP-2** Each file is analysed first (SPEC-pdfa section 4). Blocking findings (AN-2) → skipped with the message. Files already marked PDF/A → skipped ("already PDF/A-2b"), unless **Also convert files already marked PDF/A** (off by default) is on. Warnings (AN-3) don't stop a file; they go into the report.
-- **FP-3** Names: `<name>-pdfa.pdf` (as PU-3). With **Delete originals**, the output takes the original's name `<name>.pdf` instead, so the folder looks the same afterwards: the output is written under a temporary name, verified, the original is deleted (FR-10), and then the output is renamed to `<name>.pdf`. If the original stays (any FR-9 reason), the output is renamed to `<name>-pdfa.pdf`. For FR-7, a file counts as already converted when `<name>-pdfa.pdf` exists, or, with *Delete originals*, when `<name>.pdf` itself is marked PDF/A-2b (FP-2).
+- **FP-3** Names: `<name>-pdfa.pdf` (as PU-3). With **Delete originals**, the output takes the original's name `<name>.pdf` instead, so the folder looks the same afterwards: the output is written as `<name>-pdfa.pdf` (IM-11), verified, the original is deleted (FR-10), and then the output is renamed to `<name>.pdf`. If the original stays (any FR-9 reason), the output keeps `<name>-pdfa.pdf`. A crash between deleting and renaming leaves `<name>-pdfa.pdf`, which FR-7 recognises as already converted. For FR-7, a file counts as already converted when `<name>-pdfa.pdf` exists, or, with *Delete originals*, when `<name>.pdf` itself is marked PDF/A-2b (FP-2).
 - **FP-4** Verification: every CK-1 check passed. A failed check → the output is written, the original stays ("basic check failed: …").
 - **FP-5** The original also stays when the conversion loses content, i.e. with these AN-3 findings: attachments, form fields, fonts not embedded, or a file structure that had to be repaired (AN-2 warning). Removing scripts or an owner-only encryption and converting colours to RGB don't keep it. The confirmation (FR-12) says so.
+- **FP-6** The scan result and the confirmation (FR-12) say that PDF/A converts one file at a time and that large folders can take hours (about 3–10 s per file, PPERF-3).
 
 ### 7.2 Convert (Images)
 
@@ -162,6 +164,10 @@ Changes to SPEC-webui section 3:
 | 7 | HEIC originals are deleted even though JPEG loses HDR gain maps and depth maps (FC-5); the confirmation says so. Keeping them would exclude almost every recent iPhone photo. | 2026-12-10 |
 | 8 | On drives without a Recycle Bin (NAS shares), originals are deleted permanently, only after a second confirmation per run (FR-12a) whose default keeps them. A file that a drive *with* a bin can't recycle is never deleted permanently. | 2026-12-10 |
 
+| 9 | FP-3: the output is first written as `<name>-pdfa.pdf`, not under a temporary name, so a crash between deleting and renaming leaves a file the next run recognises. | 2026-12-10 |
+| 10 | *Delete originals* waits for the converters' real-file tests (FR-8a), because deleting relies on the converters being right. Folder mode itself can be tried earlier. | 2026-12-10 |
+| 11 | Packages as in section 12: `internal/folderrun` and `internal/recycle`. | 2026-12-10 |
+
 ## 11. Test plan
 
 - Go tests (`internal/server`, `internal/img`, `internal/pdfa`): scan with subfolders, junctions, hidden files, the 20,000 limit and an output folder inside the source; skip rules (FR-7, FP-2, FC-2); mirrored output tree; timestamps (FR-7a); deletion only after verification, kept originals for every FP-5/FC-5 reason; FP-3 naming in both outcomes; cancel mid-run (finished outputs and deleted originals consistent, nothing half-written); counters and results; CSV report (BOM, separator, quoting).
@@ -169,3 +175,13 @@ Changes to SPEC-webui section 3:
 - Security (SEC-8): handle misuse, deletion outside the scanned set, permanent deletion without the flag (FR-25).
 - End-to-end (Playwright): switch, choose folder, scan, both confirmations (default button, checkbox gate, Back), progress window, cancel, summary, report.
 - Manual check on Windows 11: an iPhone photo folder of several thousand HEIC files with *Delete originals*, locally and on the NAS share; a document folder to PDF/A; sleep prevention during a long run.
+
+## 12. Packages
+
+| Package | Role |
+|---|---|
+| `internal/folderrun` | Scan (section 2), run engine per file (convert → verify → delete → rename, FR-9 to FR-11), counters and ETA (FR-15), results and CSV report (FR-22, FR-23); the tool specifics call `internal/img` and `internal/pdfa` |
+| `internal/recycle` | Recycle Bin through `IFileOperation` without UI, detection of drives without a bin, permanent deletion (FR-10), sleep prevention (FR-18). Windows; a stub on other platforms for tests |
+| `internal/dialog` | Folder picker with `purpose` (section 8), Save dialog for the report |
+| `internal/server` | `POST /api/scan`, folder jobs, `results` and `report` endpoints, handle rules (FR-25) |
+| `web/` | Source switch and folder options on `#pdfa` and `#convert`, progress and summary `<dialog>` (sections 5, 6) |
