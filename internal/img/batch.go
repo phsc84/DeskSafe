@@ -163,6 +163,8 @@ func Message(err error) string {
 	switch {
 	case errors.Is(err, heif.ErrUnsupported):
 		return "HEIC variant not supported (iPhone photos only)" // IM-4a
+	case errors.Is(err, heif.ErrDecoder):
+		return heif.ErrDecoder.Error() // TP-8: a crash inside the module
 	case errors.Is(err, heif.ErrInvalid):
 		return "Damaged or invalid HEIC file"
 	}

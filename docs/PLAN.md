@@ -1,0 +1,56 @@
+# Implementation plan
+
+| | |
+|---|---|
+| Status | 2026-12-10: agreed. Phase 0 done (wazero-ghostscript#6, wazero-libde265#5); only the upstream libde265 pull request of item 3 is open. Next: phase 2. |
+| Covers | [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
+
+## State of the specs (2026-12-10)
+
+| Spec | State | Open |
+|---|---|---|
+| SPEC-pdfa Draft 4 | Implemented behind `-experimental` | SP-1 to SP-3 (real PDFs), SP-7 |
+| SPEC-images Draft 6 | Implemented behind `-experimental` | HS-2, HS-3 (real iPhone photos), Windows check, test for a trap in the module |
+| SPEC-thirdparty Draft 6 | Mostly implemented | TP-8b (fork CI), compiler engine only (TP-8a), TP-1a header of the libde265 patch |
+| SPEC-folders Draft 2 | Not implemented | everything |
+| SPEC-preview Draft 1 | Not implemented | everything; PDF part gated by the spike |
+
+## Phase 0: code-only blockers
+
+1. `internal/wasmrt`: modules with `ExceptionHandling` run on wazero's compiler engine only; an error where it isn't supported; Go test that they never reach the interpreter (TP-8a, SP-7).
+2. Fork `wazero-ghostscript`: CI check of the `exnref` pattern with a pinned `wasm-tools` (TP-8b, SP-7).
+3. Fork `wazero-libde265`: upstream pull request for the `<signal.h>` patch; its URL in the patch header and README (TP-1a).
+4. Test: a trap in the libde265 module ends as a failed row (SPEC-images section 9, TP-8).
+
+## Phase 1: tests with real files (user, in parallel with phase 2)
+
+- SP-1 to SP-3: about 20 real PDFs, veraPDF, timing on the reference PC.
+- HS-2, HS-3: real iPhone photos and reference PNGs.
+- Manual checks on Windows 11 (SPEC-pdfa section 12, SPEC-images section 9).
+- Then release the tools by removing the `experimental` marks (PX-4).
+
+## Phase 2: folder runs (SPEC-folders)
+
+1. Windows spike: Recycle Bin without UI (`IFileOperation`, `FOFX_RECYCLEONDELETE`), detecting drives without a bin (incl. the NAS share), `SetThreadExecutionState` (FR-18), copying creation and modification time (FR-7a).
+2. Scan: input folder handles (`purpose`), scan job (FR-2 to FR-5a), `POST /api/scan`.
+3. Run engine: convert → verify → delete → rename per file (FR-9, FR-11), on the image batch engine; PDF/A one file at a time; counters, ETA, cancel (FR-14 to FR-19).
+4. Tool specifics: Convert FC-1 to FC-5; PDF/A FP-1 to FP-5.
+5. Results and report: `GET /api/jobs/{id}/results`, `POST /api/jobs/{id}/report`, CSV (FR-22 to FR-24).
+6. Web: source switch, folder options, both confirmations, progress window, summary, tab title.
+7. Security tests (FR-25, SEC-8), Playwright, changes to other specs (section 9).
+
+## Phase 3: previews (SPEC-preview)
+
+1. Picture previews (no spike needed): `internal/preview`, `thmb` item in `internal/heif` (PI-3), `GET /api/preview/{handle}`, shared `web/js/grid.js` on the image pages.
+2. PDF spike: `ppmraw` in the Ghostscript fork (v0.2.0), measurements on the reference PC (PS-2, PS-3); if no go, `Windows.Data.Pdf` (PS-5).
+3. If go: `internal/ghostscript` split out of `internal/pdfa`, PDF page ranges, grid on Sort and delete pages and Merge.
+
+## Decisions taken with this plan (2026-12-10)
+
+| # | Decision |
+|---|---|
+| 1 | Order: phase 0, then 2, then 3; phase 1 runs alongside. |
+| 2 | Folder mode is built behind `-experimental`; **Delete originals** stays unavailable until SP-1 to SP-3 and HS-2/HS-3 have passed, since deleting relies on the converters being right. |
+| 3 | FP-3 naming: the PDF/A output is written as `<name>-pdfa.pdf`, verified, the original deleted, then renamed to `<name>.pdf`. A crash in between leaves `<name>-pdfa.pdf`, which FR-7 recognises as already converted (a temporary name would be ignored by the scan, FR-2). |
+| 4 | SPEC-folders gets a package table: `internal/folderrun` (scan, run engine, report), `internal/recycle` (Recycle Bin, Windows; stub elsewhere). |
+| 5 | The FR-12 confirmation for PDF/A folders states that PDF/A converts one file at a time and can take hours for large folders. |
