@@ -28,7 +28,7 @@ Same rules as SPEC-webui section 0: requirement IDs (`PA-1`, `AN-1`, `CK-1`, …
 - **SP-5** The results are written into this document and the status changes. *(engine results done in Draft 2; SP-1 to SP-3 results to follow)*
 - **SP-6** Own build in the fork `phsc84/wazero-ghostscript`. **Done (2026-12-09):** Ghostscript 10.08.0 builds with wasi-sdk 34 (setjmp/longjmp via exception handling) without any Ghostscript patch; WASI gaps are filled by the fork's `build/wasi-stubs.c` (`popen`, `pclose`, `mktemp`), and `build/arch-wasm32.h` replaces `genarch`. In wazero v1.12.0 with exception handling, `examples/annots.pdf` (6 pages) converts to PDF/A-2b, and veraPDF 1.28.2 reports PASS (with the PA-3 arguments). The fork's CI builds twice (reproducible SHA-256), tests in Node and wazero, runs veraPDF, and publishes releases.
 - **SP-7** Protection against the wazero exception-handling bug [wazero/wazero#2522](https://github.com/wazero/wazero/issues/2522) (proposed fix [#2523](https://github.com/wazero/wazero/pull/2523)). The release **doesn't wait for a wazero fix**: the analysis of 2026-12-10 showed that the Ghostscript module can't trigger the bug (SPEC-thirdparty TP-8a). Required instead, all implemented and passing:
-  - the `exnref` pattern check in the fork's CI (TP-8b) *(open)*;
+  - the `exnref` pattern check in the fork's CI (TP-8b) **(done 2026-12-10: wazero-ghostscript#6, 8 sites safe)**;
   - Ghostscript runs on wazero's compiler engine only, with no fallback to the interpreter, plus the Go test for it (TP-8a) **(done 2026-12-10)**;
   - the check of the exception rooting on every wazero update, as long as #2522 isn't fixed in a release (TP-8a), noted in the update's pull request.
 

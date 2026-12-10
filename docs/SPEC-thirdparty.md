@@ -87,8 +87,8 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | | `wazero-ghostscript` | `wazero-libde265` |
 |---|---|---|
 | Upstream | `ghostpdl-10.08.0` | `v1.1.3` |
-| Patches | 0 (`build/wasi-stubs.c`: `popen`/`pclose` fail cleanly, counter-based `mktemp`; `build/arch-wasm32.h` replaces `genarch`) | 1: `0001-remove-unused-signal-include.patch` (unused `<signal.h>` in `motion.cc` and `slice.cc`). Upstream: none found (checked 2026-12-10: no issue or PR in strukturag/libde265; the includes are still in `master` at `4fb298e`). Candidate for an upstream PR. **TP-1a open:** the patch header still says only "candidate for a pull request" |
-| Exception handling | yes (setjmp/longjmp); `exnref` pattern safe for #2522 (TP-8a). **Open:** TP-8b check in CI | no |
+| Patches | 0 (`build/wasi-stubs.c`: `popen`/`pclose` fail cleanly, counter-based `mktemp`; `build/arch-wasm32.h` replaces `genarch`) | 1: `0001-remove-unused-signal-include.patch` (unused `<signal.h>` in `motion.cc` and `slice.cc`). Upstream: none found (checked 2026-12-10: no issue or PR in strukturag/libde265; the includes are still in `master` at `4fb298e`). Candidate for an upstream PR. Patch header in the TP-1a form since wazero-libde265#5 (2026-12-10) |
+| Exception handling | yes (setjmp/longjmp); `exnref` pattern safe for #2522 (TP-8a); checked in CI on every build since wazero-ghostscript#6 (TP-8b: `test/exnref`, wasm-tools 1.264.0; 8 sites) | no |
 | Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`, ABI 2) |
 | Reproducible | yes, same SHA-256 locally, in CI and in the release | yes, same SHA-256 locally, in CI and in the release |
 | Verified in wazero v1.12.0 | PDF → PDF/A-2b; veraPDF 1.28.2 PASS; second run in a fresh instance; cancel; refusal without exception handling; in DeskSafe's tests on Linux and Windows | 8- and 10-bit tiles bit-exact with FFmpeg; malformed input rejected; instantiated in DeskSafe's `wasmrt` test |

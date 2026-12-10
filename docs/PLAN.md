@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2026-12-10: agreed. Phase 0: items 1 and 4 done; 2 and 3 in the fork repositories. |
+| Status | 2026-12-10: agreed. Phase 0 done (wazero-ghostscript#6, wazero-libde265#5); only the upstream libde265 pull request of item 3 is open. Next: phase 2. |
 | Covers | [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
 
 ## State of the specs (2026-12-10)
