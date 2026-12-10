@@ -22,6 +22,7 @@ one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
 | **Merge** | Combine PDFs: add files (or drop them on the window), set the order, merge. |
 | **Sort and delete pages** | Open a PDF, move pages (up, down, top, bottom), reverse, delete, then *Save as…*. Nothing is written until you save. |
 | **Compress** | Make a PDF smaller: lossless optimization, or JPEG re-encoding (medium/high). |
+| **Archive (PDF/A)** *(experimental)* | Convert a PDF to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Hidden until its tests are done: start with `-experimental` or set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
 
 ### Files
 
@@ -76,7 +77,27 @@ Development on any platform (native dialogs are Windows-only):
 go test -race ./...
 node --test web/test/*.test.mjs      # optional, needs Node
 go run ./cmd/desksafe -no-browser    # prints the URL to open
+go run ./cmd/desksafe -experimental  # also shows tools that aren't released yet
 ```
+
+CI (`.github/workflows/ci.yml`) runs vet and the Go and JS tests on Linux,
+and `build.ps1` on Windows; the Windows job keeps `DeskSafe.exe` with its
+licence files as an artifact.
+
+### Third-party WebAssembly modules
+
+Ghostscript and libde265 are compiled to WebAssembly in DeskSafe's own
+forks ([wazero-ghostscript](https://github.com/phsc84/wazero-ghostscript),
+[wazero-libde265](https://github.com/phsc84/wazero-libde265)) and embedded
+from `third_party/`; [wazero](https://wazero.io) runs them, without CGo,
+DLLs or files unpacked to disk. To update one:
+
+```
+third_party/update.sh ghostscript v0.2.0   # downloads, checks SHA-256
+go test ./...
+```
+
+Rules for the forks, updates and security: [docs/SPEC-thirdparty.md](docs/SPEC-thirdparty.md).
 
 The interface is plain HTML/CSS/JS in `web/`, embedded with `go:embed`; no
 npm, no build step.
@@ -99,9 +120,12 @@ internal/settings/   settings.json in %LOCALAPPDATA%\DeskSafe
 internal/pdf/        PDF operations (pdfcpu + own JPEG recompression)
 internal/rename/     bulk rename: name checks, safe execution, folder listing
 internal/fsutil/     atomic writes, output naming, rename without replacing
+internal/pdfa/       Archive (PDF/A): analysis, Ghostscript conversion, checks
+internal/wasmrt/     wazero runtime shared by the WebAssembly modules
+third_party/         embedded WebAssembly modules (Ghostscript, libde265)
 web/                 the interface (HTML, CSS, JS modules) and its tests
 winres/              manifest, icon, version info
-docs/                SPEC-webui.md, SPEC-pdf.md
+docs/                SPEC-webui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-thirdparty.md
 ```
 
 ## License
@@ -111,3 +135,28 @@ DeskSafe is licensed under the GNU General Public License v3.0; see
 [RestoreSafe](https://github.com/phsc84/RestoreSafe), also GPL-3.0.
 
 PDF parsing and writing: [pdfcpu](https://github.com/pdfcpu/pdfcpu) (Apache-2.0).
+WebAssembly runtime: [wazero](https://github.com/tetratelabs/wazero) (Apache-2.0).
+
+### Third-party code and patents
+
+All third-party code and its licences are listed in
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); a build puts it and the
+licence texts into `dist\licenses`.
+
+To convert PDFs to PDF/A, DeskSafe includes Ghostscript (AGPL-3.0), compiled
+to WebAssembly from [phsc84/wazero-ghostscript](https://github.com/phsc84/wazero-ghostscript).
+The release notes name the exact version and link its source code. DeskSafe
+checks converted files for the most important PDF/A requirements, but it is
+not a certified validator. If you need proof of conformance, check the file
+with [veraPDF](https://verapdf.org).
+
+For reading HEIC pictures from the iPhone (coming), DeskSafe includes
+libde265 (LGPL-3.0), compiled to WebAssembly from
+[phsc84/wazero-libde265](https://github.com/phsc84/wazero-libde265). HEIC
+pictures use the HEVC (H.265) codec, which may be covered by patents in some
+countries. DeskSafe is free, non-commercial software and does not grant any
+patent licence. Whether you need one depends on where you live and how you
+use the software; that is your responsibility.
+
+Security fixes in the included libraries are shipped in a new DeskSafe
+release as soon as they are available. Please use the latest release.

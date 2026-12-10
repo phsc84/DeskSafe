@@ -2,12 +2,14 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"time"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
 	"github.com/phsc84/desksafe/internal/pdf"
+	"github.com/phsc84/desksafe/internal/pdfa"
 )
 
 // pdfOps is the part of internal/pdf the jobs use; tests may slow it down.
@@ -31,6 +33,22 @@ func (realPDF) Compress(ctx context.Context, in, out string, l pdf.Level) (pdf.C
 	return pdf.Compress(ctx, in, out, l)
 }
 
+// pdfaOps is internal/pdfa as the server uses it; tests replace it, since
+// the real conversion runs Ghostscript.
+type pdfaOps interface {
+	Analyze(ctx context.Context, in string) (*pdfa.Analysis, error)
+	Convert(ctx context.Context, in, out, workRoot string) (*pdfa.Result, error)
+}
+
+type realPDFA struct{}
+
+func (realPDFA) Analyze(ctx context.Context, in string) (*pdfa.Analysis, error) {
+	return pdfa.Analyze(ctx, in)
+}
+func (realPDFA) Convert(ctx context.Context, in, out, work string) (*pdfa.Result, error) {
+	return pdfa.Convert(ctx, in, out, work)
+}
+
 const (
 	stateRunning = "running"
 	stateDone    = "done"
@@ -46,6 +64,8 @@ type job struct {
 	Result map[string]any `json:"result,omitempty"`
 	Error  string         `json:"error,omitempty"`
 	Millis int64          `json:"ms"`
+
+	cancel context.CancelFunc // ends a running job (POST /api/jobs/{id}/cancel)
 }
 
 type jobRequest struct {
@@ -77,19 +97,24 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "An operation is already running.")
 		return
 	}
-	j := &job{ID: randomHex(8), Tool: req.Tool, State: stateRunning, Output: out}
+	ctx, cancel := context.WithCancel(context.Background())
+	j := &job{ID: randomHex(8), Tool: req.Tool, State: stateRunning, Output: out, cancel: cancel}
 	s.job, s.jobs[j.ID] = j, j
 	started := j.snapshot()
 	s.mu.Unlock()
 
 	go func() {
+		defer cancel()
 		start := time.Now()
-		result, err := run(context.Background())
+		result, err := run(ctx)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		j.Millis = time.Since(start).Milliseconds()
 		if err != nil {
 			j.State, j.Error = stateFailed, err.Error()
+			if errors.Is(err, context.Canceled) {
+				j.Error = "Cancelled."
+			}
 			return
 		}
 		j.State, j.Result = stateDone, result
@@ -113,7 +138,27 @@ func (s *Server) handleJob(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, snap)
 }
 
-func (j *job) snapshot() job { return *j }
+func (j *job) snapshot() job {
+	c := *j
+	c.cancel = nil
+	return c
+}
+
+// handleCancelJob asks a running job to stop; it then ends as failed with
+// "Cancelled." (PA-8). Jobs that can't be interrupted finish normally.
+func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	j, ok := s.jobs[r.PathValue("id")]
+	if ok && j.State == stateRunning && j.cancel != nil {
+		j.cancel()
+	}
+	s.mu.Unlock()
+	if !ok {
+		writeError(w, http.StatusNotFound, "Unknown operation.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 
 // prepareJob validates a request and returns the function that runs it,
 // or the status and message to refuse it with.
@@ -176,6 +221,27 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 				"before": size(inputs[0]), "after": size(dst),
 				"seen": st.ImagesSeen, "rewritten": st.ImagesRewritten,
 			}, err
+		}, 0, ""
+	case "pdfa":
+		if !s.opts.Experimental {
+			break // switched off until tested (docs/SPEC-pdfa.md SP-7)
+		}
+		if len(inputs) != 1 {
+			return nil, http.StatusBadRequest, "Exactly one input file is needed."
+		}
+		return func(ctx context.Context) (map[string]any, error) {
+			var r *pdfa.Result
+			err := write(func(tmp string) (err error) {
+				r, err = s.pdfa.Convert(ctx, inputs[0], tmp, s.tempDir)
+				return err
+			})
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{
+				"before": size(inputs[0]), "after": size(dst),
+				"pages": r.Pages, "failed": r.Failed,
+			}, nil
 		}, 0, ""
 	}
 	return nil, http.StatusBadRequest, "Unknown tool."

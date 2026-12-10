@@ -69,8 +69,10 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/dialog/open` | Native Open dialog. Body: `{title, multiple}`. Returns `{files: [FileInfo]}` or `{cancelled: true}`. |
 | `POST /api/dialog/save` | Native Save dialog. Body: `{title, suggest: {handle, suffix} or {name, folderOf}}`. Returns `{output: OutputInfo}` or `{cancelled: true}`. |
 | `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`). Returns `FileInfo`. |
-| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`. Returns `{job}`. |
+| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Returns `{job}`. |
 | `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). |
+| `POST /api/jobs/{id}/cancel` | Asks a running job to stop (PDF/A PA-8); it ends as `failed` with "Cancelled.". `204`, or `404` for an unknown job. Jobs that can't be interrupted finish normally. |
+| `POST /api/pdf/analyze` | Archive (PDF/A) analysis (SPEC-pdfa section 4). Body: `{handle}`. Returns `{version, pages, size, pdfa, blocking, warnings}`; `422` when the file can't be analysed at all. |
 | `POST /api/reveal` | Shows an output in Explorer (`explorer /select,`). Body: `{handle}`. |
 | `POST /api/ping`, `POST /api/bye` | Lifecycle (AR-5). |
 | `POST /api/window` | The window's place (AR-7). Body: `{x, y, width, height, maximized}`. `204`, or `400` for implausible values. |
@@ -218,20 +220,22 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 
 | Package | Role |
 |---|---|
-| `cmd/desksafe` | Entry point: server, browser launch, lifecycle; `-no-browser` prints the URL instead (development) |
+| `cmd/desksafe` | Entry point: server, browser launch, lifecycle; `-no-browser` prints the URL instead (development); `-experimental` shows tools that aren't released yet (SPEC-pdfa 2a) |
 | `internal/pdf`, `internal/fsutil` | PDF operations; atomic writes, output naming, rename without replacing |
 | `internal/server` | HTTP server, security middleware (section 4), handles, jobs, API |
 | `internal/dialog` | Native Open/Save dialogs and Explorer reveal (Windows); a stub on other platforms |
 | `internal/launch` | Finding Chrome or Edge, opening the app window or default browser; window arguments and monitor check (AR-7) |
 | `internal/settings` | `%LOCALAPPDATA%\DeskSafe`: `settings.json` (load, validate, atomic save); the browser profiles live beside it |
 | `internal/rename` | Rename (6.4): name rules, checks, execution (deepest first, temporary names for swaps, never replacing), folder listing |
-| `web/` | The interface (HTML, CSS, JS modules), embedded |
+| `internal/pdfa`, `internal/wasmrt` | Archive (PDF/A) with Ghostscript as WebAssembly; the shared wazero runtime ([SPEC-pdfa.md](SPEC-pdfa.md), [SPEC-thirdparty.md](SPEC-thirdparty.md)) |
+| `third_party/ghostscript`, `third_party/libde265` | Embedded WebAssembly modules from DeskSafe's own forks, with version, checksum and licence (SPEC-thirdparty TP-5) |
+| `web/` | The interface (HTML, CSS, JS modules), embedded; `/js/features.js` is answered by the server (SPEC-pdfa PX-2) |
 
 Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreSafe copy). The COM dialog code needed by `internal/dialog` is taken over from it (origin noted in the file header).
 
 ## 8. Size and performance
 
-- **PERF-1** Exe size about 12 MB (measured 11.2 MB for server + pdfcpu; the interface adds < 0.5 MB).
+- **PERF-1** Exe size about 32 MB: 11.2 MB for server + pdfcpu, the interface < 0.5 MB, and since 2026-12-09 the embedded Ghostscript (17.6 MB, SPEC-pdfa PPERF-1) and libde265 (0.3 MB) modules plus wazero. Measured 32.4 MB (CI, Windows amd64).
 - **PERF-2** From start to usable window about 2 s on a current PC; the browser start dominates. Measured 2026-12-07 (version 158, browser already running): the window appears after 1.5–2.0 s with Chrome and 1.9–2.0 s with Edge in their own profile (AR-2), against 0.75–1.0 s when a running Edge takes it over. The own profile is the price of AR-7.
 - **PERF-3** Uploads stream to disk; no file is held in memory as a whole by the server, except where pdfcpu needs it.
 
@@ -260,3 +264,4 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 | 9 | Remember the window's size and position (AR-7) in a settings file, `%LOCALAPPDATA%\DeskSafe\settings.json` (local, not roaming: positions depend on the PC's monitors), not the registry, so more settings can follow. Needs an own browser profile (AR-2), about 1 s slower start (PERF-2). Replaces "no settings files" in section 1. | 2026-12-07 |
 | 10 | Aligned with TidySafe (the Mac document agent): same look and shell, browser rule with own profile, request guard and headers, `127.0.0.1`, license, Go version. Lifecycle, authentication, the JS requirement and the window restore (AR-7) stay different. | 2026-12-07 |
 | 11 | Rename (6.4) as flexible as PowerToys PowerRename, photo metadata variables later. The page computes names (JavaScript regular expressions, PowerRename's default flavor) for an instant preview; the server checks again and renames all or nothing as far as the checks go. Folders with their contents and options; Undo for the last rename, which PowerRename lacks. Dropped files can't be renamed (no paths). | 2026-12-07 |
+| 12 | Tools that wait for tests are integrated behind `-experimental` / `DESKSAFE_EXPERIMENTAL=1` and hidden otherwise; first: Archive (PDF/A) (SPEC-pdfa section 2a). CI runs vet, the Go and JS tests on Linux and `build.ps1` on Windows. | 2026-12-09 |

@@ -8,10 +8,11 @@ import { MergePage } from "./pages/merge.js";
 import { PagesPage } from "./pages/pages.js";
 import { CompressPage } from "./pages/compress.js";
 import { RenamePage } from "./pages/rename.js";
+import { ArchivePage } from "./pages/archive.js";
 import { S } from "./strings.js";
 
 // Page classes of the registry's tools (UI-2a).
-const pageClasses = { merge: MergePage, pages: PagesPage, compress: CompressPage, rename: RenamePage };
+const pageClasses = { merge: MergePage, pages: PagesPage, compress: CompressPage, pdfa: ArchivePage, rename: RenamePage };
 
 class App {
   constructor() {
@@ -133,6 +134,7 @@ class App {
     }
     const p = this.current;
     if (!p.actions) return; // the dashboard has no tool shortcuts
+    if (e.key === "Escape" && p.jobId) { e.preventDefault(); p.do("cancel"); return; } // PU-7
     if (ctrl && !e.altKey && (e.key === "o" || e.key === "O")) {
       e.preventDefault(); p.do(p.openAction()); return;
     }

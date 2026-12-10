@@ -11,6 +11,7 @@ import (
 
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/launch"
+	"github.com/phsc84/desksafe/internal/pdfa"
 	"github.com/phsc84/desksafe/internal/server"
 	"github.com/phsc84/desksafe/internal/settings"
 	"github.com/phsc84/desksafe/web"
@@ -20,6 +21,8 @@ var version = "dev" // set via -ldflags "-X main.version=..."
 
 func main() {
 	noBrowser := flag.Bool("no-browser", false, "print the URL instead of opening a browser (development)")
+	experimental := flag.Bool("experimental", os.Getenv("DESKSAFE_EXPERIMENTAL") == "1",
+		"show tools that aren't released yet: Archive (PDF/A) (also DESKSAFE_EXPERIMENTAL=1)")
 	flag.Parse()
 
 	dataDir, pathErr := settings.Dir()
@@ -28,7 +31,10 @@ func main() {
 	if pathErr == nil {
 		st = settings.Load(settingsPath)
 	}
-	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version}
+	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version, Experimental: *experimental}
+	if *experimental {
+		go pdfa.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
+	}
 	if pathErr == nil {
 		opts.SettingsPath = settingsPath // AR-8
 	}

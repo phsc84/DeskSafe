@@ -1,0 +1,6 @@
+upstream: ghostpdl ghostpdl-10.08.0 (05631c2cba4e578fdd6bd25cae6f0939436de848)
+fork: v0.1.0 (8d22920f70cef31763ae350ca0dcf4e7fd2c5a66)
+toolchain: wasi-sdk 34.0
+flags: -O2 -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_MMAN, wasm32-wasip1, command
+devices: pdfwrite (+ bbox, nullpage); resources compiled in (%rom%)
+patches: 0
