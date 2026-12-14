@@ -81,12 +81,15 @@ func TestClosed(t *testing.T) {
 // TestCancel: a cancelled run ends soon, wherever it is (SPEC-pdfa PA-8).
 func TestCancel(t *testing.T) {
 	in, _ := filepath.Abs(fivePages)
+	args := []string{"-sDEVICE=pdfwrite", "-dPDFA=2", "-sOutputFile=/work/out.pdf"}
+	for range 60 { // far more work than the longest wait below
+		args = append(args, "/work/in.pdf")
+	}
 	for _, after := range []time.Duration{0, 50 * time.Millisecond, 200 * time.Millisecond} {
 		ctx, cancel := context.WithCancel(context.Background())
 		var at time.Time
 		time.AfterFunc(after, func() { at = time.Now(); cancel() })
-		err := Run(ctx, Job{Dir: t.TempDir(), ReadOnly: map[string]string{"in.pdf": in}, Args: []string{
-			"-sDEVICE=pdfwrite", "-dPDFA=2", "-sOutputFile=/work/out.pdf", "/work/in.pdf"}})
+		err := Run(ctx, Job{Dir: t.TempDir(), ReadOnly: map[string]string{"in.pdf": in}, Args: args})
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("after %v: %v", after, err)
 		}
