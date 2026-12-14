@@ -334,14 +334,16 @@ func TestRunCancel(t *testing.T) { // FR-17
 // happen at the same moment; the cancel wins.
 func TestNothingStartsAfterCancel(t *testing.T) {
 	root := tree(t, map[string]string{"a.pdf": "", "b.pdf": "", "c.pdf": ""})
-	for range 3000 {
+	// On one processor, the worker cancels and asks for the next file before
+	// the loop that hands files out runs again: then it has both to choose from.
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	for range 60 {
 		ctx, cancel := context.WithCancel(context.Background())
 		started := 0 // one worker
 		tool := fakePDFA(false)
-		tool.Analyzer = func(c context.Context, _ string) (*pdfa.Analysis, error) {
+		tool.Analyzer = func(context.Context, string) (*pdfa.Analysis, error) {
 			started++
-			go cancel()
-			<-c.Done()
+			cancel()
 			return nil, context.Canceled
 		}
 		Run(ctx, RunOptions{Options: Options{Root: root}}, tool, (&bin{}).originals(), nil)
