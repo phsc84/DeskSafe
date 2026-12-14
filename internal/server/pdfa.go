@@ -14,7 +14,7 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f, ok := s.lookup(req.Handle)
-	if !ok || f.output {
+	if !ok || f.output || f.Dir {
 		writeError(w, http.StatusBadRequest, "Unknown file.")
 		return
 	}

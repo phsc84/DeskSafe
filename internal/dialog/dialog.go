@@ -25,6 +25,8 @@ type Dialogs interface {
 	// Save shows the Save dialog proposing suggested (a full path) and
 	// returns the chosen path; "" without error when the user cancelled.
 	Save(title, suggested string) (string, error)
+	// SaveReport is Save for a CSV file (SPEC-folders FR-23).
+	SaveReport(title, suggested string) (string, error)
 	// Reveal opens Explorer with path selected.
 	Reveal(path string) error
 }

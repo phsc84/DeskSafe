@@ -1,0 +1,70 @@
+package fsutil
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+// TempPattern names the temporary files outputs are written to before they
+// are renamed into place (for os.CreateTemp).
+const TempPattern = ".desksafe-*.tmp"
+
+// Names gives outputs their names within one run: never an existing file,
+// and never the same name twice (SPEC-images IM-11). The zero value is
+// ready; it is safe for concurrent use.
+type Names struct {
+	mu    sync.Mutex
+	taken map[string]bool
+}
+
+// Place renames the finished temporary file tmp to name in dir, or to the
+// first free "name (n).ext", and returns the path. tmp must be on the same drive. The
+// rename never replaces a file: if the name was taken in the meantime, the
+// next one is tried. On error tmp is removed.
+func (n *Names) Place(tmp, dir, name string) (string, error) {
+	for range 1000 {
+		dst := n.reserve(dir, name)
+		err := RenameNoReplace(tmp, dst)
+		if err == nil {
+			return dst, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			os.Remove(tmp)
+			return "", err
+		}
+	}
+	os.Remove(tmp)
+	return "", fmt.Errorf("no free name for %s", name)
+}
+
+func (n *Names) reserve(dir, name string) string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.taken == nil {
+		n.taken = map[string]bool{}
+	}
+	ext := filepath.Ext(name)
+	base := strings.TrimSuffix(name, ext)
+	for i := 0; ; i++ {
+		cand := name
+		if i > 0 {
+			cand = base + " (" + strconv.Itoa(i) + ")" + ext
+		}
+		p := filepath.Join(dir, cand)
+		key := strings.ToLower(p) // Windows names ignore case
+		if n.taken[key] {
+			continue
+		}
+		if _, err := os.Lstat(p); !errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		n.taken[key] = true // stays taken for this run
+		return p
+	}
+}

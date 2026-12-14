@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/fsutil"
 	"github.com/phsc84/desksafe/internal/img"
 	"github.com/phsc84/desksafe/internal/pdf"
@@ -65,17 +66,21 @@ type job struct {
 	Result map[string]any `json:"result,omitempty"`
 	Error  string         `json:"error,omitempty"`
 	Millis int64          `json:"ms"`
-	// Image batches (SPEC-images IU-3, IU-4).
-	Progress *img.Progress    `json:"progress,omitempty"`
-	Results  []img.FileResult `json:"results,omitempty"`
+	// Image batches (SPEC-images IU-3, IU-4) use done, total and current;
+	// folder runs (SPEC-folders FR-15) all counters; scans only done.
+	Progress *folderrun.Progress `json:"progress,omitempty"`
+	Results  []img.FileResult    `json:"results,omitempty"`
+
+	rows []folderrun.Row // a folder run's results (GET /api/jobs/{id}/results)
 
 	cancel context.CancelFunc // ends a running job (POST /api/jobs/{id}/cancel)
 }
 
 type jobRequest struct {
-	Tool    string   `json:"tool"`
-	Inputs  []string `json:"inputs"`
-	Output  string   `json:"output"`
+	Tool   string   `json:"tool"`
+	Inputs []string `json:"inputs"`
+	Output string   `json:"output"`
+	folderRequest
 	Options struct {
 		Pages    []int  `json:"pages,omitempty"`    // rearrange
 		Level    string `json:"level,omitempty"`    // compress
@@ -97,9 +102,12 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 	var run func(context.Context) (map[string]any, error)
 	var status int
 	var msg string
-	if isImageTool(req.Tool) {
+	switch {
+	case req.InputFolder != "":
+		run, status, msg = s.prepareFolderJob(func() *job { return j }, req)
+	case isImageTool(req.Tool):
 		run, status, msg = s.prepareImageJob(func() *job { return j }, req)
-	} else {
+	default:
 		run, status, msg = s.prepareJob(req)
 	}
 	if run == nil {
@@ -107,7 +115,13 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, _ := s.lookup(req.Output)
+	s.start(w, req.Tool, out, func(started *job) { j = started }, run)
+}
 
+// start runs a job in the background, unless one is running already
+// (API-1), and answers with its first state. created gets the job before it
+// starts.
+func (s *Server) start(w http.ResponseWriter, tool string, out *file, created func(*job), run func(context.Context) (map[string]any, error)) {
 	s.mu.Lock()
 	if s.job != nil && s.job.State == stateRunning {
 		s.mu.Unlock()
@@ -115,7 +129,8 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	j = &job{ID: randomHex(8), Tool: req.Tool, State: stateRunning, Output: out, cancel: cancel}
+	j := &job{ID: randomHex(8), Tool: tool, State: stateRunning, Output: out, cancel: cancel}
+	created(j)
 	s.job, s.jobs[j.ID] = j, j
 	started := j.snapshot()
 	s.mu.Unlock()
@@ -158,7 +173,7 @@ func (s *Server) handleJob(w http.ResponseWriter, r *http.Request) {
 
 func (j *job) snapshot() job {
 	c := *j
-	c.cancel = nil
+	c.cancel, c.rows = nil, nil
 	return c
 }
 
@@ -191,7 +206,7 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 	inputs := make([]string, len(req.Inputs))
 	for i, h := range req.Inputs {
 		in, ok := s.lookup(h)
-		if !ok || in.output {
+		if !ok || in.output || in.Dir {
 			return nil, http.StatusBadRequest, "Unknown input file."
 		}
 		if fsutil.SameFile(in.path, out.path) { // API-3

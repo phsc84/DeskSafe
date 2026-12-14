@@ -3,12 +3,9 @@ package img
 import (
 	"context"
 	"errors"
-	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -56,7 +53,7 @@ func Run(ctx context.Context, items []Item, o Options, progress func(Progress)) 
 		return nil, err
 	}
 	results := make([]FileResult, len(items))
-	names := &reserved{taken: map[string]bool{}}
+	names := &fsutil.Names{}
 
 	var mu sync.Mutex
 	done := 0
@@ -119,7 +116,7 @@ func errFromString(s string) error {
 	return nil
 }
 
-func processOne(ctx context.Context, it Item, o Options, names *reserved) (r FileResult) {
+func processOne(ctx context.Context, it Item, o Options, names *fsutil.Names) (r FileResult) {
 	r.Name = filepath.Base(it.Path)
 	if fi, err := os.Stat(it.Path); err == nil {
 		r.Before = fi.Size()
@@ -184,10 +181,9 @@ func OutputName(input, tool, ext string) string {
 }
 
 // writeNew writes data under name in dir, or under the first free
-// "name (n).ext" (IM-11). It never replaces a file: the final rename fails
-// if the name was taken in the meantime, and the next name is tried.
-func writeNew(ctx context.Context, dir, name string, data []byte, names *reserved) (string, error) {
-	f, err := os.CreateTemp(dir, ".desksafe-*.tmp")
+// "name (n).ext" (IM-11).
+func writeNew(ctx context.Context, dir, name string, data []byte, names *fsutil.Names) (string, error) {
+	f, err := os.CreateTemp(dir, fsutil.TempPattern)
 	if err != nil {
 		return "", err
 	}
@@ -203,47 +199,5 @@ func writeNew(ctx context.Context, dir, name string, data []byte, names *reserve
 		os.Remove(tmp)
 		return "", err
 	}
-	for range 1000 {
-		dst := names.reserve(dir, name)
-		err := fsutil.RenameNoReplace(tmp, dst)
-		if err == nil {
-			return dst, nil
-		}
-		if !errors.Is(err, fs.ErrExist) {
-			os.Remove(tmp)
-			return "", err
-		}
-	}
-	os.Remove(tmp)
-	return "", fmt.Errorf("no free name for %s", name)
-}
-
-// reserved hands out free output names, so parallel workers never pick the
-// same one (IM-11).
-type reserved struct {
-	mu    sync.Mutex
-	taken map[string]bool
-}
-
-func (r *reserved) reserve(dir, name string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	ext := filepath.Ext(name)
-	base := strings.TrimSuffix(name, ext)
-	for n := 0; ; n++ {
-		cand := name
-		if n > 0 {
-			cand = base + " (" + strconv.Itoa(n) + ")" + ext
-		}
-		p := filepath.Join(dir, cand)
-		key := strings.ToLower(p) // Windows names ignore case
-		if r.taken[key] {
-			continue
-		}
-		if _, err := os.Lstat(p); !errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		r.taken[key] = true // stays taken for this batch
-		return p
-	}
+	return names.Place(tmp, dir, name)
 }

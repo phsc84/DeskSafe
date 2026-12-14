@@ -18,7 +18,7 @@
 
 **Goal:** many small everyday tools (PDF first, later images, text, data) in one lean, offline Windows program. It should be as quick to extend as a web app, but without a hosted server, without telemetry and without downloading code at run time.
 
-**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)).
+**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)), both Archive and Convert also for whole folders ([SPEC-folders.md](SPEC-folders.md)).
 
 **Out of scope, permanently:** network access beyond `127.0.0.1`, telemetry, analytics, external resources (fonts, CDNs), an installer, background processes after the window is closed. Local data is limited to `%LOCALAPPDATA%\DeskSafe` (AR-7).
 
@@ -67,7 +67,8 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | Method and path | Purpose |
 |---|---|
 | `POST /api/dialog/open` | Native Open dialog. Body: `{title, multiple, kind}`; `kind: "image"` shows the picture filter with multiple selection (SPEC-images IU-1). Returns `{files: [FileInfo]}` or `{cancelled: true}`. |
-| `POST /api/dialog/folder` | Folder picker for an output folder (SPEC-images OUT-1). Body: `{title}`. Returns `{folder: {handle, name, folder}}` or `{cancelled: true}`. The handle is only valid as a job's `output`. |
+| `POST /api/dialog/folder` | Folder picker for an output folder (SPEC-images OUT-1) or, with `purpose: "input"`, for the folder of a folder run (SPEC-folders FR-1). Body: `{title, purpose}`. Returns `{folder: {handle, name, folder}}` or `{cancelled: true}`. The handle is only valid as a job's `output`, or as its `inputFolder`. |
+| `POST /api/scan`, `GET /api/jobs/{id}/results`, `POST /api/jobs/{id}/report` | Folder runs: scan, results per file, CSV report; `POST /api/jobs` takes `inputFolder` instead of `inputs` (SPEC-folders section 8). |
 | `POST /api/dialog/save` | Native Save dialog. Body: `{title, suggest: {handle, suffix} or {name, folderOf}}`. Returns `{output: OutputInfo}` or `{cancelled: true}`. |
 | `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`; `X-File-Kind: image` on the image pages). Returns `FileInfo`. |
 | `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
@@ -97,7 +98,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **SEC-3** DNS-rebinding guard: the `Host` header must be exactly `127.0.0.1:<port>`; otherwise `421`. Applies to every request, static files included.
 - **SEC-4** `Origin`, when present, must be `http://127.0.0.1:<port>`; otherwise `403`. No CORS headers are ever sent.
 - **SEC-5** Static responses carry `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. No inline scripts. TidySafe uses the same policy with `form-action 'self'`, because it submits forms.
-- **SEC-6** The page never sends file paths. The server issues random, unguessable handles for files chosen in native dialogs or uploaded by drop, and resolves them itself. There's no endpoint that reads or writes an arbitrary path. Rename (6.4) is the only endpoint that changes an existing item: it accepts handles of items added on the Rename page and plain names (no separators, RN-7), so an item can only get a new name in its own folder.
+- **SEC-6** The page never sends file paths. The server issues random, unguessable handles for files chosen in native dialogs or uploaded by drop, and resolves them itself. There's no endpoint that reads or writes an arbitrary path. Rename (6.4) is the only endpoint that changes an existing item: it accepts handles of items added on the Rename page and plain names (no separators, RN-7), so an item can only get a new name in its own folder. Folder runs may delete originals that they found, converted and checked themselves (SPEC-folders FR-25).
 - **SEC-7** Upload limit 2 GB per file. Uploaded files go to a temp folder only this instance can find (`%TEMP%\desksafe-<random>`), which is deleted on exit.
 - **SEC-8** Tests cover SEC-1 to SEC-6 (wrong host, missing or wrong token, foreign origin, unknown handle).
 
@@ -221,7 +222,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 
 | Package | Role |
 |---|---|
-| `cmd/desksafe` | Entry point: server, browser launch, lifecycle; `-no-browser` prints the URL instead (development); `-experimental` shows tools that aren't released yet (SPEC-pdfa 2a) |
+| `cmd/desksafe` | Entry point: server, browser launch, lifecycle; `-no-browser` prints the URL instead (development); `-experimental` shows tools that aren't released yet (SPEC-pdfa 2a), `-experimental-delete` also *Delete originals* (SPEC-folders FR-8a) |
 | `internal/pdf`, `internal/fsutil` | PDF operations; atomic writes, output naming, rename without replacing |
 | `internal/server` | HTTP server, security middleware (section 4), handles, jobs, API |
 | `internal/dialog` | Native Open/Save dialogs and Explorer reveal (Windows); a stub on other platforms |
@@ -231,6 +232,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `internal/heif`, `internal/img` | Image tools: HEIC reader with libde265 as WebAssembly, decoding, metadata, batch engine ([SPEC-images.md](SPEC-images.md)) |
 | `internal/pdfa`, `internal/wasmrt` | Archive (PDF/A) with Ghostscript as WebAssembly; the shared wazero runtime ([SPEC-pdfa.md](SPEC-pdfa.md), [SPEC-thirdparty.md](SPEC-thirdparty.md)) |
 | `third_party/ghostscript`, `third_party/libde265` | Embedded WebAssembly modules from DeskSafe's own forks, with version, checksum and licence (SPEC-thirdparty TP-5) |
+| `internal/folderrun`, `internal/recycle` | Folder runs: scan, run, report; the Recycle Bin and sleep prevention ([SPEC-folders.md](SPEC-folders.md)) |
 | `web/` | The interface (HTML, CSS, JS modules), embedded; `/js/features.js` is answered by the server (SPEC-pdfa PX-2) |
 
 Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreSafe copy). The COM dialog code needed by `internal/dialog` is taken over from it (origin noted in the file header).

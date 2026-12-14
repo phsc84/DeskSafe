@@ -17,7 +17,9 @@ Same rules as SPEC-webui section 0: requirement IDs (`PA-1`, `AN-1`, `CK-1`, …
 
 **In scope (v1):** a new tool **Archive (PDF/A)** (`#pdfa`) in the category PDF, for one file at a time: analysis, conversion, basic checks of the result.
 
-**Not offered (yet):** batches of files; PDF/A-1b, -2u, -2a, -3b or -4; OCR of scans (a scanned PDF becomes a valid PDF/A, but its text is not searchable); full validation as veraPDF does it; removing a user password.
+Whole folders are converted in folder mode ([SPEC-folders.md](SPEC-folders.md)); the Files mode stays one file at a time.
+
+**Not offered (yet):** PDF/A-1b, -2u, -2a, -3b or -4; OCR of scans (a scanned PDF becomes a valid PDF/A, but its text is not searchable); full validation as veraPDF does it; removing a user password.
 
 ## 2. Spike (gate before release)
 
@@ -63,6 +65,7 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
   | JavaScript (`JS` entries, `JavaScript` actions or name tree) | "Scripts are removed." |
   | Attachments (`EmbeddedFiles`, `EF`) | "Attachments are removed." |
   | Form fields | "Form fields keep their current content but may no longer be editable." |
+  | Digital signatures | "Digital signatures are lost: the converted file is a new, unsigned document." |
   | Fonts not embedded | "k fonts are not embedded; similar fonts are substituted, so text may look different." |
   | CMYK or spot colours (`DeviceCMYK`, `Separation`, `DeviceN` in any object) | "Print colours are converted to RGB." |
   | Already PDF/A | "Already marked as PDF/A-xx. Converting again is possible but usually not needed." |
@@ -81,7 +84,7 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 - **PA-8** Cancel: the job runs with a context; `POST /api/jobs/{id}/cancel` ends it, and `internal/wasmrt` closes the module when the context ends (TP-8), so Ghostscript stops right away. The job ends as failed with "Cancelled."; nothing is written.
 - **PA-9** Timeout: a conversion that runs longer than 10 minutes is stopped as in PA-8, and the error says "stopped after 10 minutes". *(spike)*
 - **PA-10** A non-zero exit code or a trap inside the WASM module ends as a failed job with "conversion failed (Ghostscript error)" plus Ghostscript's last error line, never as a crash of the exe.
-- **PA-11** Originals are never modified (as in SPEC-pdf). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
+- **PA-11** Originals are never modified (as in SPEC-pdf); only folder mode may delete them (SPEC-folders FR-9), and the output then takes their name (FP-3). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
 
 ## 7. Interface
 
@@ -111,6 +114,7 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 - **PU-5** Result line: `before → after · pages · duration · PDF/A-2b` and the outcome from CK-2. On failure: the error (PA-10, PA-9); after Cancel: "Cancelled. Nothing was written."
 - **PU-6** A short note under the description, dismissible with **Hide** for the rest of the session: "A newer PDF version alone doesn't make files more durable. PDF/A does, by embedding everything needed to display the file."
 - **PU-7** Shortcuts as UI-3: `Ctrl+O` open, `Ctrl+S` convert, `Esc` cancel a run.
+- **PU-8** A source switch **Files / Folder** above the card; Folder mode as SPEC-folders sections 2 to 6.
 
 ## 8. Size and performance
 

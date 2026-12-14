@@ -41,8 +41,9 @@ export async function call(path, body, { method = "POST", raw = null, headers = 
 export const openDialog = (title, multiple) => call("dialog/open", { title, multiple });
 /** Open dialog for pictures (SPEC-images IU-1). */
 export const openImages = (title) => call("dialog/open", { title, kind: "image" });
-/** Folder dialog for the output folder (OUT-1): {folder} or {cancelled}. */
-export const folderDialog = (title) => call("dialog/folder", { title });
+/** Folder dialog for the output folder (OUT-1), or with purpose "input" for
+ * the folder of a folder run (SPEC-folders FR-1): {folder} or {cancelled}. */
+export const folderDialog = (title, purpose = "output") => call("dialog/folder", { title, purpose });
 export const saveDialog = (title, near, opts) => call("dialog/save", { title, near, ...opts });
 export const reveal = (handle) => call("reveal", { handle });
 export const revealSettings = () => call("settings/reveal");
@@ -66,17 +67,26 @@ export const analyze = (handle) => call("pdf/analyze", { handle });
 export const cancelJob = (id) => call(`jobs/${id}/cancel`);
 
 /** Starts a job and resolves when it has finished (done or failed).
- * onStart gets the job id, for Cancel; onPoll each running state. */
-export async function runJob(req, onStart, onPoll) {
-  let job = await call("jobs", req);
+ * onStart gets the job id, for Cancel; onPoll each running state. Scans
+ * (SPEC-folders FR-4) are jobs started with path "scan". */
+export async function runJob(req, onStart, onPoll, { path = "jobs", interval = 150 } = {}) {
+  let job = await call(path, req);
   onStart?.(job.id);
   while (job.state === "running") {
-    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => setTimeout(r, interval));
     job = await call("jobs/" + job.id, undefined, { method: "GET" });
     if (job.state === "running") onPoll?.(job);
   }
   return job;
 }
+
+/** Results per file of a finished folder run; group: failed, kept or
+ * skipped (SPEC-folders section 8). */
+export const jobResults = (id, group, limit) =>
+  call(`jobs/${id}/results?group=${group}&limit=${limit}`, undefined, { method: "GET" });
+
+/** Saves the report of a folder run: {output} or {cancelled} (FR-23). */
+export const saveReport = (id) => call(`jobs/${id}/report`);
 
 /** Reports the window's place (AR-7) so the next start opens it there.
  * Browsers have no event for moving a window, so this checks once a second

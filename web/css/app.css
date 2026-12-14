@@ -194,3 +194,30 @@ td.bad { color: var(--error); }
 .progress.determinate::after { display: none; }
 .progress.determinate > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
 @media (forced-colors: active) { .progress.determinate > i { background: Highlight; } }
+
+/* Folder runs (docs/SPEC-folders.md) */
+.folder-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
+.fm-card { gap: 10px; overflow-y: auto; }
+.fm-folder { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--lines); }
+.fm-card > .check { align-self: flex-start; }
+.fm-out { max-width: 360px; }
+.folder-mode .bar .primary { width: auto; min-width: var(--side-w); }
+.run-dialog { width: min(640px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 18px 20px; border: 1px solid var(--lines); border-radius: var(--radius); color: var(--text); background: var(--surface); box-shadow: 0 8px 32px rgba(0, 0, 0, .25); }
+.run-dialog[open] { display: flex; flex-direction: column; gap: 14px; }
+.run-dialog::backdrop { background: rgba(27, 32, 38, .35); }
+.run-dialog h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.rd-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.rd-body p { margin: 0; }
+.rd-error { color: var(--error); }
+.rd-line { display: flex; align-items: center; gap: 12px; }
+.rd-line .progress { flex: 1; width: auto; height: 6px; }
+.rd-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rd-buttons { display: flex; align-items: center; gap: 8px; }
+.rd-buttons .spacer { flex: 1; min-width: 0; color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-buttons button.primary { width: auto; min-width: 96px; }
+.rd-lists { overflow-y: auto; min-height: 0; display: grid; gap: 6px; align-content: start; }
+.rd-lists summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
+.rd-lists ul { margin: 2px 0 6px; padding: 0 0 0 16px; list-style: none; }
+.rd-lists li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 2px 0; border-bottom: 1px solid var(--surface-alt); }
+.rd-lists li > span { color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+button.danger:enabled { color: var(--error); border-color: var(--error) !important; }
