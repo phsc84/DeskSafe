@@ -156,6 +156,9 @@ type Picture struct {
 	Format string
 	Meta   Meta
 	Opaque bool
+	// Losses names what the file has but the picture doesn't, so an output
+	// can't have it either (SPEC-folders FC-5).
+	Losses []string
 }
 
 // Load decodes a picture and applies its orientation (IM-5). Metadata is
@@ -193,6 +196,7 @@ func Load(ctx context.Context, path string) (*Picture, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.Losses = losses(f, b)
 	if int64(cfg.Width)*int64(cfg.Height) > MaxPixels { // IM-9, before decoding
 		return nil, tooLarge(cfg.Width, cfg.Height)
 	}
