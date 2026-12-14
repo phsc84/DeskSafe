@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -65,8 +66,18 @@ func TestRealDrives(t *testing.T) {
 		}
 		return rows[0], rows[0].Original
 	}
-	if r, how := run(tree(t, map[string]string{"a.pdf": "DeskSafe folder run test"}), true); how != Recycled {
+	const content = "DeskSafe folder run test"
+	if r, how := run(tree(t, map[string]string{"a.pdf": content}), true); how != Recycled {
 		t.Errorf("local: %+v", r)
+	}
+	m, _ := filepath.Glob(filepath.Join(filepath.VolumeName(t.TempDir())+`\`, "$Recycle.Bin", "S-*", "$R*.pdf"))
+	for _, p := range m { // take the test file out of the bin again
+		if fi, err := os.Stat(p); err == nil && fi.Size() == int64(len(content)) {
+			if b, _ := os.ReadFile(p); string(b) == content {
+				os.Remove(p)
+				os.Remove(filepath.Join(filepath.Dir(p), "$I"+strings.TrimPrefix(filepath.Base(p), "$R")))
+			}
+		}
 	}
 	local := tree(t, map[string]string{"a.pdf": ""})
 	share := `\\localhost\` + local[:1] + `$` + local[2:]

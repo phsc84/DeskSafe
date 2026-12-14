@@ -150,6 +150,11 @@ func skip(o Options, t Tool, rel string) string {
 		if _, err := os.Lstat(filepath.Join(o.outDir(rel), t.OutputName(name))); err == nil {
 			return "already converted"
 		}
+		if src := t.SourceName(name); src != "" {
+			if _, err := os.Lstat(filepath.Join(o.Root, filepath.Dir(rel), src)); err == nil {
+				return "made by an earlier run"
+			}
+		}
 	}
 	return ""
 }

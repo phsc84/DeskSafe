@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2026-12-10: agreed. Phase 0 done (wazero-ghostscript#6, wazero-libde265#5); only the upstream libde265 pull request of item 3 is open. Next: phase 2. |
+| Status | 2026-12-14: phases 0 and 2 done. Next: phase 3; then phase 1, the tests with real files, in one go at the end. |
 | Covers | [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
 
 ## State of the specs (2026-12-10)
@@ -12,24 +12,25 @@
 | SPEC-pdfa Draft 4 | Implemented behind `-experimental` | SP-1 to SP-3 (real PDFs), SP-7 |
 | SPEC-images Draft 6 | Implemented behind `-experimental` | HS-2, HS-3 (real iPhone photos), Windows check, test for a trap in the module |
 | SPEC-thirdparty Draft 6 | Mostly implemented | TP-8b (fork CI), compiler engine only (TP-8a), TP-1a header of the libde265 patch |
-| SPEC-folders Draft 2 | Not implemented | everything |
+| SPEC-folders Draft 2 | Not implemented (done since: Draft 4, 2026-12-14) | everything |
 | SPEC-preview Draft 1 | Not implemented | everything; PDF part gated by the spike |
 
 ## Phase 0: code-only blockers
 
 1. `internal/wasmrt`: modules with `ExceptionHandling` run on wazero's compiler engine only; an error where it isn't supported; Go test that they never reach the interpreter (TP-8a, SP-7).
 2. Fork `wazero-ghostscript`: CI check of the `exnref` pattern with a pinned `wasm-tools` (TP-8b, SP-7).
-3. Fork `wazero-libde265`: upstream pull request for the `<signal.h>` patch; its URL in the patch header and README (TP-1a).
+3. Fork `wazero-libde265`: the `<signal.h>` patch's header in the TP-1a form. No upstream pull request: the patch stays DeskSafe's own (2026-12-14).
 4. Test: a trap in the libde265 module ends as a failed row (SPEC-images section 9, TP-8).
 
-## Phase 1: tests with real files (user, in parallel with phase 2)
+## Phase 1: tests with real files (user, once, after phases 2 and 3)
 
 - SP-1 to SP-3: about 20 real PDFs, veraPDF, timing on the reference PC.
 - HS-2, HS-3: real iPhone photos and reference PNGs.
-- Manual checks on Windows 11 (SPEC-pdfa section 12, SPEC-images section 9).
+- Manual checks on Windows 11 (SPEC-pdfa section 12, SPEC-images section 9, SPEC-folders section 11).
+- Order: first the converters (SP, HS), then *Delete originals* on copies, with `-experimental-delete`.
 - Then release the tools by removing the `experimental` marks (PX-4).
 
-## Phase 2: folder runs (SPEC-folders)
+## Phase 2: folder runs (SPEC-folders) – done 2026-12-14
 
 1. Windows spike: Recycle Bin without UI (`IFileOperation`, `FOFX_RECYCLEONDELETE`), detecting drives without a bin (incl. the NAS share), `SetThreadExecutionState` (FR-18), copying creation and modification time (FR-7a).
 2. Scan: input folder handles (`purpose`), scan job (FR-2 to FR-5a), `POST /api/scan`.
@@ -49,7 +50,7 @@
 
 | # | Decision |
 |---|---|
-| 1 | Order: phase 0, then 2, then 3; phase 1 runs alongside. |
+| 1 | Order: phase 0, then 2, then 3. Phase 1 comes last, as one thorough test (changed 2026-12-14; before: alongside). |
 | 2 | Folder mode is built behind `-experimental`; **Delete originals** stays unavailable until SP-1 to SP-3 and HS-2/HS-3 have passed, since deleting relies on the converters being right. |
 | 3 | FP-3 naming: the PDF/A output is written as `<name>-pdfa.pdf`, verified, the original deleted, then renamed to `<name>.pdf`. A crash in between leaves `<name>-pdfa.pdf`, which FR-7 recognises as already converted (a temporary name would be ignored by the scan, FR-2). |
 | 4 | SPEC-folders gets a package table: `internal/folderrun` (scan, run engine, report), `internal/recycle` (Recycle Bin, Windows; stub elsewhere). |

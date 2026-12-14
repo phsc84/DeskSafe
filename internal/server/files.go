@@ -41,6 +41,7 @@ type file struct {
 	uploaded  bool   // dropped onto the page
 	renamable bool   // added on the Rename page, so it may be renamed (SEC-6)
 	outDir    bool   // an output folder chosen in the folder dialog (OUT-1)
+	inDir     bool   // the folder of a folder run (SPEC-folders FR-1)
 }
 
 const maxUpload = 2 << 30 // SEC-7

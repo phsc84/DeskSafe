@@ -149,14 +149,14 @@ func TestScan(t *testing.T) { // FR-2 to FR-7
 		return Summarize(o, f, (&bin{none: true}).originals().NoBin)
 	}
 	s := find(Options{Subfolders: true, OutDir: filepath.Join(root, "out"), SkipExisting: true})
-	if s.Files != 5 || s.Folders != 3 || len(s.Skipped) != 0 {
+	if s.Files != 4 || s.Folders != 3 || s.Skipped["made by an earlier run"] != 1 {
 		t.Errorf("output folder inside: %+v", s)
 	}
 	s = find(Options{Subfolders: true, SkipExisting: true})
-	if s.Files != 5 || s.Folders != 4 || s.Skipped["already converted"] != 1 {
+	if s.Files != 4 || s.Folders != 3 || s.Skipped["already converted"] != 1 || s.Skipped["made by an earlier run"] != 1 {
 		t.Errorf("beside: %+v", s)
 	}
-	eq(t, "drives", s.NoRecycleBin, []Drive{{`\\NAS\Photos`, 5}})
+	eq(t, "drives", s.NoRecycleBin, []Drive{{`\\NAS\Photos`, 4}})
 	if s = find(Options{SkipExisting: true}); s.Files != 2 || s.Folders != 1 {
 		t.Errorf("without subfolders: %+v", s)
 	}

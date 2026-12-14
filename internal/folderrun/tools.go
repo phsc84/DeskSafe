@@ -18,6 +18,9 @@ type Tool interface {
 	SkipName(name string) string
 	// OutputName is the output's name, before IM-11.
 	OutputName(name string) string
+	// SourceName is the name of the file that an output with this name was
+	// made from, or "" when the name doesn't tell.
+	SourceName(name string) string
 	// FinalName is the output's name after the original was deleted.
 	FinalName(name string) string
 	// Workers is how many files are converted at the same time.
@@ -78,6 +81,7 @@ func (t Images) OutputName(name string) string { // FC-3
 	return img.OutputName(name, img.Convert, e)
 }
 
+func (t Images) SourceName(string) string     { return "" }
 func (t Images) FinalName(name string) string { return t.OutputName(name) }
 func (t Images) Workers() int                 { return img.Workers() }
 
@@ -136,6 +140,13 @@ func (PDFA) Picks(name string) bool    { return ext(name) == ".pdf" }
 func (PDFA) SkipName(string) string    { return "" }
 func (PDFA) Workers() int              { return 1 }
 func (PDFA) FinalName(n string) string { return n } // FP-3
+
+func (PDFA) SourceName(name string) string {
+	if base, ok := strings.CutSuffix(strings.ToLower(name), "-pdfa.pdf"); ok && base != "" {
+		return name[:len(name)-len("-pdfa.pdf")] + ".pdf"
+	}
+	return ""
+}
 
 func (PDFA) OutputName(name string) string {
 	return strings.TrimSuffix(name, filepath.Ext(name)) + "-pdfa.pdf"
