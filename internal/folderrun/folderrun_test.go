@@ -330,6 +330,27 @@ func TestRunCancel(t *testing.T) { // FR-17
 	eq(t, "recycled", b.files, []string{"a.pdf"})
 }
 
+// TestNothingStartsAfterCancel: handing out the next file and the cancel can
+// happen at the same moment; the cancel wins.
+func TestNothingStartsAfterCancel(t *testing.T) {
+	root := tree(t, map[string]string{"a.pdf": "", "b.pdf": "", "c.pdf": ""})
+	for range 3000 {
+		ctx, cancel := context.WithCancel(context.Background())
+		started := 0 // one worker
+		tool := fakePDFA(false)
+		tool.Analyzer = func(c context.Context, _ string) (*pdfa.Analysis, error) {
+			started++
+			go cancel()
+			<-c.Done()
+			return nil, context.Canceled
+		}
+		Run(ctx, RunOptions{Options: Options{Root: root}}, tool, (&bin{}).originals(), nil)
+		if started != 1 {
+			t.Fatalf("%d files started, want 1", started)
+		}
+	}
+}
+
 func TestFolderDisappears(t *testing.T) { // FR-20 "Failed"
 	root := tree(t, map[string]string{"in/a.pdf": "", "in/b.pdf": ""})
 	tool := fakePDFA(false)
