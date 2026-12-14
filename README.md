@@ -22,7 +22,7 @@ one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
 | **Merge** | Combine PDFs: add files (or drop them on the window), set the order, merge. |
 | **Sort and delete pages** | Open a PDF, move pages (up, down, top, bottom), reverse, delete, then *Save as…*. Nothing is written until you save. |
 | **Compress** | Make a PDF smaller: lossless optimization, or JPEG re-encoding (medium/high). |
-| **Archive (PDF/A)** *(experimental)* | Convert a PDF to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Hidden until its tests are done: start with `-experimental` or set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
+| **Archive (PDF/A)** *(experimental)* | Convert a PDF, or a whole folder of them, to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Hidden until its tests are done: start with `-experimental` or set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
 
 ### Images *(experimental)*
 
@@ -31,7 +31,7 @@ set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-images.md](docs/SPEC-images.m
 
 | Page | What it does |
 |---|---|
-| **Convert** | Turn iPhone HEIC, WebP and other pictures (JPEG, PNG, GIF, BMP, TIFF) into JPEG or PNG. |
+| **Convert** | Turn iPhone HEIC, WebP and other pictures (JPEG, PNG, GIF, BMP, TIFF) into JPEG or PNG, also whole folders. |
 | **Resize** | Shrink pictures in proportion by a percentage of the longer side. |
 | **Compress** | Make pictures smaller by saving them again as JPEG (quality 85, 75 or 60). |
 
@@ -40,6 +40,21 @@ chosen folder (never overwriting: `name (1).jpg`), turn pictures upright,
 keep the colour profile and all EXIF/XMP metadata (GPS can be removed), and
 can be cancelled. HEIC is read by DeskSafe's own HEIF reader in Go, with the
 HEVC tiles decoded by libde265 as WebAssembly.
+
+### Whole folders *(experimental)*
+
+Archive (PDF/A) and Convert have a switch **Files / Folder**. A folder run
+goes through all subfolders, writes next to each original or mirrors the
+folders elsewhere, keeps the file dates, skips what is already converted (so
+a second run continues a cancelled one), and ends with a summary and a CSV
+report.
+
+**Delete originals** is off until it has been tested with real files; start
+with `-experimental-delete` to try it, on copies. An original is deleted only
+after its own output was written and checked, and stays whenever the
+conversion lost something. It goes to the Recycle Bin; on drives without one
+(network shares) it is deleted permanently, but only after a second
+confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
 
 ### Files
 
@@ -95,6 +110,7 @@ go test -race ./...
 node --test web/test/*.test.mjs      # optional, needs Node
 go run ./cmd/desksafe -no-browser    # prints the URL to open
 go run ./cmd/desksafe -experimental  # also shows tools that aren't released yet
+go run ./cmd/desksafe -experimental-delete  # and Delete originals in folder runs
 ```
 
 CI (`.github/workflows/ci.yml`) runs vet and the Go and JS tests on Linux,
@@ -140,11 +156,14 @@ internal/fsutil/     atomic writes, output naming, rename without replacing
 internal/pdfa/       Archive (PDF/A): analysis, Ghostscript conversion, checks
 internal/heif/       HEIC reader (iPhone): container in Go, tiles via libde265
 internal/img/        image tools: decoding, orientation, metadata, batch engine
+internal/folderrun/  folder runs: scan, run, deleting originals, report
+internal/recycle/    Recycle Bin, drives without one, sleep prevention (Windows)
 internal/wasmrt/     wazero runtime shared by the WebAssembly modules
 third_party/         embedded WebAssembly modules (Ghostscript, libde265)
 web/                 the interface (HTML, CSS, JS modules) and its tests
 winres/              manifest, icon, version info
-docs/                SPEC-webui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-images.md, SPEC-thirdparty.md
+docs/                SPEC-webui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-images.md, SPEC-folders.md,
+                     SPEC-preview.md, SPEC-thirdparty.md, PLAN.md
 ```
 
 ## License

@@ -19,6 +19,7 @@ import (
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
 
+	"github.com/phsc84/desksafe/internal/heif"
 	ht "github.com/phsc84/desksafe/internal/heif/heiftest"
 )
 
@@ -514,5 +515,30 @@ func TestPatchXMP(t *testing.T) {
 	got := string(patchXMP([]byte(x), true))
 	if got != `<rdf:Description><tiff:Orientation>1</tiff:Orientation></rdf:Description>` {
 		t.Errorf("got %s", got)
+	}
+}
+
+// TestBatchTrap checks TP-8 at batch level: a trap in the HEIC decoder ends
+// as a failed row, and the rest of the batch goes on (IM-12).
+func TestBatchTrap(t *testing.T) {
+	old := decoder
+	decoder = heif.NewDecoder(ht.TrapModule())
+	defer func() { decoder = old }()
+
+	dir := t.TempDir()
+	h := writeFile(t, dir, "IMG_0001.HEIC", heicSample(t))
+	j := writeFile(t, dir, "a.jpg", encodeJPEG(t, quadrants(), Meta{}))
+	res, err := Run(context.Background(), []Item{{h, dir}, {j, dir}}, Options{Tool: Convert, Format: "png"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res[0].Error == "" || res[0].Output != "" {
+		t.Errorf("HEIC should fail: %+v", res[0])
+	}
+	if res[1].Error != "" || res[1].Output != "a.png" {
+		t.Errorf("JPEG should convert: %+v", res[1])
+	}
+	if res[0].Error != "HEIC decoder failed (libde265 error)" {
+		t.Errorf("row text = %q", res[0].Error)
 	}
 }

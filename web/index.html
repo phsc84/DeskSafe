@@ -134,7 +134,7 @@
     <section class="page" id="page-pdfa" hidden>
       <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
       <h1>Archive (PDF/A)</h1>
-      <p class="desc">Convert a PDF to PDF/A-2b for long-term storage. The original stays as it is.</p>
+      <p class="desc">Convert a PDF to PDF/A-2b for long-term storage. <span data-files-only>The original stays as it is.</span></p>
       <p class="note" data-note>A newer PDF version alone doesn't make files more durable. PDF/A does, by embedding everything needed to display the file. <button class="link">Hide</button></p>
       <div class="body">
         <div class="main-col">
@@ -162,7 +162,7 @@
     <section class="page img-page" id="page-convert" hidden>
       <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
       <h1>Convert pictures</h1>
-      <p class="desc">Turn iPhone HEIC, WebP and other pictures into JPEG or PNG. The originals stay as they are.</p>
+      <p class="desc">Turn iPhone HEIC, WebP and other pictures into JPEG or PNG. <span data-files-only>The originals stay as they are.</span></p>
       <fieldset class="img-opts" data-options>
         <legend class="sr-only">Conversion</legend>
         <span class="img-opt-label">Format</span>
@@ -235,6 +235,57 @@
         <button class="primary" data-action="run"></button>
       </div>
       <div class="result" data-result></div>
+    </template>
+
+    <!-- Folder mode of Archive (PDF/A) and Convert (docs/SPEC-folders.md):
+         the source switch, and what replaces the page's file parts. Parts
+         with data-only are for that tool only. -->
+    <template id="folder-switch">
+      <fieldset class="img-opts">
+        <legend class="sr-only">Source</legend>
+        <span class="img-opt-label">Source</span>
+        <label class="check"><input type="radio" value="files" data-key="l" checked><span>Fi<u>l</u>es</span></label>
+        <label class="check"><input type="radio" value="folder" data-key="d"><span>Fol<u>d</u>er</span></label>
+      </fieldset>
+    </template>
+    <template id="folder-panel">
+      <div class="folder-mode" hidden>
+        <div class="body">
+          <div class="card fm-card">
+            <div class="fm-folder">
+              <span class="file-name">Folder to convert</span>
+              <div class="file-path" data-path></div>
+            </div>
+            <div class="img-opts" data-only="convert">
+              <span class="img-opt-label">Pictures</span>
+              <label class="check"><input type="radio" data-filter value="heic" data-key="e" checked><span>H<u>E</u>IC only</span></label>
+              <label class="check"><input type="radio" data-filter value="all" data-key="a"><span><u>A</u>ll supported pictures</span></label>
+            </div>
+            <label class="check"><input type="checkbox" data-subfolders data-key="f" checked><span>Include sub<u>f</u>olders</span></label>
+            <label class="check" title="Skips a file when its output already exists, so a second run continues where the first one stopped."><input type="checkbox" data-skip data-key="k" checked><span>S<u>k</u>ip files that are already converted</span></label>
+            <label class="check" data-only="pdfa"><input type="checkbox" data-also data-key="s"><span>Al<u>s</u>o convert files already marked PDF/A</span></label>
+            <label class="check" data-only="convert" title="Removes the location from EXIF and XMP. Everything else is kept."><input type="checkbox" data-gps data-key="g"><span>Remove location (<u>G</u>PS)</span></label>
+            <fieldset class="img-out">
+              <legend class="img-opt-label">Output</legend>
+              <label class="check"><input type="radio" data-out value="beside" data-key="x" checked><span>Ne<u>x</u>t to each original</span></label>
+              <label class="check"><input type="radio" data-out value="folder" data-key="h"><span>In t<u>h</u>is folder:</span></label>
+              <span class="file-path fm-out" data-out-folder></span>
+              <button data-action="chooseOut" data-key="c"><u>C</u>hoose…</button>
+            </fieldset>
+            <label class="check" data-delete-line><input type="checkbox" data-delete data-key="t"><span>Dele<u>t</u>e originals after successful conversion</span></label>
+            <p class="note" data-only="pdfa">PDF/A converts one file at a time, about 3–10 seconds each: large folders can take hours.</p>
+          </div>
+          <div class="side">
+            <button data-action="choose" data-key="o">Ch<u>o</u>ose folder…</button>
+          </div>
+        </div>
+        <div class="bar">
+          <span class="info" data-info role="status"></span>
+          <button data-action="cancel" hidden>Cancel</button>
+          <button class="primary" data-action="run" data-key="v"></button>
+        </div>
+        <div class="result" data-result></div>
+      </div>
     </template>
 
     <!-- Rename (SPEC-webui 6.4) -->
@@ -314,6 +365,14 @@
     </section>
   </main>
 </div>
+
+<!-- Folder runs: confirmations, progress and summary (docs/SPEC-folders.md
+     sections 4 to 6), filled by js/rundialog.js. -->
+<dialog class="run-dialog" id="run-dialog" aria-labelledby="run-dialog-title">
+  <h2 id="run-dialog-title"></h2>
+  <div class="rd-body" data-body></div>
+  <div class="rd-buttons" data-buttons></div>
+</dialog>
 
 <div class="drop-overlay" id="drop-overlay" hidden><div data-drop-text>Drop PDF files to add them</div></div>
 <div class="ended" id="ended" hidden><div><h2>DeskSafe has ended.</h2><p>You can close this window.</p></div></div>

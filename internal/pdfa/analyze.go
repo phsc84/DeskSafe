@@ -40,6 +40,9 @@ type Analysis struct {
 	PDFA     *Claim   `json:"pdfa"`
 	Blocking []string `json:"blocking"`
 	Warnings []string `json:"warnings"`
+	// Losses names what the conversion loses for good (SPEC-folders FP-5): a
+	// folder run then keeps the original.
+	Losses []string `json:"-"`
 }
 
 // facts is what one read of a PDF tells; Analyze and the checks after
@@ -51,6 +54,7 @@ type facts struct {
 	javaScript    bool
 	attachments   bool
 	form          bool
+	signed        bool
 	unembedded    int
 	printColours  bool
 	objectStreams bool
@@ -81,6 +85,7 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 		// AN-2: Ghostscript repairs many broken files, so conversion stays
 		// possible; the warning says why there are no details.
 		a.Warnings = append(a.Warnings, "The file structure couldn't be read completely; Ghostscript will try to repair it.")
+		a.Losses = append(a.Losses, "the file had to be repaired")
 		return a, nil
 	}
 	a.Version, a.Pages, a.PDFA = f.version, f.pages, f.claim
@@ -93,9 +98,15 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 	}
 	if f.attachments {
 		*w = append(*w, "Attachments are removed.")
+		a.Losses = append(a.Losses, "attachments are removed")
 	}
 	if f.form {
 		*w = append(*w, "Form fields keep their current content but may no longer be editable.")
+		a.Losses = append(a.Losses, "form fields may no longer be editable")
+	}
+	if f.signed {
+		*w = append(*w, "Digital signatures are lost: the converted file is a new, unsigned document.")
+		a.Losses = append(a.Losses, "digital signatures are lost")
 	}
 	if f.unembedded > 0 {
 		font := "fonts are"
@@ -103,6 +114,7 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 			font = "font is"
 		}
 		*w = append(*w, fmt.Sprintf("%d %s not embedded; similar fonts are substituted, so text may look different.", f.unembedded, font))
+		a.Losses = append(a.Losses, "fonts are not embedded")
 	}
 	if f.printColours {
 		*w = append(*w, "Print colours are converted to RGB.")
@@ -136,7 +148,7 @@ func read(ctx context.Context, path string) (*facts, error) {
 		return nil, err
 	}
 	f.version, f.pages = info.Version, info.PageCount
-	f.encrypted, f.form = info.Encrypted, info.Form
+	f.encrypted, f.form, f.signed = info.Encrypted, info.Form, info.Signatures
 	f.attachments = len(info.Attachments) > 0
 	f.objectStreams = info.UsingObjectStreams || info.UsingXRefStreams
 	for _, font := range info.Fonts {

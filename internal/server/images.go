@@ -7,18 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/img"
 )
 
 // Image tools (docs/SPEC-images.md), shown behind -experimental until
 // tested on Windows with real iPhone photos (HS-2, HS-3).
-
-// imageExts are the extensions accepted for dropped pictures (IU-1); the
-// format itself is detected from the content (IM-1).
-var imageExts = map[string]bool{
-	".heic": true, ".heif": true, ".webp": true, ".jpg": true, ".jpeg": true,
-	".png": true, ".gif": true, ".bmp": true, ".tif": true, ".tiff": true,
-}
 
 func isImageTool(tool string) bool {
 	return tool == img.Convert || tool == img.Resize || tool == img.Compress
@@ -38,15 +32,22 @@ func inspectImage(f *file) *file {
 	return f
 }
 
-// handleDialogFolder lets the user choose an output folder (OUT-1). The
-// page gets a handle and the path to show.
+// handleDialogFolder lets the user choose an output folder (OUT-1) or, with
+// purpose "input", the folder of a folder run (SPEC-folders FR-1). The page
+// gets a handle that is valid for that purpose only, and the path to show.
 func (s *Server) handleDialogFolder(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Title string `json:"title"`
+		Title   string `json:"title"`
+		Purpose string `json:"purpose"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
+	if req.Purpose != "" && req.Purpose != "input" && req.Purpose != "output" {
+		writeError(w, http.StatusBadRequest, "Unknown purpose.")
+		return
+	}
+	input := req.Purpose == "input"
 	path, err := s.opts.Dialogs.OpenFolder(orDefault(req.Title, "Choose a folder"))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -56,7 +57,7 @@ func (s *Server) handleDialogFolder(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"cancelled": true})
 		return
 	}
-	f := s.register(&file{path: path, Name: filepath.Base(path), Folder: path, Dir: true, outDir: true})
+	f := s.register(&file{path: path, Name: filepath.Base(path), Folder: path, Dir: true, inDir: input, outDir: !input})
 	writeJSON(w, http.StatusOK, map[string]any{"folder": f})
 }
 
@@ -106,7 +107,7 @@ func (s *Server) prepareImageJob(j func() *job, req jobRequest) (func(context.Co
 	return func(ctx context.Context) (map[string]any, error) {
 		results, err := img.Run(ctx, items, o, func(p img.Progress) {
 			s.mu.Lock()
-			j().Progress = &p
+			j().Progress = &folderrun.Progress{Done: p.Done, Total: p.Total, Current: p.Current}
 			s.mu.Unlock()
 		})
 		var before, after int64
@@ -136,4 +137,6 @@ func (s *Server) prepareImageJob(j func() *job, req jobRequest) (func(context.Co
 	}, 0, ""
 }
 
-func hasImageExt(name string) bool { return imageExts[strings.ToLower(filepath.Ext(name))] }
+func hasImageExt(name string) bool {
+	return folderrun.ImageExts[strings.ToLower(filepath.Ext(name))]
+}

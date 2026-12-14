@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/dialog"
+	"github.com/phsc84/desksafe/internal/folderrun"
+	"github.com/phsc84/desksafe/internal/recycle"
 	"github.com/phsc84/desksafe/internal/settings"
 )
 
@@ -50,6 +52,9 @@ type Options struct {
 	// Experimental shows and enables tools that aren't released yet
 	// (Archive (PDF/A), docs/SPEC-pdfa.md SP-7).
 	Experimental bool
+	// ExperimentalDelete offers Delete originals in folder runs, which waits
+	// for the tests with real files (docs/SPEC-folders.md FR-8a).
+	ExperimentalDelete bool
 }
 
 // Server is one instance of the local server.
@@ -63,6 +68,8 @@ type Server struct {
 	http    *http.Server
 	pdf     pdfOps
 	pdfa    pdfaOps
+	// originals deletes the originals of one folder run; end releases it.
+	originals func() (del folderrun.Originals, end func())
 
 	mu       sync.Mutex
 	files    map[string]*file
@@ -110,13 +117,17 @@ func New(opts Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{
-		opts:     opts,
-		token:    randomHex(32),
-		ln:       ln,
-		host:     ln.Addr().String(),
-		tempDir:  tmp,
-		pdf:      realPDF{},
-		pdfa:     realPDFA{},
+		opts:    opts,
+		token:   randomHex(32),
+		ln:      ln,
+		host:    ln.Addr().String(),
+		tempDir: tmp,
+		pdf:     realPDF{},
+		pdfa:    realPDFA{},
+		originals: func() (folderrun.Originals, func()) {
+			bin := recycle.New()
+			return folderrun.Originals{Recycle: bin.Recycle, NoBin: recycle.NoBin}, bin.Close
+		},
 		files:    map[string]*file{},
 		jobs:     map[string]*job{},
 		renaming: map[string]*file{},
@@ -197,6 +208,9 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/jobs", s.handleStartJob)
 	api.HandleFunc("GET /api/jobs/{id}", s.handleJob)
 	api.HandleFunc("POST /api/jobs/{id}/cancel", s.handleCancelJob)
+	api.HandleFunc("POST /api/scan", s.handleScan)
+	api.HandleFunc("GET /api/jobs/{id}/results", s.handleResults)
+	api.HandleFunc("POST /api/jobs/{id}/report", s.handleReport)
 	api.HandleFunc("POST /api/pdf/analyze", s.handleAnalyze)
 	api.HandleFunc("POST /api/reveal", s.handleReveal)
 	api.HandleFunc("POST /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, http.StatusOK, s.status()) })
@@ -234,7 +248,8 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		if r.URL.Path == "/js/features.js" { // which tools the page shows
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			fmt.Fprintf(w, "export const experimental = %t;\n", s.opts.Experimental)
+			fmt.Fprintf(w, "export const experimental = %t;\nexport const deleteOriginals = %t;\n",
+				s.opts.Experimental, s.opts.Experimental && s.opts.ExperimentalDelete)
 			return
 		}
 		static.ServeHTTP(w, r)

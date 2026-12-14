@@ -21,6 +21,8 @@ Same rules as SPEC-webui section 0: requirement IDs (`IM-1`, `CV-1`, `RS-1`, `IC
 | Resize | `#resize` | Scales every picture down in proportion: the longer side shrinks by a given percentage |
 | Compress | `#imgcompress` | Makes pictures smaller by re-encoding them |
 
+Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize and Compress don't (yet).
+
 The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) until HS-2, HS-3 and the manual check on Windows (section 9) are done; the server refuses their jobs otherwise.
 
 **Not offered (yet):** HEIC from devices other than the iPhone; writing HEIC, WebP or AVIF; reading AVIF or RAW; cropping, rotating, watermarks; chaining several steps in one run.
@@ -79,7 +81,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 - **IM-7d** Option **Remove location (GPS)**, off by default, on all three pages: empties the GPS IFD in place and removes the `exif:GPS*` properties from XMP.
 - **IM-8** Transparency: a picture with transparency that has to become a JPEG is flattened onto white.
 - **IM-9** Size guard: pictures over 100 megapixels are refused ("Too large: N MP, limit 100 MP") before they are decoded, as protection against decompression bombs. For HEIC the size comes from the grid or `ispe`. Files over 512 MB aren't read. The module's memory is limited to 64 MB.
-- **IM-10** Originals are never modified (as in SPEC-pdf).
+- **IM-10** Originals are never modified (as in SPEC-pdf); only Convert's folder mode may delete them (SPEC-folders FR-9).
 - **IM-11** Existing files are never overwritten: when the output name is taken, ` (1)`, ` (2)`, … is added before the extension. The output is written to a temporary file and renamed without replacing (`fsutil.RenameNoReplace`); if the name was taken meanwhile, the next one is tried. Two inputs that give the same name in one run get different names, in the order they finish.
 - **IM-12** A failed file doesn't stop the batch: it is skipped, and the result line counts it (as in MG-2).
 - **IM-13** Up to `min(NumCPU, 4)` files are processed at the same time; outputs keep the input order in the result list.
@@ -111,7 +113,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
  (ok) 12 converted · 31.4 MB → 18.9 MB · 9.2 s                    ‹Show in Explorer›
 ```
 
-- **IU-1** *Add pictures…* opens the Open dialog with multiple selection and the filter "Pictures (*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff)" plus "All files (*.*)". Dropping pictures appends them too; dropping a folder isn't supported in v1.
+- **IU-1** *Add pictures…* opens the Open dialog with multiple selection and the filter "Pictures (*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff)" plus "All files (*.*)". Dropping pictures appends them too; dropping a folder isn't supported (Convert: Choose folder… in folder mode).
 - **IU-2** Rows `# · File · Format · Size (px) · File size · Result · Folder`. Unreadable files, and HEIC files outside IM-4a, are listed with their error and are skipped when the batch runs.
 - **IU-3** After a run, the **Result** column shows the new file size (and a note such as "PNG kept (transparency)") or the error per row; the summary line shows `k converted|resized|compressed · before → after · duration`, plus ` · m failed` (tooltip lists the files and errors).
 - **IU-4** During a run: a progress bar with `done of total · current file`, and **Cancel** (IM-14). The rest of the page is disabled (UI-6). After a cancel the line says how many finished pictures were kept.
@@ -122,7 +124,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 
 - **CV-1** Target format: **JPEG** (default) or **PNG**, as radio buttons.
 - **CV-2** For JPEG, Quality: **High (90)** (default) / **Medium (80)** / **Small (70)**; disabled for PNG.
-- **CV-3** Files that are already in the target format are still processed (orientation is applied, IM-7b patches are made).
+- **CV-3** Files that are already in the target format are still processed (orientation is applied, IM-7b patches are made). Not in folder mode (SPEC-folders FC-2).
 
 ### 5.2 Resize
 
@@ -178,7 +180,8 @@ Done in SPEC-webui (2026-12-09):
 - Go unit tests (`internal/heif`), **done**: single tiles (8-bit, 10-bit, full range) against FFmpeg; grid with edge cropping and `irot`, with item data in the file and in `idat`, `iloc` v0 to v2; `imir` both axes; metadata items (Exif, XMP, ICC, nclx); refused variants (brand, `clap`, unknown essential property, alpha, more than 256 tiles, grid larger than its tiles, truncated file, not HEIF); cancel; fuzz target `FuzzParse` (CI runs it for 60 s); benchmarks.
 - Go unit tests (`internal/img`), **done**: every input format (HEIC from `heiftest`), JPEG with each EXIF orientation 1 to 8, metadata kept and patched (orientation, pixel size, IFD1, maker note, GPS removal in EXIF and XMP) for JPEG and PNG output, EXIF over 64 KB (IM-7c), resize sizes and rounding, transparency (flattening, PNG kept, WebP with alpha), the 100 MP guard, names (OUT-3, IM-11), a failed file in the middle of a batch, cancel, option checks.
 - Server tests, **done**: experimental gate, picture dialog and inspection, folder handles, invalid options, batch with a failed file, progress, results, Show in Explorer, *Next to each original*, drops (picture/PDF per page, OUT-2).
-- Still to do: iPhone sample files (portrait, Display P3, GPS) with `exiftool -a -G1` comparisons (HS-2); a trap in the WASM module ends as a failed row (TP-8); end-to-end run on Windows (the Linux dev build has no native dialogs).
+- Trap in the WASM module, **done (2026-12-10)**: a stand-in module (`heiftest.TrapModule`) traps in `ds_decode`; the picture fails with "HEIC decoder failed (libde265 error)" (`heif.ErrDecoder`, without wazero's stack trace) and the batch goes on.
+- Still to do: iPhone sample files (portrait, Display P3, GPS) with `exiftool -a -G1` comparisons (HS-2); end-to-end run on Windows (the Linux dev build has no native dialogs).
 - Manual check on Windows 11: HEIC photos from an iPhone look correct (orientation, colours) and show date, camera and location in Explorer's Properties and in the Photos app.
 
 ## 10. Decisions

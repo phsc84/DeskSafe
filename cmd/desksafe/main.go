@@ -23,7 +23,12 @@ func main() {
 	noBrowser := flag.Bool("no-browser", false, "print the URL instead of opening a browser (development)")
 	experimental := flag.Bool("experimental", os.Getenv("DESKSAFE_EXPERIMENTAL") == "1",
 		"show tools that aren't released yet: Archive (PDF/A) (also DESKSAFE_EXPERIMENTAL=1)")
+	experimentalDelete := flag.Bool("experimental-delete", os.Getenv("DESKSAFE_EXPERIMENTAL_DELETE") == "1",
+		"as -experimental, and offer Delete originals in folder runs (also DESKSAFE_EXPERIMENTAL_DELETE=1)")
 	flag.Parse()
+	if *experimentalDelete {
+		*experimental = true
+	}
 
 	dataDir, pathErr := settings.Dir()
 	settingsPath := filepath.Join(dataDir, "settings.json")
@@ -31,7 +36,7 @@ func main() {
 	if pathErr == nil {
 		st = settings.Load(settingsPath)
 	}
-	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version, Experimental: *experimental}
+	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version, Experimental: *experimental, ExperimentalDelete: *experimentalDelete}
 	if *experimental {
 		go pdfa.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
 	}

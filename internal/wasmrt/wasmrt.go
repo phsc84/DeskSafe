@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime"
 	"sync"
 
 	"github.com/tetratelabs/wazero"
@@ -44,6 +45,7 @@ type Module struct {
 	opts Options
 
 	once     sync.Once
+	engine   string // "compiler" or "auto"; set by Compile, read by tests
 	rt       wazero.Runtime
 	compiled wazero.CompiledModule
 	err      error
@@ -63,8 +65,20 @@ func (m *Module) Compile() error {
 		if m.opts.ExceptionHandling {
 			features |= experimental.CoreFeaturesExceptionHandling
 		}
-		cfg := wazero.NewRuntimeConfig().
-			WithCoreFeatures(features).
+		cfg := wazero.NewRuntimeConfig()
+		m.engine = "auto"
+		if m.opts.ExceptionHandling {
+			// TP-8a: wazero#2522 was analysed for the compiler engine only
+			// (https://github.com/wazero/wazero/issues/2522). Never fall back
+			// to the interpreter for modules with exception handling.
+			if !compilerSupported() {
+				m.err = fmt.Errorf("%s: needs wazero's compiler engine, which isn't supported on %s/%s", m.name, runtime.GOOS, runtime.GOARCH)
+				return
+			}
+			cfg = wazero.NewRuntimeConfigCompiler()
+			m.engine = "compiler"
+		}
+		cfg = cfg.WithCoreFeatures(features).
 			WithCloseOnContextDone(!m.opts.Uninterruptible) // PA-8: cancel stops the module
 		if m.opts.MemoryLimit > 0 {
 			cfg = cfg.WithMemoryLimitPages(uint32(m.opts.MemoryLimit / 65536))

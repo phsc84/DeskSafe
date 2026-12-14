@@ -78,7 +78,8 @@ var (
 			"*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff"},
 		{"All files (*.*)", "*.*"},
 	}
-	anyType = [][2]string{{"All files (*.*)", "*.*"}}
+	csvTypes = [][2]string{{"CSV files (*.csv)", "*.csv"}, {"All files (*.*)", "*.*"}}
+	anyType  = [][2]string{{"All files (*.*)", "*.*"}}
 )
 
 // native shows the dialogs on one dedicated COM thread (DLG-1).
@@ -144,7 +145,12 @@ func (n *native) OpenFolders(title string) (paths []string, err error) {
 }
 
 func (n *native) Save(title, suggested string) (path string, err error) {
-	n.run(func() { path, err = saveFile(title, suggested) })
+	n.run(func() { path, err = saveFile(title, suggested, pdfTypes, "pdf") })
+	return path, err
+}
+
+func (n *native) SaveReport(title, suggested string) (path string, err error) {
+	n.run(func() { path, err = saveFile(title, suggested, csvTypes, "csv") })
 	return path, err
 }
 
@@ -277,15 +283,15 @@ func openItems(title string, opts uint32, types [][2]string) ([]string, error) {
 	return paths, nil
 }
 
-func saveFile(title, suggested string) (string, error) {
+func saveFile(title, suggested string, types [][2]string, ext string) (string, error) {
 	d, err := create(&clsidFileSaveDialog, &iidIFileSaveDialog)
 	if err != nil {
 		return "", err
 	}
 	defer d.release()
-	prepare(d, title, fosOverwritePrompt|fosStrictFileTypes, pdfTypes, filepath.Dir(suggested))
+	prepare(d, title, fosOverwritePrompt|fosStrictFileTypes, types, filepath.Dir(suggested))
 	d.call(vtSetFileName, uintptr(unsafe.Pointer(utf16(filepath.Base(suggested)))))
-	d.call(vtSetDefaultExtension, uintptr(unsafe.Pointer(utf16("pdf"))))
+	d.call(vtSetDefaultExtension, uintptr(unsafe.Pointer(utf16(ext))))
 	if ok, err := show(d); !ok || err != nil {
 		return "", err
 	}

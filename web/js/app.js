@@ -10,6 +10,7 @@ import { CompressPage } from "./pages/compress.js";
 import { RenamePage } from "./pages/rename.js";
 import { ArchivePage } from "./pages/archive.js";
 import { ConvertPage, ResizePage, ImageCompressPage } from "./pages/images.js";
+import { FolderPanel } from "./pages/folder.js";
 import { S } from "./strings.js";
 
 // Page classes of the registry's tools (UI-2a).
@@ -24,6 +25,7 @@ class App {
     this.busy = false;
     this.pages = { home: new HomePage(this) };
     for (const t of tools) this.pages[t.id] = new pageClasses[t.id](this);
+    for (const id of ["pdfa", "convert"]) if (this.pages[id]) new FolderPanel(this.pages[id], id);
     this.buildNav();
     this.buildCrumbs();
 
@@ -35,7 +37,7 @@ class App {
     addEventListener("blur", () => document.body.classList.remove("show-keys"));
     this.setupDrop();
     document.getElementById("settings-file").addEventListener("click", () => // AR-8
-      api.revealSettings().catch((e) => this.current.result.error(S.failSettings, e.message)));
+      api.revealSettings().catch((e) => this.target.result.error(S.failSettings, e.message)));
     api.keepAlive((st) => {
       const v = document.getElementById("version");
       v.textContent = v.title = st.version || "";
@@ -44,6 +46,10 @@ class App {
   }
 
   get current() { return this.pages[this.currentId]; }
+
+  /** What shortcuts and drops go to: the shown page, or its folder mode
+   * (SPEC-folders FR-1). */
+  get target() { const s = this.current.source; return s?.active ? s : this.current; }
 
   /** Sidebar: All tools, then the tools under their category (UI-2). */
   buildNav() {
@@ -102,6 +108,7 @@ class App {
   /** Shows a page; the URL hash keeps it across reloads (UI-2). */
   show(id, focus = false) {
     if (!this.pages[id]) id = "home";
+    if (id !== this.currentId) this.current?.source?.left();
     this.currentId = id;
     for (const [pid, p] of Object.entries(this.pages)) p.el.hidden = pid !== id;
     for (const b of this.navButtons) {
@@ -111,6 +118,7 @@ class App {
     if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
     const t = tools.find((x) => x.id === id);
     document.title = t ? `${t.name} – DeskSafe` : "DeskSafe";
+    this.current.source?.shown();
     if (focus) this.current.focus();
   }
 
@@ -124,6 +132,10 @@ class App {
   key(e) {
     if (e.key === "Alt") { document.body.classList.add("show-keys"); return; }
     const ctrl = e.ctrlKey || e.metaKey;
+    if (document.querySelector("dialog[open]")) { // a folder run's window has its own keys
+      if ((ctrl && /^[os]$/i.test(e.key)) || (e.altKey && /^[0-9]$/.test(e.key))) e.preventDefault();
+      return;
+    }
     const typing = e.target.matches?.("input[type=search], input[type=text], textarea");
     if (e.altKey && !ctrl && /^[0-9]$/.test(e.key)) {
       const id = e.key === "0" ? "home" : this.order[Number(e.key) - 1];
@@ -136,7 +148,7 @@ class App {
       this.pages.home.focusSearch();
       return;
     }
-    const p = this.current;
+    const p = this.target;
     if (!p.actions) return; // the dashboard has no tool shortcuts
     if (e.key === "Escape" && p.jobId) { e.preventDefault(); p.do("cancel"); return; } // PU-7
     if (ctrl && !e.altKey && (e.key === "o" || e.key === "O")) {
@@ -155,7 +167,7 @@ class App {
     }
     // Access keys of the shown page (Alt + underlined letter, UI-9).
     if (e.altKey && !ctrl && /^[a-z]$/i.test(e.key)) {
-      const el = p.el.querySelector(`[data-key="${e.key.toLowerCase()}"]`);
+      const el = [...this.current.el.querySelectorAll(`[data-key="${e.key.toLowerCase()}"]`)].find((x) => x.checkVisibility());
       if (el && !el.disabled) { e.preventDefault(); el.click(); el.focus(); }
     }
   }
@@ -169,7 +181,7 @@ class App {
     addEventListener("dragenter", (e) => {
       if (!hasFiles(e)) return;
       depth++;
-      overlay.hidden = this.busy || !this.current.actions || this.current.noDrop;
+      overlay.hidden = this.busy || !this.current.actions || this.target.noDrop;
       overlay.querySelector("[data-drop-text]").textContent = this.current.dropText || S.dropPdfs;
     });
     addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; overlay.hidden = true; } });
@@ -179,7 +191,12 @@ class App {
       depth = 0; overlay.hidden = true;
       if (this.busy) return;
       const files = [...e.dataTransfer.files];
-      if (!this.current.actions || this.current.noDrop) { if (files.length) this.current.drop(files); return; } // DB-4, RN-1
+      const p = this.target;
+      if (!p.actions || p.noDrop) { if (files.length) p.drop(files); return; } // DB-4, RN-1, FR-1
+      if (p.source && [...e.dataTransfer.items].some((i) => i.webkitGetAsEntry?.()?.isDirectory)) {
+        p.result.error(S.failDropFolder); // FR-1
+        return;
+      }
       const ok = files.filter((f) => accepts(this.current).test(f.name));
       if (!ok.length) { if (files.length) this.current.result.error(this.current.failDropText || S.failDrop); return; }
       this.current.drop(ok);
