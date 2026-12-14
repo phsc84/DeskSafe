@@ -21,6 +21,7 @@ import (
 
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/folderrun"
+	"github.com/phsc84/desksafe/internal/preview"
 	"github.com/phsc84/desksafe/internal/recycle"
 	"github.com/phsc84/desksafe/internal/settings"
 )
@@ -68,6 +69,7 @@ type Server struct {
 	http    *http.Server
 	pdf     pdfOps
 	pdfa    pdfaOps
+	preview *preview.Maker
 	// originals deletes the originals of one folder run; end releases it.
 	originals func() (del folderrun.Originals, end func())
 
@@ -134,6 +136,8 @@ func New(opts Options) (*Server, error) {
 		lastSeen: time.Now(),
 		done:     make(chan struct{}),
 	}
+	s.preview = preview.New(s.busy)
+	s.preview.TempDir = s.tempDir
 	s.origin = "http://" + s.host
 	s.http = &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	return s, nil
@@ -209,6 +213,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/jobs/{id}", s.handleJob)
 	api.HandleFunc("POST /api/jobs/{id}/cancel", s.handleCancelJob)
 	api.HandleFunc("POST /api/scan", s.handleScan)
+	api.HandleFunc("GET /api/preview/{handle}", s.handlePreview)
 	api.HandleFunc("GET /api/jobs/{id}/results", s.handleResults)
 	api.HandleFunc("POST /api/jobs/{id}/report", s.handleReport)
 	api.HandleFunc("POST /api/pdf/analyze", s.handleAnalyze)

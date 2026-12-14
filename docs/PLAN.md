@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2026-12-14: phases 0 and 2 done. Next: phase 3; then phase 1, the tests with real files, in one go at the end. |
+| Status | 2026-12-14: phases 0, 2 and 3 done. Next: phase 1, the tests with real files, in one go: [TEST-CHECKLIST.md](TEST-CHECKLIST.md). |
 | Covers | [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
 
 ## State of the specs (2026-12-10)
@@ -13,7 +13,7 @@
 | SPEC-images Draft 6 | Implemented behind `-experimental` | HS-2, HS-3 (real iPhone photos), Windows check, test for a trap in the module |
 | SPEC-thirdparty Draft 6 | Mostly implemented | TP-8b (fork CI), compiler engine only (TP-8a), TP-1a header of the libde265 patch |
 | SPEC-folders Draft 2 | Not implemented (done since: Draft 4, 2026-12-14) | everything |
-| SPEC-preview Draft 1 | Not implemented | everything; PDF part gated by the spike |
+| SPEC-preview Draft 1 | Not implemented (done since: Draft 2, 2026-12-14) | everything; PDF part gated by the spike |
 
 ## Phase 0: code-only blockers
 
@@ -40,7 +40,7 @@
 6. Web: source switch, folder options, both confirmations, progress window, summary, tab title.
 7. Security tests (FR-25, SEC-8), Playwright, changes to other specs (section 9).
 
-## Phase 3: previews (SPEC-preview)
+## Phase 3: previews (SPEC-preview) – done 2026-12-14
 
 1. Picture previews (no spike needed): `internal/preview`, `thmb` item in `internal/heif` (PI-3), `GET /api/preview/{handle}`, shared `web/js/grid.js` on the image pages.
 2. PDF spike: `ppmraw` in the Ghostscript fork (v0.2.0), measurements on the reference PC (PS-2, PS-3); if no go, `Windows.Data.Pdf` (PS-5).

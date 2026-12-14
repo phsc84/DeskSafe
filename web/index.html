@@ -237,6 +237,21 @@
       <div class="result" data-result></div>
     </template>
 
+    <!-- List or thumbnails (docs/SPEC-preview.md VU-1, VU-2), by js/views.js -->
+    <template id="view-bar">
+      <div class="img-opts view-bar">
+        <span class="img-opt-label">Vie<u>w</u></span>
+        <label class="check"><input type="radio" data-view value="list"><span>List</span></label>
+        <label class="check"><input type="radio" data-view value="thumbnails"><span>Thumbnails</span></label>
+        <span class="view-sizes" data-sizes>
+          <span class="img-opt-label">Size</span>
+          <label class="check" title="Small"><input type="radio" data-size value="s" aria-label="Small"><span>S</span></label>
+          <label class="check" title="Medium"><input type="radio" data-size value="m" aria-label="Medium" checked><span>M</span></label>
+          <label class="check" title="Large"><input type="radio" data-size value="l" aria-label="Large"><span>L</span></label>
+        </span>
+      </div>
+    </template>
+
     <!-- Folder mode of Archive (PDF/A) and Convert (docs/SPEC-folders.md):
          the source switch, and what replaces the page's file parts. Parts
          with data-only are for that tool only. -->
@@ -273,7 +288,7 @@
               <button data-action="chooseOut" data-key="c"><u>C</u>hoose…</button>
             </fieldset>
             <label class="check" data-delete-line><input type="checkbox" data-delete data-key="t"><span>Dele<u>t</u>e originals after successful conversion</span></label>
-            <p class="note" data-only="pdfa">PDF/A converts one file at a time, about 3–10 seconds each: large folders can take hours.</p>
+            <p class="note" data-only="pdfa">PDF/A converts one file at a time, up to half a second per page: large folders can take hours.</p>
           </div>
           <div class="side">
             <button data-action="choose" data-key="o">Ch<u>o</u>ose folder…</button>
@@ -372,6 +387,17 @@
   <h2 id="run-dialog-title"></h2>
   <div class="rd-body" data-body></div>
   <div class="rd-buttons" data-buttons></div>
+</dialog>
+
+<!-- Large view of a preview (docs/SPEC-preview.md VU-6), by js/largeview.js -->
+<dialog class="large-view" id="large-view" aria-label="Preview">
+  <div class="lv-stage"><img alt=""><p data-note role="status"></p></div>
+  <div class="lv-bar">
+    <button aria-label="Previous">‹</button>
+    <button aria-label="Next">›</button>
+    <span data-caption></span>
+    <button>Close</button>
+  </div>
 </dialog>
 
 <div class="drop-overlay" id="drop-overlay" hidden><div data-drop-text>Drop PDF files to add them</div></div>

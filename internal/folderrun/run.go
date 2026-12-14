@@ -133,6 +133,9 @@ func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func
 		go func() {
 			defer wg.Done()
 			for i := range next {
+				if ctx.Err() != nil {
+					continue // cancelled while this file was handed out
+				}
 				r.started(files[i].Rel)
 				if row, ok := r.file(ctx, files[i]); ok {
 					rows[i] = row

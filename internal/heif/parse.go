@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // ErrUnsupported is a valid HEIF file with a structure DeskSafe doesn't
@@ -66,6 +67,10 @@ type Image struct {
 	NCLX          *Colour // colr nclx, if present
 	Exif          []byte  // TIFF structure ("II*\0" or "MM\0*"), without the "Exif\0\0" prefix
 	XMP           []byte
+	// Thumb is the file's own small version of the image (an item with a
+	// thmb reference to it), if there is one DeskSafe can decode. It has no
+	// metadata. Only previews use it (SPEC-preview PI-3).
+	Thumb *Image
 }
 
 // DisplaySize is the size after the transforms.
@@ -295,7 +300,12 @@ func Parse(data []byte) (*Image, error) {
 	if err := f.readMeta(*meta); err != nil {
 		return nil, err
 	}
-	return f.primaryImage()
+	im, err := f.primaryImage()
+	if err != nil {
+		return nil, err
+	}
+	im.Thumb = f.thumbnail(im)
+	return im, nil
 }
 
 func (f *file) readMeta(meta box) error {
@@ -592,6 +602,38 @@ func (f *file) primaryImage() (*Image, error) {
 	if !ok || f.primary == 0 {
 		return nil, invalid("no primary item")
 	}
+	im, err := f.image(p)
+	if err != nil {
+		return nil, err
+	}
+	f.metadata(p.id, im)
+	return im, nil
+}
+
+// thumbnail returns the largest single coded image that is a thumbnail of
+// the primary image, or nil. Problems with it don't matter: the primary
+// image is used instead.
+func (f *file) thumbnail(primary *Image) *Image {
+	var best *Image
+	for _, id := range f.order { // in file order, not in a map's
+		it := f.items[id]
+		if it.typ != "hvc1" || !slices.Contains(f.refs["thmb"][id], f.primary) {
+			continue
+		}
+		im, err := f.image(it)
+		if err != nil || (best != nil && im.Width*im.Height <= best.Width*best.Height) {
+			continue
+		}
+		best = im
+	}
+	if best != nil && best.NCLX == nil {
+		best.NCLX = primary.NCLX // the same picture: the same colours
+	}
+	return best
+}
+
+// image reads a coded image or a grid of them, without metadata.
+func (f *file) image(p *item) (*Image, error) {
 	im := &Image{}
 	var tiles []*item
 	switch p.typ {
@@ -725,8 +767,6 @@ func (f *file) primaryImage() (*Image, error) {
 	if im.Width > im.Cols*im.TileW || im.Height > im.Rows*im.TileH {
 		return nil, invalid("grid %dx%d larger than its tiles", im.Width, im.Height)
 	}
-
-	f.metadata(p.id, im)
 	return im, nil
 }
 

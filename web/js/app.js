@@ -165,6 +165,9 @@ class App {
     if (inTable && e.altKey && !ctrl && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault(); p.do(e.key === "ArrowUp" ? "up" : "down"); return;
     }
+    if (inTable && p.table.thumbnails && e.altKey && !ctrl && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { // VU-5
+      e.preventDefault(); p.do(e.key === "ArrowLeft" ? "up" : "down"); return;
+    }
     // Access keys of the shown page (Alt + underlined letter, UI-9).
     if (e.altKey && !ctrl && /^[a-z]$/i.test(e.key)) {
       const el = [...this.current.el.querySelectorAll(`[data-key="${e.key.toLowerCase()}"]`)].find((x) => x.checkVisibility());

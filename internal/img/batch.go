@@ -76,6 +76,9 @@ func Run(ctx context.Context, items []Item, o Options, progress func(Progress)) 
 		go func() {
 			defer wg.Done()
 			for i := range next {
+				if ctx.Err() != nil {
+					continue // cancelled while this file was handed out
+				}
 				report(filepath.Base(items[i].Path), false)
 				results[i] = processOne(ctx, items[i], o, names)
 				report(filepath.Base(items[i].Path), true)

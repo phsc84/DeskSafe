@@ -26,7 +26,7 @@ Whole folders are converted in folder mode ([SPEC-folders.md](SPEC-folders.md));
 - **SP-1** Test set of at least 20 real PDFs: scans, Word/Excel exports, a LaTeX file, an Office file with transparency, CMYK print data, a form with fields, a file with JavaScript, one with attachments, one with permissions-only encryption, one with a user password, one with unembedded fonts, a large file (> 50 MB), a PDF 2.0 file, a broken file. *(open)*
 - **SP-2** Measured per file: passes veraPDF (PDF/A-2b profile) yes/no, visual difference (pages rendered before and after, compared), duration, peak memory, output size. Also measured once: exe size growth. *(open; veraPDF runs in the fork's CI already, see SP-6)*
 - **SP-3** Go if *(spike)*: at least 90 % of the files pass veraPDF, and each failure is explained; no visible change except the expected ones (PA-6, AN-3); a typical 10-page Office PDF takes under 10 s on the reference PC (Ryzen 5 PRO 3400GE); exe growth at most +30 MB (measured: 17.6 MB module, PPERF-1). The time limit is the main risk: wazero runs the module about 7× slower than V8 (PPERF-3).
-- **SP-4** Stripped build. **Done:** the fork is configured with `--with-drivers=pdfwrite` and without PCL, XPS, GhostPDL, CUPS, X11, fontconfig, threads, Tesseract and contributed drivers; the module contains only the devices `pdfwrite`, `bbox` and `nullpage`, with init files, fonts and ICC profiles compiled in (`%rom%`).
+- **SP-4** Stripped build. **Done:** the fork is configured with `--with-drivers=pdfwrite` and without PCL, XPS, GhostPDL, CUPS, X11, fontconfig, threads, Tesseract and contributed drivers; the module contains only the devices `pdfwrite`, `ppmraw` (since v0.2.0, for SPEC-preview), `bbox` and `nullpage`, with init files, fonts and ICC profiles compiled in (`%rom%`).
 - **SP-5** The results are written into this document and the status changes. *(engine results done in Draft 2; SP-1 to SP-3 results to follow)*
 - **SP-6** Own build in the fork `phsc84/wazero-ghostscript`. **Done (2026-12-09):** Ghostscript 10.08.0 builds with wasi-sdk 34 (setjmp/longjmp via exception handling) without any Ghostscript patch; WASI gaps are filled by the fork's `build/wasi-stubs.c` (`popen`, `pclose`, `mktemp`), and `build/arch-wasm32.h` replaces `genarch`. In wazero v1.12.0 with exception handling, `examples/annots.pdf` (6 pages) converts to PDF/A-2b, and veraPDF 1.28.2 reports PASS (with the PA-3 arguments). The fork's CI builds twice (reproducible SHA-256), tests in Node and wazero, runs veraPDF, and publishes releases.
 - **SP-7** Protection against the wazero exception-handling bug [wazero/wazero#2522](https://github.com/wazero/wazero/issues/2522) (proposed fix [#2523](https://github.com/wazero/wazero/pull/2523)). The release **doesn't wait for a wazero fix**: the analysis of 2026-12-10 showed that the Ghostscript module can't trigger the bug (SPEC-thirdparty TP-8a). Required instead, all implemented and passing:
@@ -44,7 +44,7 @@ Whole folders are converted in folder mode ([SPEC-folders.md](SPEC-folders.md));
 ## 3. Engine
 
 - **PA-1** Ghostscript runs as WASM built with wasi-sdk from DeskSafe's own fork `phsc84/wazero-ghostscript` (SPEC-thirdparty), embedded from `third_party/ghostscript/` and run through `internal/wasmrt`: no CGo, no DLLs, no executable unpacked to disk. The Go code that calls Ghostscript is DeskSafe's own (`internal/pdfa`).
-- **PA-1a** File system: for each conversion a private work folder is created in the instance's temp folder (`%TEMP%\desksafe-<random>`, SEC-7) and mounted as `/work`; it holds the definition file, a copy of the input, Ghostscript's temporary files and the output, and is removed when the conversion ends, also on error or cancel. Ghostscript can't reach anything else on the host (TP-9). This replaces the in-memory file system of Draft 2: wazero offers writable file systems only as host directories, and an own in-memory implementation isn't worth it here.
+- **PA-1a** File system: for each conversion a private work folder is created in the instance's temp folder (`%TEMP%\desksafe-<random>`, SEC-7) and mounted as `/work`; it holds the definition file, the input (read in place and read-only, not copied since 2026-12-14), Ghostscript's temporary files and the output, and is removed when the conversion ends, also on error or cancel. Ghostscript can't reach anything else on the host (TP-9). This replaces the in-memory file system of Draft 2: wazero offers writable file systems only as host directories, and an own in-memory implementation isn't worth it here.
 - **PA-2** Updates follow SPEC-thirdparty section 5 (TP-10 to TP-13). The WASM sandbox keeps memory errors inside its own memory, which reduces the risk of crafted files but doesn't replace updating.
 - **PA-3** Arguments: `-dSAFER -dBATCH -dNOPAUSE -dQUIET -sDEVICE=pdfwrite -dPDFA=2 -dPDFACompatibilityPolicy=1 -sColorConversionStrategy=RGB -dWriteObjStms=false -dWriteXRefStm=false`, plus the PDF/A definition file (PA-4), with `--permit-file-read=/work/` and `TMPDIR=/work`. Policy 1 means: what PDF/A forbids is dropped from the output and the conversion goes on, instead of failing. `-dWriteObjStms=false -dWriteXRefStm=false` are required: with pdfwrite's default object and xref streams, veraPDF rejects the output under PDF/A-2 rule 6.1.7.1-1 (stream `Length`); without them it passes. The fork's CI keeps checking the default variant, so a change upstream or in veraPDF shows up.
 - **PA-4** The PDF/A definition file is upstream's `lib/PDFA_def.ps` with the ICC profile taken from the module itself: `/ICCProfile (%rom%iccprofiles/srgb.icc)` (`internal/pdfa/PDFA_def.ps`, embedded). No separate ICC file is needed.
@@ -74,14 +74,14 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 
 ## 5. Checks after conversion
 
-- **CK-1** After each conversion, pdfcpu checks the output: `pdfaid` part 2 conformance B in the XMP metadata; an output intent; every font embedded; no encryption; no JavaScript; no attachments; no object streams (PA-3); page count equal to the input (when the input could be read).
+- **CK-1** After each conversion, pdfcpu checks the output: `pdfaid` part 2 conformance B in the XMP metadata; an output intent; every font embedded (Type 3 fonts have no font file and don't count, here and in AN-3); no encryption; no JavaScript; no attachments; no object streams (PA-3); page count equal to the input (when the input could be read).
 - **CK-2** All checks passed → result line ends with "PDF/A-2b · basic checks passed". A failed check → the file is still written, and the line says which check failed. The wording never says "validated" or "certified", because these checks are a subset of what veraPDF tests.
 - **CK-3** veraPDF is used only during development and in the fork's CI, not shipped.
 
 ## 6. Limits and robustness
 
 - **PA-7** Input limit 200 MB *(spike)*: Ghostscript's working memory and the copies in the work folder grow with the input. Larger files are refused before conversion: "Too large: N MB, limit 200 MB."
-- **PA-8** Cancel: the job runs with a context; `POST /api/jobs/{id}/cancel` ends it, and `internal/wasmrt` closes the module when the context ends (TP-8), so Ghostscript stops right away. The job ends as failed with "Cancelled."; nothing is written.
+- **PA-8** Cancel: the job runs with a context; `POST /api/jobs/{id}/cancel` ends it, and Ghostscript stops at its next file access, within about 40 ms (TP-8). The job ends as failed with "Cancelled."; nothing is written.
 - **PA-9** Timeout: a conversion that runs longer than 10 minutes is stopped as in PA-8, and the error says "stopped after 10 minutes". *(spike)*
 - **PA-10** A non-zero exit code or a trap inside the WASM module ends as a failed job with "conversion failed (Ghostscript error)" plus Ghostscript's last error line, never as a crash of the exe.
 - **PA-11** Originals are never modified (as in SPEC-pdf); only folder mode may delete them (SPEC-folders FR-9), and the output then takes their name (FP-3). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
@@ -120,7 +120,7 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 
 - **PPERF-1** Exe growth: the module is 17.6 MB (about 11 MB gzip), within the +30 MB budget. libde265 (0.3 MB) is embedded too, for the HEIC tools to come.
 - **PPERF-2** Peak memory per conversion: noted here after SP-1. With PA-5, PA-7 and one job at a time (API-1), it is bounded.
-- **PPERF-3** Duration, `examples/annots.pdf` (6 pages), on a GitHub runner: about 3.4–4.0 s in wazero, 0.5 s in Node (V8). On the reference PC and for the SP-1 set: noted here after the spike.
+- **PPERF-3** Duration, `examples/annots.pdf` (6 pages), on a GitHub runner: about 3.4–4.0 s in wazero, 0.5 s in Node (V8). On the reference PC (2026-12-14, Ghostscript uninterruptible, TP-8): 1 page 0.35 s, 20 pages 8 s, 100 pages 39 s; with cancel checks 1.4 s, 38 s and 3 min 22 s. For the SP-1 set: noted here after the spike.
 
 ## 9. Changes to SPEC-webui
 
@@ -137,7 +137,8 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 
 | Package | Role |
 |---|---|
-| `internal/pdfa` | Ghostscript wrapper (PA-1 to PA-5, PA-8 to PA-10), embedded definition file, analysis (section 4), checks (section 5) |
+| `internal/ghostscript` | The compiled module and its sandbox (PA-1, PA-1a, PA-5), shared with the previews |
+| `internal/pdfa` | Conversion (PA-3, PA-4, PA-8 to PA-10), embedded definition file, analysis (section 4), checks (section 5) |
 | `internal/wasmrt` | Shared wazero runtime (SPEC-thirdparty section 4) |
 | `third_party/ghostscript/` | Embedded `ghostscript.wasm`, `VERSION`, `SHA256SUMS`, licence (SPEC-thirdparty TP-5) |
 | `internal/server` | Analyze endpoint, job `pdfa`, cancel for all jobs, `/js/features.js` |

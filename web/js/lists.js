@@ -46,6 +46,15 @@ export function moveBottom(items, sel) {
   return [[...rest, ...s.map((i) => items[i])], s.map((_, k) => rest.length + k)];
 }
 
+/** Moves the selected items, as a block in their order, to before the item
+ * that is at index now (SPEC-preview VU-7). */
+export function moveTo(items, sel, index) {
+  const s = normalize(sel, items.length);
+  const at = index - s.filter((i) => i < index).length;
+  const rest = remove(items, s);
+  return [[...rest.slice(0, at), ...s.map((i) => items[i]), ...rest.slice(at)], s.map((_, k) => at + k)];
+}
+
 /** Returns items without the selected ones. */
 export function remove(items, sel) {
   const drop = new Set(normalize(sel, items.length));

@@ -22,7 +22,9 @@
 
 **Out of scope, permanently:** network access beyond `127.0.0.1`, telemetry, analytics, external resources (fonts, CDNs), an installer, background processes after the window is closed. Local data is limited to `%LOCALAPPDATA%\DeskSafe` (AR-7).
 
-**Not offered (yet):** page thumbnails, more tool families, Explorer context menu, cancelling a running job, macOS/Linux builds (the design allows them; native dialogs are Windows-only in v1).
+Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
+
+**Not offered (yet):** more tool families, Explorer context menu, cancelling a running job, macOS/Linux builds (the design allows them; native dialogs are Windows-only in v1).
 
 ## 2. How it works
 
@@ -75,6 +77,7 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). Image batches add `progress: {done, total, current}` and per-file `results: [{name, output, before, after, width, height, note, error}]`, kept after a cancel; `output` is then the first written file (IU-5). |
 | `POST /api/jobs/{id}/cancel` | Asks a running job to stop (PDF/A PA-8); it ends as `failed` with "Cancelled.". `204`, or `404` for an unknown job. Jobs that can't be interrupted finish normally. |
 | `POST /api/pdf/analyze` | Archive (PDF/A) analysis (SPEC-pdfa section 4). Body: `{handle}`. Returns `{version, pages, size, pdfa, blocking, warnings}`; `422` when the file can't be analysed at all. |
+| `GET /api/preview/{handle}` | A small picture of an input file or page, as JPEG: `?page=N&size=thumb\|large` (SPEC-preview section 6). |
 | `POST /api/reveal` | Shows an output in Explorer (`explorer /select,`). Body: `{handle}`. |
 | `POST /api/ping`, `POST /api/bye` | Lifecycle (AR-5). |
 | `POST /api/window` | The window's place (AR-7). Body: `{x, y, width, height, maximized}`. `204`, or `400` for implausible values. |
@@ -83,7 +86,7 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/rename` | Renames (RN-9). Body: `{items: [{handle, name}]}`. Returns `RenameResult`; `409` with `{error, problems: [{handle, error}]}` when a check fails (nothing renamed) or a job runs. |
 | `POST /api/rename/undo` | Undoes the last rename (RN-10). Returns `RenameResult`; `409` when there is nothing to undo. |
 
-`FileInfo = {handle, name, folder, size, kind, pages, format, width, height}`, where `folder` is shown to the user, `kind` is `pdf` or `image`, `pages` is the PDF page count (0 if not a readable PDF, with `error`), and pictures have `format`, `width` and `height` as displayed (with `error` when unreadable). `OutputInfo = {handle, name, folder}`. `RenameItem = {handle, name, folder, dir, inner, created, modified}` (times in ms since 1970; `inner`: found inside an added folder). `RenameResult = {renamed, failed: [{handle, error}], items: [RenameItem], undo, ms}`, where `items` are all listed items whose name or folder changed and `undo` says whether Undo is available.
+`FileInfo = {handle, name, folder, size, kind, pages, format, width, height}`, where `folder` is shown to the user, `kind` is `pdf` or `image`, `pages` is the PDF page count (0 if not a readable PDF, with `error`) and `sizes` the pages' sizes in points, and pictures have `format`, `width` and `height` as displayed (with `error` when unreadable). `OutputInfo = {handle, name, folder}`. `RenameItem = {handle, name, folder, dir, inner, created, modified}` (times in ms since 1970; `inner`: found inside an added folder). `RenameResult = {renamed, failed: [{handle, error}], items: [RenameItem], undo, ms}`, where `items` are all listed items whose name or folder changed and `undo` says whether Undo is available.
 
 - **API-1** One job at a time per instance; `POST /api/jobs` returns `409` while one runs. The page shows the busy state everywhere (UI-6).
 - **API-2** Jobs run `internal/pdf` with a context and write through `fsutil.WriteAtomic`. Overwriting was confirmed in the Save dialog.
@@ -161,7 +164,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 
 - **MG-1** Add files… opens the Open dialog with multiple selection; files are appended in the dialog's order. The same file may be added more than once. Dropped PDFs are appended too.
 - **MG-2** Unreadable files are skipped; the result line says how many, the tooltip lists them with their errors.
-- **MG-3** Rows `# · File · Pages · Size · Folder` (dropped files: "Dropped file"). Move up / Move down move the selection by one, blocks together; Remove removes the selection; Clear empties the list.
+- **MG-3** (Or as thumbnails, SPEC-preview.) Rows `# · File · Pages · Size · Folder` (dropped files: "Dropped file"). Move up / Move down move the selection by one, blocks together; Remove removes the selection; Clear empties the list.
 - **MG-4** Enabled: Move up/down and Remove with a selection; Clear with rows; **Merge…** with at least two rows.
 - **MG-5** Merge… opens the Save dialog with `merged.pdf` in the first file's folder (Documents for a dropped first file).
 - **MG-6** Info line: `N files · M pages`.
@@ -170,7 +173,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 ### 6.2 Sort and delete pages
 
 - **PG-1** Open PDF… (or a drop) loads one file and lists its pages in order. A file that can't be read leaves the current one in place; the result line says why.
-- **PG-2** Rows `Position · Page · Change`. Change reads `moved` when the row's page differs from the page at the same position in the remaining pages sorted ascending, so deleting alone marks nothing as moved.
+- **PG-2** (Or as thumbnails, the default with `-experimental`, SPEC-preview.) Rows `Position · Page · Change`. Change reads `moved` when the row's page differs from the page at the same position in the remaining pages sorted ascending, so deleting alone marks nothing as moved.
 - **PG-3** Move up/down/top/bottom act on the selection (blocks move together); Reverse all reverses the list; Delete removes the selection; Reset restores the original list. Nothing is written until Save as….
 - **PG-4** Deleting every page is refused ("At least one page must stay.").
 - **PG-5** Enabled: moves and Delete with a selection; Reverse all with two or more pages; Reset when the list differs from the original; **Save as…** when a file is open.
@@ -232,6 +235,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `internal/heif`, `internal/img` | Image tools: HEIC reader with libde265 as WebAssembly, decoding, metadata, batch engine ([SPEC-images.md](SPEC-images.md)) |
 | `internal/pdfa`, `internal/wasmrt` | Archive (PDF/A) with Ghostscript as WebAssembly; the shared wazero runtime ([SPEC-pdfa.md](SPEC-pdfa.md), [SPEC-thirdparty.md](SPEC-thirdparty.md)) |
 | `third_party/ghostscript`, `third_party/libde265` | Embedded WebAssembly modules from DeskSafe's own forks, with version, checksum and licence (SPEC-thirdparty TP-5) |
+| `internal/preview`, `internal/ghostscript` | Previews; the shared Ghostscript module ([SPEC-preview.md](SPEC-preview.md)) |
 | `internal/folderrun`, `internal/recycle` | Folder runs: scan, run, report; the Recycle Bin and sleep prevention ([SPEC-folders.md](SPEC-folders.md)) |
 | `web/` | The interface (HTML, CSS, JS modules), embedded; `/js/features.js` is answered by the server (SPEC-pdfa PX-2) |
 

@@ -88,6 +88,20 @@ export const jobResults = (id, group, limit) =>
 /** Saves the report of a folder run: {output} or {cancelled} (FR-23). */
 export const saveReport = (id) => call(`jobs/${id}/report`);
 
+/** A preview of a picture or a PDF page (from 1) as a blob: URL
+ * (SPEC-preview section 6); the caller revokes it. */
+export async function preview(handle, page, large, signal) {
+  const q = new URLSearchParams({ size: large ? "large" : "thumb", ...(page ? { page } : {}) });
+  const res = await fetch(`/api/preview/${handle}?${q}`, {
+    signal, headers: { "X-DeskSafe-Token": sessionStorage.getItem(TOKEN_KEY) || "" },
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error || `HTTP ${res.status}`, res.status, data);
+  }
+  return URL.createObjectURL(await res.blob());
+}
+
 /** Reports the window's place (AR-7) so the next start opens it there.
  * Browsers have no event for moving a window, so this checks once a second
  * and reports only changes, plus once more when the page goes, so a move in

@@ -2,7 +2,8 @@
 
 import * as api from "../api.js";
 import * as L from "../lists.js";
-import { Table } from "../table.js";
+import { Views } from "../views.js";
+import { experimental } from "../features.js";
 import { Page, folderOf } from "./base.js";
 import { S } from "../strings.js";
 import { size, plural, count, duration } from "../format.js";
@@ -13,7 +14,7 @@ export class MergePage extends Page {
     this.files = [];
     this.hint = this.el.querySelector("[data-hint]");
     this.optimize = this.el.querySelector("[data-optimize]"); // MG-7
-    this.table = new Table(this.el.querySelector("[data-table]"), {
+    this.table = new Views(this.el.querySelector("[data-table]"), {
       name: S.tableFiles,
       columns: [
         { title: S.colNumber, width: 40, num: true },
@@ -25,6 +26,16 @@ export class MergePage extends Page {
       cells: (f, i) => [String(i + 1), f.name, count(f.pages), size(f.size), folderOf(f)],
       tip: (f) => (f.folder ? `${f.folder}\\${f.name}` : f.name),
       onChange: () => this.update(),
+    }, experimental && { // SPEC-preview VU-12
+      tile: (f, i) => {
+        const [w, h] = f.sizes?.[0] || [];
+        const pages = plural(f.pages, S.unitPage);
+        return {
+          handle: f.handle, page: 1, w, h, caption: S.tileFile(i + 1, f.name), sub: pages,
+          label: S.tileFileLabel(f.name, i + 1, pages), tip: f.folder ? `${f.folder}\\${f.name}` : f.name,
+        };
+      },
+      onReorder: (sel, to) => { if (!this.app.busy) this.edit((o) => L.moveTo(o, sel, to)); },
     });
     this.actions = {
       add: this.add, up: () => this.edit(L.moveUp), down: () => this.edit(L.moveDown),

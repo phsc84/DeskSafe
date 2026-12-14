@@ -125,6 +125,11 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 	return a, nil
 }
 
+// missing reports whether a font's shapes aren't in the file. A Type 3 font
+// has no font file that could be embedded: its shapes are drawn by the PDF
+// itself, so nothing is missing.
+func missing(fontType string, embedded bool) bool { return !embedded && fontType != "Type3" }
+
 func conf() *model.Configuration {
 	c := model.NewDefaultConfiguration()
 	c.ValidationMode = model.ValidationRelaxed // real-world PDFs are messy
@@ -152,7 +157,7 @@ func read(ctx context.Context, path string) (*facts, error) {
 	f.attachments = len(info.Attachments) > 0
 	f.objectStreams = info.UsingObjectStreams || info.UsingXRefStreams
 	for _, font := range info.Fonts {
-		if !font.Embedded {
+		if missing(font.Type, font.Embedded) {
 			f.unembedded++
 		}
 	}
