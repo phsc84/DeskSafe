@@ -10,8 +10,8 @@ import (
 	"sync"
 
 	"github.com/phsc84/desksafe/internal/dialog"
+	"github.com/phsc84/desksafe/internal/ghostscript"
 	"github.com/phsc84/desksafe/internal/launch"
-	"github.com/phsc84/desksafe/internal/pdfa"
 	"github.com/phsc84/desksafe/internal/server"
 	"github.com/phsc84/desksafe/internal/settings"
 	"github.com/phsc84/desksafe/web"
@@ -38,7 +38,7 @@ func main() {
 	}
 	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version, Experimental: *experimental, ExperimentalDelete: *experimentalDelete}
 	if *experimental {
-		go pdfa.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
+		go ghostscript.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
 	}
 	if pathErr == nil {
 		opts.SettingsPath = settingsPath // AR-8

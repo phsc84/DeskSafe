@@ -49,6 +49,41 @@ func PageCount(ctx context.Context, in string) (int, error) {
 	return pc.PageCount, nil
 }
 
+// Size is a page's size in points as displayed: the crop box, turned by the
+// page's rotation.
+type Size struct{ W, H float64 }
+
+// Pages returns the size of every page of a PDF, in order. A page whose size
+// can't be determined has the zero Size.
+func Pages(ctx context.Context, in string) ([]Size, error) {
+	pc, err := api.ReadContextFile(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	sizes := make([]Size, pc.PageCount)
+	boxes, err := pc.PageBoundaries(ctx, nil)
+	if err != nil { // the pages are there, only their sizes are unknown
+		return sizes, ctx.Err()
+	}
+	for i, b := range boxes {
+		if i == len(sizes) {
+			break
+		}
+		box := b.CropBox()
+		if box == nil {
+			box = b.MediaBox()
+		}
+		if box == nil {
+			continue
+		}
+		sizes[i] = Size{box.Width(), box.Height()}
+		if b.Rot%180 != 0 {
+			sizes[i].W, sizes[i].H = sizes[i].H, sizes[i].W
+		}
+	}
+	return sizes, nil
+}
+
 // Merge concatenates inputs (in the given order) into out. With optimize,
 // the result is also optimized losslessly, as Compress does at Lossless.
 func Merge(ctx context.Context, inputs []string, out string, optimize bool) error {

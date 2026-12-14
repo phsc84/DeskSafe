@@ -111,7 +111,7 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 - **FP-3** Names: `<name>-pdfa.pdf` (as PU-3). With **Delete originals**, the output takes the original's name `<name>.pdf` instead, so the folder looks the same afterwards: the output is written as `<name>-pdfa.pdf` (IM-11), verified, the original is deleted (FR-10), and then the output is renamed to `<name>.pdf`. If the original stays (any FR-9 reason), the output keeps `<name>-pdfa.pdf`. A crash between deleting and renaming leaves `<name>-pdfa.pdf`, which FR-7 recognises as already converted. For FR-7, a file counts as already converted when `<name>-pdfa.pdf` exists, or, with *Delete originals*, when `<name>.pdf` itself is marked PDF/A-2b (FP-2).
 - **FP-4** Verification: every CK-1 check passed. A failed check → the output is written, the original stays ("basic check failed: …").
 - **FP-5** The original also stays when the conversion loses content, i.e. with these AN-3 findings: attachments, form fields, fonts not embedded, or a file structure that had to be repaired (AN-2 warning). Digital signatures count too: the converted file is a new, unsigned document. Removing scripts or an owner-only encryption and converting colours to RGB don't keep it. The confirmation (FR-12) says so.
-- **FP-6** The scan result and the confirmation (FR-12) say that PDF/A converts one file at a time and that large folders can take hours (about 3–10 s per file, PPERF-3).
+- **FP-6** The scan result and the confirmation (FR-12) say that PDF/A converts one file at a time and that large folders can take hours (up to half a second per page, PPERF-3).
 
 ### 7.2 Convert (Images)
 

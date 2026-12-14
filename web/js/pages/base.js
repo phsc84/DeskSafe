@@ -88,7 +88,10 @@ export class Page {
     return [ok, bad];
   }
 
-  focus() { this.el.querySelector("[data-table]:not([hidden]), button:enabled")?.focus(); }
+  focus() {
+    if (this.table && !this.table.host.hidden) this.table.focus();
+    else this.el.querySelector("button:enabled:not(.crumb)")?.focus();
+  }
 }
 
 /** Displayed folder of a file; dropped files have none (DND-2). */

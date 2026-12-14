@@ -41,6 +41,14 @@ keep the colour profile and all EXIF/XMP metadata (GPS can be removed), and
 can be cancelled. HEIC is read by DeskSafe's own HEIF reader in Go, with the
 HEVC tiles decoded by libde265 as WebAssembly.
 
+### Previews
+
+The image pages can show their files as thumbnails instead of a list, and
+with `-experimental` so can **Sort and delete pages** and **Merge**: drag
+pages into order, press `Enter` for a large view. PDF pages are drawn by the
+embedded Ghostscript inside its sandbox. Nothing is stored on disk. Details:
+[docs/SPEC-preview.md](docs/SPEC-preview.md).
+
 ### Whole folders *(experimental)*
 
 Archive (PDF/A) and Convert have a switch **Files / Folder**. A folder run
@@ -156,6 +164,8 @@ internal/fsutil/     atomic writes, output naming, rename without replacing
 internal/pdfa/       Archive (PDF/A): analysis, Ghostscript conversion, checks
 internal/heif/       HEIC reader (iPhone): container in Go, tiles via libde265
 internal/img/        image tools: decoding, orientation, metadata, batch engine
+internal/preview/    previews of pictures and PDF pages: cache, queue
+internal/ghostscript/ the shared Ghostscript module and its sandbox
 internal/folderrun/  folder runs: scan, run, deleting originals, report
 internal/recycle/    Recycle Bin, drives without one, sleep prevention (Windows)
 internal/wasmrt/     wazero runtime shared by the WebAssembly modules

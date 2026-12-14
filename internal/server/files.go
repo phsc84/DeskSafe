@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
+	"github.com/phsc84/desksafe/internal/pdf"
 )
 
 // file is a file the page may refer to by handle (SEC-6).
@@ -22,7 +23,10 @@ type file struct {
 	Folder string `json:"folder"`
 	Size   int64  `json:"size,omitempty"`
 	Pages  int    `json:"pages,omitempty"`
-	Error  string `json:"error,omitempty"`
+	// Sizes are the pages' sizes in points, so their tiles have the right
+	// shape before the preview is there (SPEC-preview VU-3).
+	Sizes [][2]int `json:"sizes,omitempty"`
+	Error string   `json:"error,omitempty"`
 	// Rename items (RN-1, RN-5): a folder; found inside an added folder;
 	// times in ms since 1970.
 	Dir      bool  `json:"dir,omitempty"`
@@ -37,11 +41,12 @@ type file struct {
 	Height int    `json:"height,omitempty"`
 
 	path      string // never sent to the page
-	output    bool   // chosen in a Save dialog
-	uploaded  bool   // dropped onto the page
-	renamable bool   // added on the Rename page, so it may be renamed (SEC-6)
-	outDir    bool   // an output folder chosen in the folder dialog (OUT-1)
-	inDir     bool   // the folder of a folder run (SPEC-folders FR-1)
+	pages     []pdf.Size
+	output    bool // chosen in a Save dialog
+	uploaded  bool // dropped onto the page
+	renamable bool // added on the Rename page, so it may be renamed (SEC-6)
+	outDir    bool // an output folder chosen in the folder dialog (OUT-1)
+	inDir     bool // the folder of a folder run (SPEC-folders FR-1)
 }
 
 const maxUpload = 2 << 30 // SEC-7
@@ -67,11 +72,14 @@ func (s *Server) inspect(f *file) *file {
 	if fi, err := os.Stat(f.path); err == nil {
 		f.Size = fi.Size()
 	}
-	n, err := s.pdf.PageCount(context.Background(), f.path)
+	pages, err := s.pdf.Pages(context.Background(), f.path)
 	if err != nil {
 		f.Error = err.Error()
-	} else {
-		f.Pages = n
+		return f
+	}
+	f.Pages, f.pages = len(pages), pages
+	for _, p := range pages {
+		f.Sizes = append(f.Sizes, [2]int{int(p.W + 0.5), int(p.H + 0.5)})
 	}
 	return f
 }

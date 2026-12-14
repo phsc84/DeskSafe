@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/phsc84/desksafe/internal/ghostscript"
 )
 
 const fivePages = "../pdf/testdata/five-pages.pdf"
@@ -91,7 +93,7 @@ func TestConvertCancel(t *testing.T) {
 	if testing.Short() {
 		t.Skip("compiles and runs Ghostscript")
 	}
-	if err := Prepare(); err != nil {
+	if err := ghostscript.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -125,6 +127,12 @@ func TestConvertBroken(t *testing.T) {
 		t.Fatal("no error for a file that isn't a PDF")
 	}
 	t.Logf("as expected: %v", err)
+}
+
+func TestMissingFonts(t *testing.T) {
+	if !missing("TrueType", false) || missing("TrueType", true) || missing("Type3", false) {
+		t.Error("only fonts without their shapes in the file are missing")
+	}
 }
 
 func TestTooLargeMessage(t *testing.T) {

@@ -25,7 +25,7 @@ export class FolderPanel {
     this.scanId = null;
 
     // The page's own parts for files, hidden in folder mode.
-    this.filesParts = [...page.el.querySelectorAll(":scope > .body, :scope > .img-out, :scope > .bar, :scope > .result, [data-files-only]")];
+    this.filesParts = [...page.el.querySelectorAll(":scope > .view-bar, :scope > .body, :scope > .img-out, :scope > .bar, :scope > .result, [data-files-only]")];
     const clone = (id) => document.getElementById(id).content.firstElementChild.cloneNode(true);
     const sw = clone("folder-switch");
     page.el.querySelector(":scope > .desc").after(sw);

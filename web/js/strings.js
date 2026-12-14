@@ -70,6 +70,13 @@ export const S = {
   dropImages: "Drop pictures to add them",
   dropPdfs: "Drop PDF files to add them",
 
+  // Previews (SPEC-preview)
+  noPreview: "No preview", loading: "Loading…",
+  tilePage: (pos, p) => (p === pos ? String(pos) : `${pos} · p.${p}`),
+  tilePageLabel: (p, pos, moved) => `Page ${p}, at position ${pos}${moved ? ", moved" : ""}`,
+  tileFile: (pos, name) => `${pos} · ${name}`,
+  tileFileLabel: (name, pos, pages) => `${name}, at position ${pos}, ${pages}`,
+
   // Folder runs (SPEC-folders)
   titleInFolder: "Choose the folder to convert",
   runFolder: "Convert", runFolderDelete: "Convert and delete originals…",
@@ -94,7 +101,7 @@ export const S = {
   confirmNotes: {
     pdfa: ["Losing something means: attachments, form fields, digital signatures, fonts that aren't embedded, or a damaged file that had to be repaired.",
       "The converted file takes the original's name.",
-      "PDF/A converts one file at a time, about 3–10 seconds each: large folders can take hours."],
+      "PDF/A converts one file at a time, up to half a second per page: large folders can take hours."],
     convert: ["Losing something means: metadata, transparency, or an animation.",
       "HDR and depth information from iPhone photos is not kept, and doesn't keep the original."],
   },

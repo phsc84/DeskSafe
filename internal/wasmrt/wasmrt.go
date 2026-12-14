@@ -13,6 +13,7 @@ import (
 	"io"
 	"runtime"
 	"sync"
+	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -31,9 +32,11 @@ type Options struct {
 	// (rounded down to 64 KiB pages). 0 means wazero's default (4 GiB).
 	MemoryLimit uint64
 	// Uninterruptible compiles the module without the checks that let a
-	// cancelled context stop running code. They cost about two thirds of
-	// libde265's speed; its caller checks the context between calls
-	// instead, so a cancel waits for at most one call (one tile).
+	// cancelled context stop running code; they make it three to four times
+	// slower. Reactors (libde265): the caller checks the context between
+	// calls, so a cancel waits for at most one call (one tile). Commands
+	// (Ghostscript): Run ends them at their next file access, and stops
+	// waiting for one that makes none for abandonAfter.
 	Uninterruptible bool
 }
 
@@ -103,7 +106,13 @@ type Command struct {
 	// HostDir, if set, is mounted at GuestDir; it is the only part of the
 	// host file system the module can reach (TP-9).
 	HostDir, GuestDir string
-	Stdout, Stderr    io.Writer // nil: discarded
+	// ReadOnly shows single host files in GuestDir, by name, without a copy.
+	// The module can't change them.
+	ReadOnly map[string]string
+	// Closed is called with the name of each file in GuestDir that the module
+	// has closed, while it goes on running.
+	Closed         func(name string)
+	Stdout, Stderr io.Writer // nil: discarded
 }
 
 // ExitError is a command that ended with a non-zero exit code.
@@ -118,6 +127,9 @@ func (e *ExitError) Error() string {
 	}
 	return fmt.Sprintf("exit code %d", e.Code)
 }
+
+// abandonAfter is how long Run waits for a cancelled command to end.
+const abandonAfter = 5 * time.Second
 
 // Run runs a command in a fresh instance. It returns ctx.Err() when the
 // context ended (cancel, timeout), an *ExitError for a non-zero exit code,
@@ -146,12 +158,28 @@ func (m *Module) Run(ctx context.Context, c Command) error {
 		cfg = cfg.WithEnv(k, v)
 	}
 	if c.HostDir != "" {
-		cfg = cfg.WithFSConfig(wazero.NewFSConfig().WithDirMount(c.HostDir, c.GuestDir))
+		cfg = cfg.WithFSConfig(c.mount(ctx))
 	}
 
-	mod, err := m.rt.InstantiateModule(ctx, m.compiled, cfg)
-	if mod != nil {
-		mod.Close(context.Background()) //nolint:errcheck
+	done := make(chan error, 1)
+	go func() {
+		mod, err := m.rt.InstantiateModule(ctx, m.compiled, cfg)
+		if mod != nil {
+			mod.Close(context.Background()) //nolint:errcheck
+		}
+		done <- err
+	}()
+	var err error
+	select {
+	case err = <-done:
+	case <-ctx.Done():
+		select {
+		case err = <-done:
+		case <-time.After(abandonAfter):
+			// Computing without any file access. It can't be stopped, only
+			// left alone; it ends with the process at the latest.
+			return ctx.Err()
+		}
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/phsc84/desksafe/internal/ghostscript"
 	"github.com/phsc84/desksafe/internal/wasmrt"
-	"github.com/phsc84/desksafe/third_party/ghostscript"
 )
 
 const (
@@ -21,22 +21,10 @@ const (
 	MaxInput = 200 << 20
 	// Timeout stops a conversion that runs too long (PA-9).
 	Timeout = 10 * time.Minute
-	// memoryLimit for one Ghostscript instance (PA-5).
-	memoryLimit = 1 << 30
 )
 
 //go:embed PDFA_def.ps
 var pdfaDef []byte
-
-// gs is Ghostscript, compiled on first use and shared by every conversion
-// (PA-5). Ghostscript uses setjmp/longjmp, compiled to exception handling.
-var gs = wasmrt.New("Ghostscript", ghostscript.Wasm, wasmrt.Options{
-	ExceptionHandling: true,
-	MemoryLimit:       memoryLimit,
-})
-
-// Prepare compiles Ghostscript ahead of the first conversion.
-func Prepare() error { return gs.Compile() }
 
 // Result of a conversion (PU-5, CK-2).
 type Result struct {
@@ -66,26 +54,21 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 	if err := os.WriteFile(filepath.Join(work, "PDFA_def.ps"), pdfaDef, 0o600); err != nil {
 		return nil, err
 	}
-	if err := copyFile(in, filepath.Join(work, "in.pdf")); err != nil {
-		return nil, err
-	}
 
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
-	err = gs.Run(ctx, wasmrt.Command{
-		Args: []string{"gs",
-			"-dSAFER", "-dBATCH", "-dNOPAUSE", "-dQUIET",
+	err = ghostscript.Run(ctx, ghostscript.Job{
+		Args: []string{
 			"-sDEVICE=pdfwrite", "-dPDFA=2", "-dPDFACompatibilityPolicy=1",
 			"-sColorConversionStrategy=RGB",
 			// veraPDF rejects pdfwrite's object and xref streams under
 			// PDF/A-2 rule 6.1.7.1-1; without them the output passes.
 			"-dWriteObjStms=false", "-dWriteXRefStm=false",
-			"--permit-file-read=/work/",
 			"-sOutputFile=/work/out.pdf",
 			"/work/PDFA_def.ps", "/work/in.pdf",
 		},
-		Env:     map[string]string{"TMPDIR": "/work"},
-		HostDir: work, GuestDir: "/work",
+		Dir:      work,
+		ReadOnly: map[string]string{"in.pdf": in}, // read in place, never changed (PA-11)
 	})
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):

@@ -2,7 +2,8 @@
 
 import * as api from "../api.js";
 import * as L from "../lists.js";
-import { Table } from "../table.js";
+import { Views } from "../views.js";
+import { experimental } from "../features.js";
 import { Page, showPath } from "./base.js";
 import { S } from "../strings.js";
 import { size, plural, duration } from "../format.js";
@@ -17,7 +18,7 @@ export class PagesPage extends Page {
     this.hint = this.el.querySelector("[data-hint]");
     this.fileName = this.el.querySelector("[data-file-name]");
     this.filePath = this.el.querySelector("[data-file-path]");
-    this.table = new Table(this.el.querySelector("[data-table]"), {
+    this.table = new Views(this.el.querySelector("[data-table]"), {
       name: S.tablePages,
       columns: [
         { title: S.colPosition, width: 80, num: true },
@@ -26,7 +27,16 @@ export class PagesPage extends Page {
       ],
       cells: (p, i) => [String(i + 1), S.pageCell(p), this.marks[i] ? S.moved : ""],
       onChange: () => this.update(),
-    });
+    }, experimental && { // SPEC-preview VU-10; experimental with Ghostscript (PD-6)
+      tile: (p, i) => {
+        const [w, h] = this.file.sizes?.[p - 1] || [];
+        return {
+          handle: this.file.handle, page: p, w, h, caption: S.tilePage(i + 1, p),
+          badge: this.marks[i] ? S.moved : "", label: S.tilePageLabel(p, i + 1, this.marks[i]),
+        };
+      },
+      onReorder: (sel, to) => { if (!this.app.busy) this.edit((o) => L.moveTo(o, sel, to)); },
+    }, true);
     this.marks = [];
     this.actions = {
       open: this.open, up: () => this.edit(L.moveUp), down: () => this.edit(L.moveDown),

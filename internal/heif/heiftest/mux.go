@@ -245,7 +245,19 @@ func payloadLen(m *File) int {
 	return n
 }
 
-// photo builds an iPhone-like file: a rows×cols grid of the same tile,
+// AddThumb adds a tile as the primary image's thumbnail (a thmb reference),
+// shown as w×h pixels of it, with optional extra properties.
+func (m *File) AddThumb(id uint32, tile []byte, w, h int, extra ...[]byte) {
+	hvcC, data := HEVCItem(tile)
+	props := []int{-m.AddProp(hvcC), m.AddProp(Ispe(w, h))}
+	for _, e := range extra {
+		props = append(props, -m.AddProp(e))
+	}
+	m.Items = append(m.Items, &Item{ID: id, Typ: "hvc1", Data: data, Props: props})
+	m.Refs = append(m.Refs, Ref{Typ: "thmb", From: id, To: []uint32{m.Primary}})
+}
+
+// Photo builds an iPhone-like file: a rows×cols grid of the same tile,
 // cropped to w×h, with optional extra primary properties.
 func Photo(tile []byte, rows, cols, w, h int, extra ...[]byte) *File {
 	m := &File{Primary: 1}

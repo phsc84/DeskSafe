@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 1 (2026-12-10). Not implemented. The PDF part waits for the spike (section 2). |
+| Status | Draft 2 (2026-12-14): spike done, go (PS-6); implemented. Picture previews come with the image tools, PDF previews are experimental with Ghostscript (PD-6). Changes found while implementing: PV-2, PI-2, PD-1 to PD-5, VU-1, VU-5 (decisions 8–11). Draft 1 (2026-12-10). |
 | Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, API, Sort and delete pages (6.2), Merge (6.1). [SPEC-images.md](SPEC-images.md): decoding, HEIC. [SPEC-pdfa.md](SPEC-pdfa.md) and [SPEC-thirdparty.md](SPEC-thirdparty.md): the Ghostscript module and its fork. Section 9 lists what changes in those documents. |
 
 ## 0. How to use this document
@@ -40,7 +40,18 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
   - module growth at most 2 MB.
 - **PS-4** No go: PDF previews are postponed to a later major version. Image previews (section 5) don't depend on the spike and may go ahead.
 - **PS-5** Before postponing, `Windows.Data.Pdf` is measured against the same targets: it is part of Windows (the candidate named in SPEC-pdf), so it adds no dependency, but it runs unsandboxed in DeskSafe's process and needs WinRT calls from Go. Its result goes into this document either way.
-- **PS-6** Results go into this document, and the status changes to Draft 2.
+- **PS-6** Results (2026-12-14, Ryzen 5 PRO 3400GE, A4 pages at 400 px). **Go**, with the module run uninterruptible (PD-5); PS-5 wasn't needed.
+
+  | | Target | With cancel checks | Uninterruptible |
+  |---|---|---|---|
+  | First page of a 20-page text document, instance start included | 1 s | 1.9 s | 0.44 s |
+  | Each further page: text, tables, some pictures | 300 ms | 410–440 ms | 180–190 ms |
+  | Each further page: 300 dpi colour scan | 1 s | 2.5 s | 0.56 s |
+  | 100 text pages, 4 runs at a time | 30 s | 18.6 s | 9.4 s |
+  | 100 scanned pages, 4 runs at a time | – | 81 s | 23 s |
+  | Module growth | 2 MB | 22 KB | |
+
+  The text documents were printed to PDF by Chrome, because Word couldn't be automated on this PC; the scan was synthetic. Compiling the module takes about 4 s, once, in the background. In the interface: first page 0.6 s after opening, 20 pages in 3.3 s, 100 pages in about 14 s. The peak memory wasn't measured; it stayed within the 512 MB limit used for the test.
 
 ## 3. Shared rules
 
@@ -53,17 +64,17 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
 
 ## 4. PDF pages (Ghostscript)
 
-- **PD-1** Engine: the embedded Ghostscript module with device `ppmraw` (PS-1), run through `internal/wasmrt` like the PDF/A conversion: compiled once per process and shared with `internal/pdfa`, a fresh instance per run, `-dSAFER`, exception handling on, a private work folder mounted as `/work` holding a copy or hard link of the input and the output pages, removed afterwards (PA-1a, TP-9).
-- **PD-2** Arguments: `-dSAFER -dBATCH -dNOPAUSE -dQUIET -sDEVICE=ppmraw -dFirstPage=a -dLastPage=b -r<res> -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -sOutputFile=/work/p%04d.ppm`. The resolution is chosen per run so that the longer side of the largest page in the range is PV-2's size; page sizes come from pdfcpu (`CropBox`, else `MediaBox`, with `/Rotate`). Go reads each PPM, scales it down if needed, and encodes JPEG.
-- **PD-3** One run renders a range of up to 8 consecutive pages *(spike)*, so the start cost of an instance (fonts, init files) is shared. A range starts at the first page still missing in PV-6 order.
-- **PD-4** Limits: memory 512 MB per instance *(spike)*; a run longer than 60 s is stopped and its pages get "No preview (took too long)"; PDFs over PA-7's 200 MB get no previews; PDFs with a user password get none ("Password required").
-- **PD-5** Up to `min(NumCPU, 4)` runs at the same time, across all files of the page; one while a job runs (PV-3). A run is interruptible (not `Uninterruptible`, TP-8): when no tile waits for its pages any more, it is stopped.
+- **PD-1** Engine: the embedded Ghostscript module with device `ppmraw` (PS-1), run through `internal/ghostscript` like the PDF/A conversion: compiled once per process and shared with `internal/pdfa`, a fresh instance per run, `-dSAFER`, exception handling on, a private work folder mounted as `/work` for the output pages, removed afterwards. The input is shown there read-only, without a copy (TP-9).
+- **PD-2** Arguments: `-dSAFER -dBATCH -dNOPAUSE -dQUIET -sDEVICE=ppmraw -dUseCropBox -dFirstPage=a -dLastPage=b -r<res> -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -sOutputFile=/work/p%04d.ppm`. The resolution is chosen per run so that the longer side of the largest page in the range is PV-2's size; page sizes come from pdfcpu (`CropBox`, else `MediaBox`, with `/Rotate`). Go reads each PPM, scales it down if needed, and encodes JPEG.
+- **PD-3** One run renders a range of up to 8 consecutive pages *(spike)*, so the start cost of an instance (fonts, init files) is shared. A range starts at the first page still missing in PV-6 order and ends before a page that is done, in another run, or of a very different size (more than 1.5 times), since a run has one resolution. Each page is delivered as soon as its file is closed, not at the end of the run. If a run ends early, the page it ended at gets "No preview", and the ones after it are tried again.
+- **PD-4** Limits: memory 1 GB per instance, as for PDF/A, since the compiled module is shared; a run longer than 60 s is stopped, and that file gets no more previews ("The page took too long to draw."); PDFs over PA-7's 200 MB get no previews; PDFs with a user password get none ("Password required").
+- **PD-5** Up to `min(NumCPU, 4)` runs at the same time, across all files of the page; one while a job runs (PV-3). The module is `Uninterruptible` (TP-8), which makes it three to four times faster; a run that no tile waits for any more ends at its next file access, within about 40 ms.
 - **PD-6** As long as Ghostscript is behind `-experimental` (TP-8a, SPEC-pdfa SP-7), PDF previews are too: without the flag, Sort and delete pages and Merge show List view only and no view switch.
 
 ## 5. Pictures
 
-- **PI-1** JPEG, PNG, GIF, WebP, BMP and TIFF are decoded by `internal/img` (IM-1, IM-9 apply) and scaled with Catmull-Rom (RS-3).
-- **PI-2** JPEG fast path: if the EXIF thumbnail (IFD1) is at least PV-2's size, it is used instead of decoding the whole picture. In practice it is mostly 160 px, so this rarely applies; it is not used for the large view.
+- **PI-1** JPEG, PNG, GIF, WebP, BMP and TIFF are decoded by `internal/img` (IM-1, IM-9 apply) and scaled with Catmull-Rom (RS-3), after averaging blocks of pixels down to at least twice the size: Catmull-Rom alone took 0.7 s for 12 MP.
+- **PI-2** JPEG fast path: if the EXIF thumbnail (IFD1) is at least PV-2's size, it is used instead of decoding the whole picture. In practice it is mostly 160 px, so this rarely applies; it is not used for the large view. **Not implemented:** decoding and scaling a 12 MP JPEG takes 0.2 s (VPERF-3), so it isn't worth the code.
 - **PI-3** HEIC: `internal/heif` looks for an item that refers to the primary item with a `thmb` reference (`iref`), coded as a single `hvc1` item within IM-4a, and decodes it with libde265 (one tile, about 10–20 ms). Its transforms (`irot`, `imir`) apply as for the primary image (IM-4d). If there is none, or it is smaller than 256 px on the longer side, the primary image is decoded instead. The large view always decodes the primary image.
 - **PI-4** Decoded pictures are dropped right after scaling; only the JPEG thumbnail stays in the cache (PV-4).
 
@@ -93,14 +104,14 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
  11 of 12 pages · 1 deleted · order changed                         [[ Save as… ]]
 ```
 
-- **VU-1** **View** switch *List / Thumbnails* (access key V) above the card. The choice is kept per page while DeskSafe runs, not saved. Default: Thumbnails on Sort and delete pages, List on Merge and the image pages. Both views show the same list: selection, order and enabled buttons carry over when switching.
+- **VU-1** **View** switch *List / Thumbnails* (access key W: V is taken on three of the pages) above the card. The choice is kept per page while DeskSafe runs, not saved. Default: Thumbnails on Sort and delete pages, List on Merge and the image pages. Both views show the same list: selection, order and enabled buttons carry over when switching.
 - **VU-2** **Size** *S / M / L* (tiles 120 / 160 / 220 DIP wide) in Thumbnails view, kept like VU-1. `Ctrl+Plus`/`Ctrl+Minus` belong to the browser and are not used.
-- **VU-3** Tiles in a grid that fills the card's width, in list order. A tile shows the thumbnail (aspect kept, centred, with a thin border), and below it the caption of VU-9 to VU-11. While a thumbnail is being made, the tile shows a neutral background of the page's proportions (known from pdfcpu or `FileInfo`), so the grid doesn't jump.
+- **VU-3** Tiles in a grid that fills the card's width, in list order. A tile shows the thumbnail (aspect kept, centred, with a thin border), and below it the caption of VU-9 to VU-11. While a thumbnail is being made, the tile shows a neutral background of the page's proportions (known from pdfcpu or `FileInfo`, which has the page sizes as `sizes`), so the grid doesn't jump.
 - **VU-4** Selection as in the tables: click selects, `Ctrl`+click toggles, `Shift`+click extends, `Ctrl+A` all. Selected tiles get the selection colour as border and background (also in `forced-colors`).
 - **VU-5** Keyboard: arrow keys move the focus in the grid (up/down by one row), `Shift`+arrows extend the selection, `Ctrl`+arrows move the focus without selecting and `Ctrl+Space` toggles, `Home`/`End` first and last tile. `Alt+←`/`Alt+↑` move the selection one place earlier, `Alt+→`/`Alt+↓` one place later (blocks together, as MG-3 and PG-3). `Del` removes or deletes as in List view. Focus is always visible.
 - **VU-6** Large view: `Enter`, `Space` or a double-click opens the focused tile in a layer over the page (PV-2 large size, fitted to the window), with the caption, `←`/`→` for the previous and next tile, and `Esc` or a click outside to close. Nothing can be changed there.
 - **VU-7** Drag and drop: the selection can be dragged within the grid; a vertical insertion line shows where it lands; on drop it moves there as a block, in its order. Dragging tiles out of the window does nothing. Files dropped from Explorer are still added or opened as in DND-1; the insertion line isn't shown for them.
-- **VU-8** The page reports which tiles are in view with an `IntersectionObserver` (with a margin of one screen height) and requests their thumbnails first (PV-6); at most 8 requests are open at a time.
+- **VU-8** The page reports which tiles are in view with an `IntersectionObserver` (with a margin of one screen height) and requests their thumbnails first (PV-6); at most 6 requests are open at a time (what browsers allow per server). Tiles in view push requests for others aside. Of the tiles out of view, the next 300 are loaded ahead.
 - **VU-9** Accessibility: each tile has an accessible name from its caption (e.g. "Page 5, at position 2, moved"); the grid is a `listbox` with multiple selection; the thumbnails themselves are decorative.
 
 ### 7.1 Sort and delete pages
@@ -120,12 +131,12 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
 
 - **VPERF-1** Exe growth: the `ppmraw` device only (PS-2, at most 2 MB); no new module, no new Go dependency.
 - **VPERF-2** Memory: the cache (PV-4, 128 MB) plus the running Ghostscript instances (PD-4, at most 4 × 512 MB, in practice far less) and decoded pictures (IPERF-2).
-- **VPERF-3** Pictures: a 12 MP JPEG thumbnail in under 300 ms, a HEIC thumbnail with `thmb` item in under 100 ms, on the reference PC.
+- **VPERF-3** Pictures: a 12 MP JPEG thumbnail in under 300 ms (measured 0.21 s), a HEIC thumbnail with `thmb` item in under 100 ms (0.07 s), on the reference PC. A 12 MP HEIC without one takes 1.2 s, mostly decoding.
 - **VPERF-4** PDF pages: PS-3.
 
 ## 9. Changes to other documents
 
-To apply when this is implemented:
+Applied on 2026-12-14:
 
 | Document | Where | Change |
 |---|---|---|
@@ -152,6 +163,8 @@ To apply when this is implemented:
 
 ## 11. Test plan
 
+State on 2026-12-14: done, except the manual check. The end-to-end run used Chrome, the real server, Ghostscript and libde265; only the native dialogs were scripted.
+
 - Fork CI (`wazero-ghostscript`): renders a test page with `ppmraw` in wazero and compares it with a reference PPM (small tolerance); reproducible build as before.
 - Go tests (`internal/preview`): PDF thumbnail size and orientation (portrait, landscape, `/Rotate` 90), ranges, cancel when nothing waits, timeout with a shortened limit, password-protected and broken PDFs give PV-5 errors, cache limit and eviction, one worker while a job runs.
 - Go tests (`internal/heif`): `thmb` item found and decoded, with `irot`; missing or small thumbnail falls back to the primary image; a `thmb` reference to an unsupported item falls back too.
@@ -171,3 +184,7 @@ To apply when this is implemented:
 | 5 | The spike decides (PS-3); if Ghostscript is too slow and `Windows.Data.Pdf` doesn't help either (PS-5), PDF previews move to a later major version. | 2026-12-10 |
 | 6 | List view stays, as the default on Merge and the image pages, where names and numbers matter more than pictures. | 2026-12-10 |
 | 7 | Cache in memory only (PV-4), no thumbnail files in `%LOCALAPPDATA%`. | 2026-12-10 |
+| 8 | Go for PDF previews with Ghostscript (PS-6). | 2026-12-14 |
+| 9 | Ghostscript runs uninterruptible, for previews and for PDF/A conversion (SPEC-thirdparty decision 13): without it, previews miss every time target. | 2026-12-14 |
+| 10 | The input is read in place, read-only, instead of being copied for every run (PD-1). | 2026-12-14 |
+| 11 | No JPEG fast path with the EXIF thumbnail (PI-2): decoding is fast enough. | 2026-12-14 |

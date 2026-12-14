@@ -4,7 +4,7 @@
 
 import * as api from "../api.js";
 import * as L from "../lists.js";
-import { Table } from "../table.js";
+import { Views } from "../views.js";
 import { Page, folderOf } from "./base.js";
 import { S } from "../strings.js";
 import { short } from "../result.js";
@@ -45,7 +45,12 @@ class ImagePage extends Page {
     for (const r of this.out) r.addEventListener("change", () => this.update());
     for (const i of this.el.querySelectorAll("[data-opt]")) i.addEventListener("input", () => this.update());
 
-    this.table = new Table(this.el.querySelector("[data-table]"), {
+    const tip = (f) => {
+      const r = this.results?.get(f.handle);
+      const path = f.folder ? `${f.folder}\\${f.name}` : f.name;
+      return [path, f.error, r?.error, r?.output && `→ ${r.output}`].filter(Boolean).join("\n");
+    };
+    this.table = new Views(this.el.querySelector("[data-table]"), {
       name: S.tableImages,
       columns: [
         { title: S.colNumber, width: 40, num: true },
@@ -65,12 +70,18 @@ class ImagePage extends Page {
         return [String(i + 1), f.name, f.format || "", f.width ? `${f.width}×${f.height}` : "",
           size(f.size), result, folderOf(f)];
       },
-      tip: (f) => {
-        const r = this.results?.get(f.handle);
-        const path = f.folder ? `${f.folder}\\${f.name}` : f.name;
-        return [path, f.error, r?.error, r?.output && `→ ${r.output}`].filter(Boolean).join("\n");
-      },
+      tip,
       onChange: () => this.update(),
+    }, { // SPEC-preview VU-13
+      tile: (f) => {
+        const r = this.results?.get(f.handle);
+        const sub = [f.format, f.width && `${f.width}×${f.height}`].filter(Boolean).join(" · ");
+        return {
+          handle: f.handle, w: f.width, h: f.height, caption: f.name, sub, error: f.error,
+          mark: r ? (r.error ? "bad" : "ok") : "", tip: tip(f),
+          label: [f.name, sub, f.error || r?.error].filter(Boolean).join(", "),
+        };
+      },
     });
     this.actions = {
       add: this.add, choose: this.choose, run: this.run, cancel: this.cancel,

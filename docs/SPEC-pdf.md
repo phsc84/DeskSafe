@@ -41,7 +41,7 @@ asks for it (`optimize`).
 - `PageCount(in)`.
 
 ## Out of scope (v0.3)
-Page thumbnails (candidate: Windows.Data.Pdf via WinRT), encrypted PDFs,
+Encrypted PDFs,
 rotation, split, recompression of non-JPEG images, DPI-based downsampling,
 Explorer context-menu integration (if added: `DeskSafe.exe` accepts file paths
 and opens the matching tool page; no separate CLI), cancelling a running

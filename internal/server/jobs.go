@@ -16,7 +16,7 @@ import (
 
 // pdfOps is the part of internal/pdf the jobs use; tests may slow it down.
 type pdfOps interface {
-	PageCount(ctx context.Context, in string) (int, error)
+	Pages(ctx context.Context, in string) ([]pdf.Size, error)
 	Merge(ctx context.Context, inputs []string, out string, optimize bool) error
 	Rearrange(ctx context.Context, in, out string, pages []int) error
 	Compress(ctx context.Context, in, out string, level pdf.Level) (pdf.CompressStats, error)
@@ -24,7 +24,7 @@ type pdfOps interface {
 
 type realPDF struct{}
 
-func (realPDF) PageCount(ctx context.Context, in string) (int, error) { return pdf.PageCount(ctx, in) }
+func (realPDF) Pages(ctx context.Context, in string) ([]pdf.Size, error) { return pdf.Pages(ctx, in) }
 func (realPDF) Merge(ctx context.Context, in []string, out string, optimize bool) error {
 	return pdf.Merge(ctx, in, out, optimize)
 }
