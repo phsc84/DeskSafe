@@ -14,8 +14,9 @@ import (
 	"github.com/phsc84/desksafe/internal/settings"
 )
 
-// browsers in the order of AR-2 (the same rule as TidySafe), with the name
-// of each one's profile folder.
+// browsers in the order of AR-2, with the name of each one's profile folder.
+// TidySafe's PC app has a copy of this file (SPEC-webui decision 13): make
+// a change there too.
 var browsers = []struct{ exe, profile string }{
 	{"chrome.exe", "Chrome"},
 	{"msedge.exe", "Edge"},
