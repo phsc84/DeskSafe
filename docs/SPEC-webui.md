@@ -46,7 +46,7 @@ Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
   2. else Microsoft Edge (`msedge.exe`), found the same way;
   3. else the default browser (`ShellExecute`).
 
-  The browser gets its own profile (`--user-data-dir=%LOCALAPPDATA%\DeskSafe\Chrome` or `…\Edge`, `--no-first-run --no-default-browser-check`). The own profile is required: a running browser would take the window over and ignore size and position. It also keeps the user's extensions out of the page. TidySafe's PC scripts use the same browser rule and own profiles.
+  The browser gets its own profile (`--user-data-dir=%LOCALAPPDATA%\DeskSafe\Chrome` or `…\Edge`, `--no-first-run --no-default-browser-check`). The own profile is required: a running browser would take the window over and ignore size and position. It also keeps the user's extensions out of the page. TidySafe's PC app (`tidysafe-pc`, TidySafe SPEC §20.7.1) uses the same browser rule and own profiles, with a copy of `internal/launch` without the window place (AR-7); a change here is made to that copy too (decision 13).
 - **AR-3** The token reaches the page only in the URL **fragment** (`/#t=<token>`), which browsers never send to servers or put in `Referer`. The page moves it to `sessionStorage` and removes it from the address bar (`history.replaceState`).
 - **AR-4** Several instances may run at the same time, each with its own port and token. No single-instance logic in v1.
 - **AR-5** Lifecycle: the exe ends when
@@ -54,7 +54,7 @@ Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
   - no request has arrived for 3 minutes (the page sends `/api/ping` every 20 s; the margin covers background-tab timer throttling),
   
   and in both cases no job is running. Before exiting, it deletes its temp folder (DND-3). There is no Quit command: closing the window is quitting.
-- **AR-6** A console window never appears (`-H windowsgui`). Start errors (e.g. no browser found) show in a native message box.
+- **AR-6** A console window never appears (`-H windowsgui`). Start errors (e.g. no browser found) show in a native message box. TidySafe's PC app does the same for errors before its tray icon exists.
 - **AR-7** The app window opens where it was last closed:
   - The page reports its place (`screenX`, `screenY`, `outerWidth`, `outerHeight` in DIPs, and whether it is maximized: outer size ≥ `screen.avail*`) to `POST /api/window`, checked once a second because browsers have no move event, sent only on change, and once more on `pagehide` (`keepalive`) so a move in the last second isn't lost. While maximized it reports the last normal bounds with `maximized: true`.
   - The exe writes each report to `%LOCALAPPDATA%\DeskSafe\settings.json` at once (atomic write; not with `-no-browser`), not on exit: the exe outlives the window by up to 10 s (AR-5), and a start in that time would otherwise read the old place. Bounds within 2 DIP of the saved ones keep the saved ones (rounding at fractional scaling would otherwise grow the window each start).
@@ -229,7 +229,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `internal/pdf`, `internal/fsutil` | PDF operations; atomic writes, output naming, rename without replacing |
 | `internal/server` | HTTP server, security middleware (section 4), handles, jobs, API |
 | `internal/dialog` | Native Open/Save dialogs and Explorer reveal (Windows); a stub on other platforms |
-| `internal/launch` | Finding Chrome or Edge, opening the app window or default browser; window arguments and monitor check (AR-7) |
+| `internal/launch` | Finding Chrome or Edge, opening the app window or default browser; window arguments and monitor check (AR-7). Copied by TidySafe's PC app (decision 13) |
 | `internal/settings` | `%LOCALAPPDATA%\DeskSafe`: `settings.json` (load, validate, atomic save); the browser profiles live beside it |
 | `internal/rename` | Rename (6.4): name rules, checks, execution (deepest first, temporary names for swaps, never replacing), folder listing |
 | `internal/heif`, `internal/img` | Image tools: HEIC reader with libde265 as WebAssembly, decoding, metadata, batch engine ([SPEC-images.md](SPEC-images.md)) |
@@ -273,3 +273,4 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 | 10 | Aligned with TidySafe (the Mac document agent): same look and shell, browser rule with own profile, request guard and headers, `127.0.0.1`, license, Go version. Lifecycle, authentication, the JS requirement and the window restore (AR-7) stay different. | 2026-12-07 |
 | 11 | Rename (6.4) as flexible as PowerToys PowerRename, photo metadata variables later. The page computes names (JavaScript regular expressions, PowerRename's default flavor) for an instant preview; the server checks again and renames all or nothing as far as the checks go. Folders with their contents and options; Undo for the last rename, which PowerRename lacks. Dropped files can't be renamed (no paths). | 2026-12-07 |
 | 12 | Tools that wait for tests are integrated behind `-experimental` / `DESKSAFE_EXPERIMENTAL=1` and hidden otherwise; first: Archive (PDF/A) (SPEC-pdfa section 2a). CI runs vet, the Go and JS tests on Linux and `build.ps1` on Windows. | 2026-12-09 |
+| 13 | Aligned with TidySafe's PC app `tidysafe-pc` (TidySafe SPEC §20.8, which lists the details and the differences), the second Windows program of the family: the same browser launcher (`internal/launch`, copied there), `%LOCALAPPDATA%\<Name>` with atomically written JSON files and the browser profiles, the GUI subsystem with start errors in a message box (AR-6), resources from `winres/winres.json` through `go-winres` with the same manifest values, Win32 only through `golang.org/x/sys/windows`, the same build flags. Code is copied with an origin note, not shared as a module; a change to one copy is made to the other. Different by design: TidySafe runs one resident instance with a fixed port (8484, outside the dynamic range DeskSafe's random port comes from) and doesn't remember the window place. | 2026-12-15 |
