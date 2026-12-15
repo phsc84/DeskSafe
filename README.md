@@ -147,7 +147,7 @@ npm, no build step.
 generated from `winres/` and committed. To regenerate:
 
 ```
-go run github.com/tc-hib/go-winres@latest make --in winres/winres.json --out cmd/desksafe/rsrc --arch amd64,arm64
+go run github.com/tc-hib/go-winres@latest make --in winres/winres.json --out cmd/desksafe/rsrc --arch amd64
 ```
 
 ## Layout
