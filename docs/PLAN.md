@@ -21,6 +21,7 @@
 2. Fork `wazero-ghostscript`: CI check of the `exnref` pattern with a pinned `wasm-tools` (TP-8b, SP-7).
 3. Fork `wazero-libde265`: the `<signal.h>` patch's header in the TP-1a form. No upstream pull request: the patch stays DeskSafe's own (2026-12-14).
 4. Test: a trap in the libde265 module ends as a failed row (SPEC-images section 9, TP-8).
+5. `internal/launch`: Chrome only (AR-2, decision 3, 2026-12-19): no Edge or default browser; without Chrome the start error of AR-2 (AR-6); the lookup replaceable in tests (Chrome found, Chrome missing). Same change as TidySafe's copy in `pcapp/win` (decision 13, TidySafe C85).
 
 ## Phase 1: tests with real files (user, once, after phases 2 and 3)
 

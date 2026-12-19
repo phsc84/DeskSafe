@@ -2,8 +2,8 @@
 
 Small, fast everyday tools for Windows, in the spirit of PowerToys: one
 executable, no installer, no account, no telemetry. The interface is a local
-web page served by the executable itself and shown in a browser app window
-(Chrome or Edge);
+web page served by the executable itself and shown in a Chrome app window
+(Google Chrome is required);
 nothing is loaded from the internet and your files never leave the PC.
 
 *DeskSafe is the working name.*
@@ -89,8 +89,8 @@ confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
 ## How it works
 
 `DeskSafe.exe` listens on `127.0.0.1` (random port), creates a session
-token, and opens an app window (`--app=…`) in Chrome, else Edge, else the
-default browser; TidySafe uses the same rule. The token
+token, and opens an app window (`--app=…`) in Google Chrome, which is required (without
+it DeskSafe says so and ends); TidySafe uses the same rule. The token
 travels in the URL fragment and is required on every API call; the server
 also checks `Host` and `Origin` (DNS rebinding), sends a strict CSP, and
 only ever hands the page random handles for files, never paths. The
@@ -98,8 +98,8 @@ process ends when the window closes. Details: [docs/SPEC-webui.md](docs/SPEC-web
 
 The window opens where you last closed it: size, position and maximized
 state are kept in `%LOCALAPPDATA%\DeskSafe\settings.json`. The browser runs
-the window with its own profile in `%LOCALAPPDATA%\DeskSafe\Chrome` or
-`…\Edge`. Deleting the folder resets all of it; nothing else is stored.
+the window with its own profile in `%LOCALAPPDATA%\DeskSafe\Chrome`.
+Deleting the folder resets all of it; nothing else is stored.
 **Settings file** at the bottom of the sidebar shows the file in Explorer.
 
 ## Build
@@ -156,7 +156,7 @@ go run github.com/tc-hib/go-winres@latest make --in winres/winres.json --out cmd
 cmd/desksafe/        entry point: server, browser, lifecycle
 internal/server/     HTTP server, security, handles, jobs (tested)
 internal/dialog/     native Open/Save dialogs, Explorer (Windows)
-internal/launch/     browser app window (Chrome, Edge, default), window placement
+internal/launch/     Chrome app window, window placement
 internal/settings/   settings.json in %LOCALAPPDATA%\DeskSafe
 internal/pdf/        PDF operations (pdfcpu + own JPEG recompression)
 internal/rename/     bulk rename: name checks, safe execution, folder listing
