@@ -1,8 +1,9 @@
 // Command desksafe serves the DeskSafe web interface on 127.0.0.1 and
-// opens it in an Edge app window (docs/SPEC-webui.md).
+// opens it in a Chrome app window (docs/SPEC-webui.md).
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -69,7 +70,10 @@ func main() {
 	}
 	if *noBrowser {
 		fmt.Println(s.URL())
-	} else if err := launch.Open(s.URL(), st.Window, dataDir); err != nil {
+	} else if err := launch.Open(s.URL(), st.Window, dataDir); errors.Is(err, launch.ErrNoChrome) {
+		dialog.ShowError("DeskSafe", launch.NoChromeText)
+		s.Stop()
+	} else if err != nil {
 		dialog.ShowError("DeskSafe", "The browser couldn't be opened: "+err.Error())
 		s.Stop()
 	}
