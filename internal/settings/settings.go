@@ -56,7 +56,7 @@ func (old Window) Merge(w Window) Window {
 }
 
 // Dir returns DeskSafe's folder for local data: settings.json and the
-// browser profile of the app window (Chrome or Edge, AR-2).
+// browser profile of the app window (Chrome, AR-2).
 func Dir() (string, error) {
 	dir := os.Getenv("LOCALAPPDATA")
 	if dir == "" {

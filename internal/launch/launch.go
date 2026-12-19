@@ -2,11 +2,19 @@
 package launch
 
 import (
+	"errors"
 	"fmt"
 	"image"
 
 	"github.com/phsc84/desksafe/internal/settings"
 )
+
+// ErrNoChrome: Google Chrome is not installed; the window opens in Chrome only
+// (AR-2, decision 3).
+var ErrNoChrome = errors.New("chrome.exe not found in App Paths")
+
+// NoChromeText is the start error without Chrome (AR-2, AR-6).
+const NoChromeText = "DeskSafe needs Google Chrome: install it from google.com/chrome"
 
 // Default window size of the app window in DIPs.
 const width, height = 1000, 720
@@ -18,8 +26,8 @@ const width, height = 1000, 720
 // monitor that is gone doesn't open off-screen. Without a usable position
 // the browser places the window itself.
 //
-// A maximized window gets --start-maximized alone: Chrome and Edge ignore it
-// next to a size or position (tested with both at version 158, 2026-12).
+// A maximized window gets --start-maximized alone: Chrome ignores it next to a
+// size or position (tested at version 158, 2026-12).
 // Un-maximizing then gives the browser's default bounds, and the browser
 // picks the monitor.
 func windowArgs(w *settings.Window, areas []image.Rectangle) []string {
