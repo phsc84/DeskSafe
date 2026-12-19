@@ -42,11 +42,9 @@ Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
 
 - **AR-1** One executable, no runtime dependencies besides a browser. The web interface is embedded with `go:embed`; nothing is loaded from the internet.
 - **AR-2** On start the exe binds `127.0.0.1` on a random free port, creates a random 256-bit session token, and opens the interface in an app window (`--app=<url>`), window size 1000 × 720 DIP or the saved window (AR-7):
-  1. Google Chrome (`chrome.exe`), found via `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths` (HKLM, then HKCU);
-  2. else Microsoft Edge (`msedge.exe`), found the same way;
-  3. else the default browser (`ShellExecute`).
+  **Google Chrome only** (`chrome.exe`), found via `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths` (HKLM, then HKCU). Without Chrome the start ends with a message box (AR-6): "DeskSafe needs Google Chrome: install it from google.com/chrome". No fallback to Edge or the default browser (decision 3): one browser means no fallback code, less testing and no behavior differences between browsers, and a new Edge profile signs in to the Windows Microsoft account by itself and turns on sync, while the default browser is often the user's own synced Edge.
 
-  The browser gets its own profile (`--user-data-dir=%LOCALAPPDATA%\DeskSafe\Chrome` or `…\Edge`, `--no-first-run --no-default-browser-check`). The own profile is required: a running browser would take the window over and ignore size and position. It also keeps the user's extensions out of the page. TidySafe's PC app (`tidysafe-pc`, TidySafe SPEC §20.7.1) uses the same browser rule and own profiles, with a copy of `internal/launch` without the window place (AR-7); a change here is made to that copy too (decision 13).
+  Chrome gets its own profile (`--user-data-dir=%LOCALAPPDATA%\DeskSafe\Chrome`, `--no-first-run --no-default-browser-check`). The own profile is required: a running browser would take the window over and ignore size and position. It also keeps the user's extensions out of the page. TidySafe's PC app (`tidysafe-pc`, TidySafe SPEC §20.7.1) uses the same browser rule (Chrome only) and own profile, with a copy of `internal/launch` without the window place (AR-7); a change here is made to that copy too (decision 13).
 - **AR-3** The token reaches the page only in the URL **fragment** (`/#t=<token>`), which browsers never send to servers or put in `Referer`. The page moves it to `sessionStorage` and removes it from the address bar (`history.replaceState`).
 - **AR-4** Several instances may run at the same time, each with its own port and token. No single-instance logic in v1.
 - **AR-5** Lifecycle: the exe ends when
@@ -54,11 +52,11 @@ Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
   - no request has arrived for 3 minutes (the page sends `/api/ping` every 20 s; the margin covers background-tab timer throttling),
   
   and in both cases no job is running. Before exiting, it deletes its temp folder (DND-3). There is no Quit command: closing the window is quitting.
-- **AR-6** A console window never appears (`-H windowsgui`). Start errors (e.g. no browser found) show in a native message box. TidySafe's PC app does the same for errors before its tray icon exists.
+- **AR-6** A console window never appears (`-H windowsgui`). Start errors (e.g. Chrome not found) show in a native message box. TidySafe's PC app does the same for errors before its tray icon exists.
 - **AR-7** The app window opens where it was last closed:
   - The page reports its place (`screenX`, `screenY`, `outerWidth`, `outerHeight` in DIPs, and whether it is maximized: outer size ≥ `screen.avail*`) to `POST /api/window`, checked once a second because browsers have no move event, sent only on change, and once more on `pagehide` (`keepalive`) so a move in the last second isn't lost. While maximized it reports the last normal bounds with `maximized: true`.
   - The exe writes each report to `%LOCALAPPDATA%\DeskSafe\settings.json` at once (atomic write; not with `-no-browser`), not on exit: the exe outlives the window by up to 10 s (AR-5), and a start in that time would otherwise read the old place. Bounds within 2 DIP of the saved ones keep the saved ones (rounding at fractional scaling would otherwise grow the window each start).
-  - On start: maximized → `--start-maximized` alone (Chrome and Edge ignore it next to size or position; un-maximizing then gives the browser's default bounds). Otherwise `--window-size`, plus `--window-position` only if a point on the title bar lies in a monitor's work area (converted to DIPs by the monitor's scale); otherwise the browser places the window.
+  - On start: maximized → `--start-maximized` alone (Chrome ignores it next to size or position; un-maximizing then gives the browser's default bounds). Otherwise `--window-size`, plus `--window-position` only if a point on the title bar lies in a monitor's work area (converted to DIPs by the monitor's scale); otherwise the browser places the window.
   - A missing, unreadable or implausible file (size below 320 × 240 or above 16384, coordinates beyond ±100000) means the defaults; it never stops the start.
 - **AR-8** Transparency about local data: the sidebar foot offers **Settings file**, with the version below it. It shows `settings.json` selected in Explorer (`POST /api/settings/reveal`; the page never learns the path, SEC-6), or the `DeskSafe` folder while nothing has been saved yet. Its tooltip says what is stored: only the window's size and position, with the app window's browser profile in the same folder. Failures show in the current page's result line.
 
@@ -134,7 +132,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 └────────────────┴─────────────────────────────────────────────────────┘
 ```
 
-- **UI-1** Same visual language as RestoreSafe: its light palette and spacing (values taken from `widget.Light`), Segoe UI Variable, Segoe Fluent Icons via the system font (no web fonts). High contrast follows `forced-colors: active`. TidySafe copies this palette and shell (`internal/ui/static/app.css` there). When the token block in `web/css/app.css` changes, update TidySafe's copy too. The page is marked `<html lang="en" translate="no">` with `<meta name="google" content="notranslate">`, so Chrome and Edge on a non-English Windows do not offer to translate it; TidySafe's layout does the same.
+- **UI-1** Same visual language as RestoreSafe: its light palette and spacing (values taken from `widget.Light`), Segoe UI Variable, Segoe Fluent Icons via the system font (no web fonts). High contrast follows `forced-colors: active`. TidySafe copies this palette and shell (`internal/ui/static/app.css` there). When the token block in `web/css/app.css` changes, update TidySafe's copy too. The page is marked `<html lang="en" translate="no">` with `<meta name="google" content="notranslate">`, so Chrome on a non-English Windows does not offer to translate it; TidySafe's layout does the same.
 - **UI-2** Navigation: the sidebar shows **All tools** (the dashboard) and below it every tool, grouped under its category heading. The URL hash selects the page (`#home`, `#merge`, `#pages`, `#compress`) so reloads keep it; the start page is the dashboard. Tool pages show a breadcrumb `All tools › <Category>` above the title; both parts lead to the dashboard (the category part scrolls to its section).
 - **UI-2a** One registry (`web/js/tools.js`) lists every tool: id, category, name, one-line description, glyph, search keywords and its page. Dashboard, sidebar, breadcrumbs and shortcuts are generated from it; adding a tool means one registry entry plus its page.
 - **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` the tools in sidebar order (Ctrl+digit belongs to the browser; with `-experimental`, Archive (PDF/A) is `Alt+4`, the image tools `Alt+5` to `Alt+7` and Rename `Alt+8`), `/` or `Ctrl+K` search (on the dashboard; from a tool page it opens the dashboard first), `Ctrl+O` open/add, `Ctrl+S` primary action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Full keyboard operation; visible focus.
@@ -229,7 +227,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `internal/pdf`, `internal/fsutil` | PDF operations; atomic writes, output naming, rename without replacing |
 | `internal/server` | HTTP server, security middleware (section 4), handles, jobs, API |
 | `internal/dialog` | Native Open/Save dialogs and Explorer reveal (Windows); a stub on other platforms |
-| `internal/launch` | Finding Chrome or Edge, opening the app window or default browser; window arguments and monitor check (AR-7). Copied by TidySafe's PC app (decision 13) |
+| `internal/launch` | Finding Chrome, opening the app window; window arguments and monitor check (AR-7). Copied by TidySafe's PC app (decision 13) |
 | `internal/settings` | `%LOCALAPPDATA%\DeskSafe`: `settings.json` (load, validate, atomic save); the browser profiles live beside it |
 | `internal/rename` | Rename (6.4): name rules, checks, execution (deepest first, temporary names for swaps, never replacing), folder listing |
 | `internal/heif`, `internal/img` | Image tools: HEIC reader with libde265 as WebAssembly, decoding, metadata, batch engine ([SPEC-images.md](SPEC-images.md)) |
@@ -255,7 +253,7 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 - JS unit tests for list editing and formats (UI-8), and for the rename logic (RN-2 to RN-7: options, variables, capitalization, problems).
 - Go unit tests of `internal/rename` (name rules, checks, swaps and chains, folders with contents, never replacing, listing with a junction) and of the rename API (adding, renaming, all-or-nothing checks, handles of other pages refused, undo).
 - End-to-end: the real server with fake dialogs, driven by Playwright in headless Chrome (dashboard, search, breadcrumb, all three tools, keyboard, drop, reload). Done during development; not part of the repository because it needs a browser.
-- Manual checklist on Windows 11: start, close window → process ends, second instance, window place restored (moved and resized, maximized, after unplugging a monitor) with Chrome and with Edge only, dialogs appear on top of the app window, drop, each tool, high contrast, 150 % scaling, keyboard-only operation.
+- Manual checklist on Windows 11: start, close window → process ends, second instance, window place restored (moved and resized, maximized, after unplugging a monitor), without Chrome the message of AR-2, dialogs appear on top of the app window, drop, each tool, high contrast, 150 % scaling, keyboard-only operation.
 
 ## 10. Decisions
 
@@ -263,7 +261,7 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 |---|---|---|
 | 1 | Local web interface served by the exe instead of a native Win32 window: faster to extend, all browser capabilities, no hosted server. | 2026-12-05 |
 | 2 | Native Open/Save dialogs from the exe, so jobs work with real paths; drag and drop as an alternative via upload. | 2026-12-05 |
-| 3 | Browser app window: Chrome, else Edge, else the default browser (same rule as TidySafe); no embedded engine (no WebView2, no Electron). | 2026-12-05, Chrome first since 2026-12-07 |
+| 3 | Browser app window: **Chrome only** (same rule as TidySafe); no embedded engine (no WebView2, no Electron). Edge and the default browser were fallbacks until 2026-12-19: one browser is simpler to build, test and maintain, and Edge signs its own profile in to the Microsoft account and syncs. | 2026-12-05, Chrome first since 2026-12-07, Chrome only since 2026-12-19 |
 | 4 | No frontend framework, no build step. | 2026-12-05 |
 | 5 | One job at a time per instance; several instances allowed. | 2026-12-05 |
 | 6 | Not for RestoreSafe: secrets, long jobs and folder paths argue for native there. | 2026-12-05 |
