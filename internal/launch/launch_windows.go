@@ -6,6 +6,7 @@ import (
 	"image"
 	"os/exec"
 	"path/filepath"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -23,9 +24,12 @@ const chromeExe, chromeProfile = "chrome.exe", "Chrome"
 type launcher struct {
 	find  func(exe string) string // App Paths lookup, "" if not installed
 	start func(path string, args []string) error
+	// shown runs after the start: it brands the window when it appears (brand_windows.go).
+	shown func()
 }
 
-var system = launcher{find: appPath, start: startReaped}
+var system = launcher{find: appPath, start: startReaped,
+	shown: func() { brandWhenShown(visibleWindows, brandWindow, time.Minute, 250*time.Millisecond) }}
 
 // Open shows url in an app window of Chrome (AR-2), at the saved window's
 // place when there is one (AR-7). Without Chrome it returns ErrNoChrome and
@@ -44,7 +48,13 @@ func (l launcher) open(url, dataDir string, window []string) error {
 		return ErrNoChrome
 	}
 	args := []string{"--app=" + url, "--user-data-dir=" + filepath.Join(dataDir, chromeProfile), "--no-first-run", "--no-default-browser-check"}
-	return l.start(p, append(args, window...))
+	if err := l.start(p, append(args, window...)); err != nil {
+		return err
+	}
+	if l.shown != nil {
+		go l.shown()
+	}
+	return nil
 }
 
 func startReaped(path string, args []string) error {
