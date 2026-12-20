@@ -46,6 +46,7 @@ func (f *fakeDialogs) Open(string, bool) ([]string, error)  { return f.next("pdf
 func (f *fakeDialogs) OpenAny(string) ([]string, error)     { return f.next("any") }
 func (f *fakeDialogs) OpenFolders(string) ([]string, error) { return f.next("folders") }
 func (f *fakeDialogs) OpenImages(string) ([]string, error)  { return f.next("images") }
+func (f *fakeDialogs) OpenAudio(string) ([]string, error)   { return f.next("audio") }
 func (f *fakeDialogs) OpenFolder(string) (string, error) {
 	p, err := f.next("folder")
 	if len(p) == 0 {

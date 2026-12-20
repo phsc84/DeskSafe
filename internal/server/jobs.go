@@ -70,6 +70,8 @@ type job struct {
 	// folder runs (SPEC-folders FR-15) all counters; scans only done.
 	Progress *folderrun.Progress `json:"progress,omitempty"`
 	Results  []img.FileResult    `json:"results,omitempty"`
+	// Audio jobs (SPEC-audio AU-14): one row per file.
+	Audio []audioRow `json:"audio,omitempty"`
 
 	rows []folderrun.Row // a folder run's results (GET /api/jobs/{id}/results)
 

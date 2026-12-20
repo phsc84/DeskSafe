@@ -12,6 +12,7 @@ const allCategories = [
   { id: "pdf", name: "PDF" },
   { id: "images", name: "Images" },
   { id: "files", name: "Files" },
+  { id: "audio", name: "Audio" },
 ];
 
 const allTools = [
@@ -54,6 +55,11 @@ const allTools = [
     id: "rename", category: "files", glyph: "", name: "Rename",
     desc: "Rename many files and folders at once, with a live preview.",
     keywords: "bulk batch mass rename powerrename regex replace counter enumerate folder",
+  },
+  {
+    id: "tagclean", category: "audio", glyph: "\uE8D6", name: "Clean up tags", experimental: true,
+    desc: "Tidy MP3 and FLAC tags, choose tag types and make files smaller.",
+    keywords: "mp3 flac id3 id3v1 id3v2 ape vorbis tag tags metadata music sanitize tidy optimize padding foobar",
   },
 ];
 

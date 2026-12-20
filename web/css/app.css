@@ -13,6 +13,7 @@
   --success: #177A3C;
   --error: #B3261E;
   --error-back: #FBE6E4;
+  --warning: #8A5300;
 
   --pad-x: 18px;
   --pad-y: 16px;
@@ -259,3 +260,15 @@ button.danger:enabled { color: var(--error); border-color: var(--error) !importa
   .tile[aria-selected="true"] span { color: HighlightText; }
   .drop-line { background: Highlight; forced-color-adjust: none; }
 }
+
+/* Audio: Clean up tags (docs/SPEC-audio.md 5.1) */
+.au-opts { display: grid; gap: 8px; }
+.au-field { color: var(--text-2); }
+.au-opts input[type="text"] { width: 260px; }
+.au-tagopts summary { cursor: pointer; color: var(--text-2); }
+.au-tagopts fieldset { margin-top: 6px; }
+.au-changes:empty { display: none; }
+.au-changes { margin: 0; padding: 8px 12px; border: 1px solid var(--lines); border-radius: var(--radius); background: var(--surface-alt); max-height: 160px; overflow: auto; }
+.au-changes-title { margin: 0 0 4px; color: var(--text-2); }
+.au-changes ul { margin: 0; padding-left: 18px; }
+td.au-warn { color: var(--warning); }

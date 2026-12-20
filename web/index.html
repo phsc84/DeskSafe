@@ -379,6 +379,77 @@
       </div>
       <div class="result" data-result></div>
     </section>
+
+    <!-- Audio: Clean up tags (docs/SPEC-audio.md 5.1); experimental. -->
+    <section class="page" id="page-tagclean" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
+      <h1>Clean up tags</h1>
+      <p class="desc">Tidy the tags of MP3 and FLAC files, choose which tag types they keep and make them smaller. The audio is never changed. Nothing is written until you press Clean up.</p>
+      <div class="au-opts">
+        <fieldset class="img-opts">
+          <legend class="img-opt-label">Rules</legend>
+          <label class="check"><input type="checkbox" data-opt="trim" data-key="t"><span><u>T</u>rim spaces</span></label>
+          <label class="check"><input type="checkbox" data-opt="removeEmpty" data-key="y"><span>Remove empt<u>y</u> fields</span></label>
+          <label class="check"><input type="checkbox" data-opt="dedupe" data-key="p"><span>Remove re<u>p</u>eated values</span></label>
+          <label class="check" title="YEAR → DATE, ALBUMARTIST → ALBUM ARTIST, …; FLAC field names in upper case"><input type="checkbox" data-opt="standardNames" data-key="d"><span>Standar<u>d</u> field names</span></label>
+          <label class="check" title="FLAC: TRACKNUMBER 3/12 becomes TRACKNUMBER 3 and TOTALTRACKS 12"><input type="checkbox" data-opt="splitNumbers" data-key="s"><span><u>S</u>plit track and disc numbers</span></label>
+        </fieldset>
+        <fieldset class="img-opts">
+          <legend class="img-opt-label">Remove</legend>
+          <label class="au-field" for="au-remove">Fields</label>
+          <input id="au-remove" type="text" data-opt="removeFields" data-key="f" spellcheck="false" autocomplete="off" placeholder="e.g. COMMENT, ENCODED BY" aria-label="Remove these fields">
+          <label class="check"><input type="checkbox" data-opt="removePictures" data-key="i"><span>P<u>i</u>ctures</span></label>
+          <label class="check" title="PRIV, GEOB, POPM, …: data of other programs, such as play counts"><input type="checkbox" data-opt="removeBinaryFrames" data-key="b"><span>Unknown <u>b</u>inary frames</span></label>
+        </fieldset>
+        <fieldset class="img-opts">
+          <legend class="img-opt-label">Tag types (MP3)</legend>
+          <label class="rn-select"><span>AP<u>E</u>v2</span>
+            <select data-opt="ape" data-key="e">
+              <option value="merge">Merge into ID3v2 and remove</option><option value="keep">Keep (also updated)</option><option value="write">Write</option>
+            </select></label>
+          <label class="rn-select"><span>ID3v1 ta<u>g</u></span>
+            <select data-opt="id3v1" data-key="g"><option value="false">Remove</option><option value="true">Write</option></select></label>
+          <label class="check"><input type="checkbox" data-opt="convertVersion" data-key="v"><span>Con<u>v</u>ert ID3v2 to the chosen version</span></label>
+          <label class="check" title="No padding: the smallest file. Every later tag change then rewrites the whole file; on local disks that takes a moment, on the NAS longer."><input type="checkbox" data-opt="smallest" data-key="l"><span>Sma<u>l</u>lest file</span></label>
+        </fieldset>
+        <details class="au-tagopts" data-tagopts>
+          <summary>Tag options</summary>
+          <fieldset class="img-opts">
+            <legend class="sr-only">Tag options, shared by the audio tools</legend>
+            <label class="rn-select"><span>MP3 tag version</span>
+              <select data-tag="id3v2Version"><option value="4">ID3v2.4</option><option value="3">ID3v2.3 (older car radios)</option></select></label>
+            <label class="check"><input type="checkbox" data-tag="ape"><span>Also write APEv2 to MP3</span></label>
+            <label class="check"><input type="checkbox" data-tag="id3v1"><span>Also write ID3v1 to MP3</span></label>
+            <label class="rn-select"><span>Padding</span>
+              <select data-tag="padding"><option value="0">Standard (4 KB)</option><option value="1">Keep</option><option value="2">None</option></select></label>
+          </fieldset>
+        </details>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="table-host" data-table></div>
+          <p class="hint" data-hint>Add MP3 and FLAC files or folders. Dropped files can't be changed.</p>
+        </div>
+        <div class="side">
+          <button data-action="add" data-key="a"><u>A</u>dd files…</button>
+          <button data-action="addFolder" data-key="o">Add f<u>o</u>lder…</button>
+          <span class="gap"></span>
+          <button data-action="remove" data-key="m">Re<u>m</u>ove</button>
+          <button data-action="clear" data-key="c"><u>C</u>lear</button>
+          <span class="gap"></span>
+          <button data-action="undo" data-key="u" title="Puts the files of the last clean-up back as they were"><u>U</u>ndo</button>
+        </div>
+      </div>
+      <div class="au-changes" data-changes aria-live="polite"></div>
+      <div class="bar">
+        <span class="info" data-info></span>
+        <label class="check"><input type="checkbox" data-only-problems data-key="r"><span>Only p<u>r</u>oblems</span></label>
+        <label class="check"><input type="checkbox" data-keep-date data-key="k"><span><u>K</u>eep modification date</span></label>
+        <button data-action="cancel" hidden>Cancel</button>
+        <button class="primary" data-action="run" data-key="n">Clea<u>n</u> up</button>
+      </div>
+      <div class="result" data-result></div>
+    </section>
   </main>
 </div>
 
