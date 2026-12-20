@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 1 (2026-12-20). Not implemented. Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
+| Status | Draft 2 (2026-12-20): track gain only, defaults confirmed (decisions 8, 9); phase A in progress. Draft 1 (2026-12-20). Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
 | Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, dialogs, API; section 10 lists what changes there. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libFLAC and mpg123. [SPEC-folders.md](SPEC-folders.md): the scan rules reused by AU-2. |
 
 ## 0. How to use this document
@@ -18,14 +18,16 @@ Same rules as SPEC-webui section 0: requirement IDs (`AU-1`, `AT-1`, `CL-1`, `RG
 | Tool | Id | What it does | Phase |
 |---|---|---|---|
 | Clean up tags | `#tagclean` | Tidies tags by rules, chooses which tag types a file carries, removes padding (foobar2000: *Optimize file layout + minimize file size*) | A |
-| ReplayGain | `#replaygain` | Measures loudness and writes track (and album) gain and peak; can also remove ReplayGain | B |
+| ReplayGain | `#replaygain` | Measures loudness and writes track gain and peak per file; can also remove ReplayGain | B |
 | Edit tags | `#tags` | Shows and changes the tags of one or many files, including cover art | C |
 
 Unlike the PDF and image tools, **all three change the user's files in place** (decision 2). Section 4 makes that safe: the audio data is never touched, every write is checked before it replaces the original, and the last run can be undone.
 
 The category is shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) until its tests with real files are done (section 12); the server refuses its requests otherwise.
 
-**Not offered (yet):** other formats (M4A/AAC, Opus, Ogg Vorbis, WAV, WavPack, Ogg FLAC); changing the audio itself (lossless MP3 gain as in MP3Gain, re-encoding FLAC at a higher level, AS-5); true peak (RG-4); tags from file names and file names from tags (a later addition to Rename, SPEC-webui 6.4); online lookups (MusicBrainz, freedb, cover search); playing audio; CUE sheets as separate files.
+**Never offered** (decision 9): album gain and true peak.
+
+**Not offered (yet):** other formats (M4A/AAC, Opus, Ogg Vorbis, WAV, WavPack, Ogg FLAC); changing the audio itself (lossless MP3 gain as in MP3Gain, re-encoding FLAC at a higher level, AS-5); tags from file names and file names from tags (a later addition to Rename, SPEC-webui 6.4); online lookups (MusicBrainz, freedb, cover search); playing audio; CUE sheets as separate files.
 
 ## 2. Formats
 
@@ -171,14 +173,11 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 ### 5.2 ReplayGain
 
 - **RG-1** Actions: **Scan and write** (primary) and **Remove ReplayGain**, which deletes the REPLAYGAIN_* fields and the older ID3v2 frames RVA2 and RGAD. The iTunes `iTunNORM` comment (Sound Check) belongs to iTunes and isn't touched.
-- **RG-2** Options:
-  - **Track gain** (always);
-  - **Album gain** (on): files with the same ALBUM and ALBUM ARTIST (or ARTIST, if there is no album artist) in the same folder form one album; files without ALBUM get no album gain, and their row says so. The page shows the albums found (`12 albums · 3 files without album`);
-  - **Skip files that already have ReplayGain** (off): files with REPLAYGAIN_TRACK_GAIN (and, with album gain, REPLAYGAIN_ALBUM_GAIN) are left out; an album is scanned again as a whole if any of its files lacks a value.
-- **RG-3** Loudness: ITU-R BS.1770-4 integrated loudness with the EBU R128 gating (400 ms blocks with 75 % overlap, absolute gate −70 LUFS, relative gate −10 LU), K-weighting filters computed for the file's sample rate, channel weights 1.0 for left, right and centre, 1.41 for the surround channels, LFE left out. Own Go code in `internal/loudness` (decision 6). Album loudness is computed from the gated blocks of all its tracks together, not as an average of the track values.
-- **RG-4** Reference −18 LUFS (ReplayGain 2.0, as foobar2000). Gain = −18 − loudness, written with two decimals as `-7.23 dB`. Peak: the largest absolute sample value (sample peak, as foobar2000's default), written with six decimals as `0.987654`; it can be above 1. True peak is left for later.
+- **RG-2** Track gain only, per file (decision 9): every file is measured on its own; there is no album gain and no grouping of files. Option **Skip files that already have ReplayGain** (off): files with REPLAYGAIN_TRACK_GAIN are left out.
+- **RG-3** Loudness: ITU-R BS.1770-4 integrated loudness with the EBU R128 gating (400 ms blocks with 75 % overlap, absolute gate −70 LUFS, relative gate −10 LU), K-weighting filters computed for the file's sample rate, channel weights 1.0 for left, right and centre, 1.41 for the surround channels, LFE left out. Own Go code in `internal/loudness` (decision 6).
+- **RG-4** Reference −18 LUFS (ReplayGain 2.0, as foobar2000). Gain = −18 − loudness, written with two decimals as `-7.23 dB`. Peak: the largest absolute sample value (sample peak, as foobar2000's default), written with six decimals as `0.987654`; it can be above 1. True peak isn't offered (decision 9).
 - **RG-5** Mono: one channel with weight 1.0, as BS.1770. If foobar2000 treats mono differently (checked with the reference set, RG-12), DeskSafe follows foobar2000 and this text is changed.
-- **RG-6** Written fields: REPLAYGAIN_TRACK_GAIN, REPLAYGAIN_TRACK_PEAK and, with album gain, REPLAYGAIN_ALBUM_GAIN, REPLAYGAIN_ALBUM_PEAK. FLAC: Vorbis comment. MP3: ID3v2 `TXXX` with the upper-case names (as foobar2000), and in an APEv2 tag too if the file has one or AU-8 asks for one. Album fields of files that were scanned without album gain are removed, so no outdated album value stays behind.
+- **RG-6** Written fields: REPLAYGAIN_TRACK_GAIN and REPLAYGAIN_TRACK_PEAK. FLAC: Vorbis comment. MP3: ID3v2 `TXXX` with the upper-case names (as foobar2000), and in an APEv2 tag too if the file has one or AU-8 asks for one. REPLAYGAIN_ALBUM_* fields written by other programs are left as they are by *Scan and write* and removed by *Remove ReplayGain*.
 - **RG-7** Decoding: MP3 through libmpg123 with gapless playback (the encoder delay and padding from the LAME tag are left out, as players do); FLAC through libFLAC. Both run as WASM reactors from DeskSafe's own forks (SPEC-thirdparty section 8). A file that can't be decoded fails with mpg123's or libFLAC's message.
 - **RG-8** FLAC integrity: libFLAC checks the MD5 of the decoded audio against STREAMINFO. A mismatch fails the row ("audio data damaged: MD5 mismatch"), and nothing is written to that file. Files without an MD5 (all zeros) are marked "no MD5 to check". MP3 frames with CRC errors are counted by mpg123; the row warns "k damaged frames", and the gain is still written.
 - **RG-9** Interface to the modules (shim **ABI 1**, the same shape for both, to be confirmed by the spike):
@@ -186,9 +185,9 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
   - the module reads the data through one imported host function, `env.ds_read(ptr, len) → n` (0 at the end, −1 on error or cancel); no seeking;
   - exports: `ds_abi()`, `ds_open() → status`, `ds_info(ptr)` (sample rate, channels, bits per sample, total samples if known), `ds_decode(ptr, max_frames) → frames` (interleaved float32 in [−1, 1], may exceed it for MP3), `ds_close() → status` (libFLAC: MD5 result; mpg123: damaged-frame count);
   - the module has no file system (TP-9) and a memory limit of 32 MB; it runs uninterruptible (TP-8), and a cancel reaches it within one `ds_read`, which returns −1.
-- **RG-10** Results: the rows show track gain, track peak, album gain (and *Result*); the list can be sorted by them. The values are written only after a file has been fully decoded. With album gain, the files of an album are written only after the whole album has been measured; a cancel discards an album that isn't finished.
-- **RG-11** Speed: files are decoded in parallel (AU-11); an album counts as one unit for the order of writing, not for decoding.
-- **RG-12** Accuracy, checked with a reference set of the user's files measured in foobar2000 2.x (section 12): FLAC track and album gain identical when rounded to two decimals, peak within 0.000001; MP3 gain within ±0.02 dB and peak within 0.001 (decoders may differ slightly). Synthetic tests against EBU Tech 3341 (e.g. a 1 kHz stereo sine at −23 dBFS per channel measures −23.0 ±0.1 LUFS) run in CI.
+- **RG-10** Results: the rows show track gain and track peak (and *Result*); the list can be sorted by them. The values are written only after a file has been fully decoded; a cancel discards the files being measured.
+- **RG-11** Speed: files are decoded in parallel (AU-11).
+- **RG-12** Accuracy, checked with a reference set of the user's files measured in foobar2000 2.x (section 12): FLAC track gain identical when rounded to two decimals, peak within 0.000001; MP3 gain within ±0.02 dB and peak within 0.001 (decoders may differ slightly). Synthetic tests against EBU Tech 3341 (e.g. a 1 kHz stereo sine at −23 dBFS per channel measures −23.0 ±0.1 LUFS) run in CI.
 
 ### 5.3 Edit tags
 
@@ -226,10 +225,10 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 |---|---|
 | `internal/audiotag` | Reading and writing ID3v1, ID3v2.2–2.4, APEv1/v2, Lyrics3 (detection), FLAC metadata and Vorbis comments; field model and mapping (AT-8); audio region and its hash (AT-6, AT-7); bounds checks (AT-5) |
 | `internal/audiotag/audiotest` | Writes small MP3 files (valid frame headers with silent frames) and FLAC files (from the fork's test files) with given tags, for the tests; not used by the exe |
-| `internal/loudness` | BS.1770 / EBU R128: K-weighting, gating, sample peak, album aggregation (RG-3, RG-4) |
+| `internal/loudness` | BS.1770 / EBU R128: K-weighting, gating, sample peak (RG-3, RG-4) |
 | `internal/audiodec` | Decoders through `internal/wasmrt`: the ABI 1 shim calls, the `ds_read` host function, cancel (RG-9) |
 | `third_party/libflac`, `third_party/mpg123` | Embedded `libflac.wasm` and `mpg123.wasm`, `VERSION`, `SHA256SUMS`, licences (SPEC-thirdparty TP-5) |
-| `internal/audio` | The three tools: listing (AU-2), Clean up rules and preview, ReplayGain runs and albums, editor changes, writing and checking (AU-4 to AU-6), Undo store (AU-9), batch engine |
+| `internal/audio` | The three tools: listing (AU-2), Clean up rules and preview, ReplayGain runs, editor changes, writing and checking (AU-4 to AU-6), Undo store (AU-9), batch engine |
 | `internal/fsutil` | New `ReplaceFile` (AU-6) beside `WriteAtomic` and `RenameNoReplace` |
 | `internal/server` | Audio dialogs, handles that allow changing a file (AU-3), audio jobs and endpoints (section 10) |
 | `web/` | Category Audio in the registry; `js/pages/tagclean.js`, `js/pages/replaygain.js`, `js/pages/tags.js` with a shared audio list module |
@@ -239,7 +238,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 - **APERF-1** Exe size: both modules together at most 1.5 MB (AS-3); the Go packages add about 1 MB.
 - **APERF-2** Listing: 20,000 files are listed with their tag summary (AU-13) in under 60 s on a local SSD; only the metadata is read, never the audio.
 - **APERF-3** Writing a file costs one full copy of it (AU-4); a 30 MB FLAC on a local SSD takes well under 1 s. Free space for `min(NumCPU, 4)` such copies is needed in the files' folders.
-- **APERF-4** ReplayGain on the reference PC: a CD-length album (60 min FLAC) in under 15 s with four files at a time, the same as MP3 in under 25 s. Numbers from the spike (AS-3) replace these targets.
+- **APERF-4** ReplayGain on the reference PC: 60 minutes of FLAC in under 15 s with four files at a time, the same as MP3 in under 25 s. Numbers from the spike (AS-3) replace these targets.
 - **APERF-5** Memory: tags and pictures of one file are held in memory while it is written (at most AT-5's 512 MB, in practice a few MB); decoded audio is streamed through the loudness meter in blocks, never held as a whole.
 
 ## 8. Security
@@ -280,9 +279,9 @@ To be made when phase A is implemented:
 - **Interoperability in CI:** files written by DeskSafe are read with `metaflac --list` and mutagen (`mutagen-inspect`), and decoded with `flac -t` and FFmpeg without errors; the fields must match.
 - **Section 4:** a failing check leaves the original unchanged; a simulated crash after the temporary file and after the replacement; a read-only file; a file held open by another process (Windows); creation time, attributes and alternate data streams kept (Windows); *Keep modification date*; Undo restores byte for byte; Undo skips a file changed since; cancel.
 - **Clean up tags:** each rule; tag type choices with merging and conflicts; the preview matches what the run then does; unchanged files aren't written.
-- **ReplayGain:** EBU Tech 3341 signals (synthetic, generated in the test) for loudness and gating; 44.1, 48 and 96 kHz; mono, stereo, 5.1; album aggregation; MD5 mismatch; a trap in a module ends as a failed row (as the libde265 test); cancel inside a file and inside an album.
+- **ReplayGain:** EBU Tech 3341 signals (synthetic, generated in the test) for loudness and gating; 44.1, 48 and 96 kHz; mono, stereo, 5.1; MD5 mismatch; a trap in a module ends as a failed row (as the libde265 test); cancel inside a file and inside an album.
 - **Edit tags:** ‹multiple values› kept and replaced, fields added and removed, pictures replaced, removed and saved, Number tracks, unsaved-changes prompt (Playwright).
-- **Real files (user, once at the end, on copies):** a few hundred of your own MP3s and FLACs, including old ones from different programs (iTunes, Windows Media Player, EAC, Mp3tag, foobar2000) and some known to be messy; the ReplayGain values of 20 of them (some albums, one mono file) measured in foobar2000 2.x, exported as a list (RG-12). These files are never committed to a repository (copyright).
+- **Real files (user, once at the end, on copies):** a few hundred of your own MP3s and FLACs, including old ones from different programs (iTunes, Windows Media Player, EAC, Mp3tag, foobar2000) and some known to be messy; the track gain and peak of 20 of them (one mono file among them) measured in foobar2000 2.x, exported as a list (RG-12). These files are never committed to a repository (copyright).
 - **Manual check on Windows 11:** after Clean up and Edit tags, Explorer's Details view and the Properties dialog show title, artist, album and track of v2.4 and v2.3 MP3s and of FLACs; foobar2000 shows the same fields and the same ReplayGain; a second program (e.g. Mp3tag or MusicBee) reads them too; files still play gaplessly.
 
 ## 13. Decisions
@@ -296,4 +295,5 @@ To be made when phase A is implemented:
 | 5 | Decoding through own forks of libFLAC (`wazero-libflac`) and libmpg123 (`wazero-mpg123`), the same pattern for both formats. libFLAC also brings the encoder for a later re-encoding feature. | 2026-12-20 |
 | 6 | Loudness (BS.1770 / EBU R128) in own Go code instead of libebur128: small, precisely specified, testable with EBU Tech 3341. | 2026-12-20 |
 | 7 | Always a full new file per write (AU-4), never writing into padding: slower for large files, but every change is checked before it takes effect and a crash can't damage a file. | 2026-12-20 |
-| 8 | Proposed defaults, to be confirmed by the user: ID3v2.4 without APEv2 and ID3v1 for MP3 (AU-8); modification time updated (AU-7); album = same ALBUM and album artist in the same folder (RG-2); sample peak only (RG-4). | 2026-12-20 |
+| 8 | Defaults confirmed by the user: ID3v2.4 without APEv2 and ID3v1 for MP3 (AU-8); modification time updated (AU-7); sample peak (RG-4). | 2026-12-20 |
+| 9 | ReplayGain is track gain per file only: no album gain and no true peak, now or later (user, 2026-12-20). | 2026-12-20 |
