@@ -24,6 +24,8 @@ jobs:
       - run: go test -race -count=1 ./...
       - name: Fuzz the HEIF reader briefly (SPEC-images HS-4)
         run: go test -run '^$' -fuzz FuzzParse -fuzztime 60s ./internal/heif
+      - name: Fuzz the audio tag reader briefly (SPEC-audio section 12)
+        run: go test -run '^$' -fuzz FuzzRead -fuzztime 60s ./internal/audiotag
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
