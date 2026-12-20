@@ -277,3 +277,27 @@ td.au-warn { color: var(--warning); }
 .th-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 th[aria-sort="ascending"] .th-sort::after { content: " \25B4"; }
 th[aria-sort="descending"] .th-sort::after { content: " \25BE"; }
+
+/* Edit tags (SPEC-audio 5.3): the panel under the list, fields left, cover right. */
+.tg-editor:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 16px; padding: 10px 12px; border: 1px solid var(--lines); border-radius: var(--radius); background: var(--surface-alt); max-height: 42vh; overflow: auto; }
+.tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 4px 18px; }
+.tg-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; }
+.tg-label { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-inputs { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tg-inputs input, .tg-add input { flex: 1; min-width: 0; height: var(--btn-h); padding: 0 6px; border: 1px solid var(--lines); border-radius: var(--ctl-radius); background: var(--surface); }
+.tg-inputs input.tg-mid { flex: 2; }
+.tg-inputs input.tg-short { flex: 1; }
+.tg-inputs input::placeholder { color: var(--text-2); font-style: italic; }
+.tg-of { color: var(--text-2); }
+.tg-editor button.tg-x:not(.nav-item):not(.link) { height: 24px; padding: 0 6px; border-color: transparent; background: transparent; color: var(--text-2); }
+.tg-hint { grid-column: 2 / 4; margin: 0; font-size: 12px; color: var(--warning); }
+.tg-hint[hidden] { display: none; }
+.tg-cover { display: flex; flex-direction: column; gap: 6px; }
+.tg-img { width: 200px; height: 200px; display: grid; place-items: center; border: 1px solid var(--lines); border-radius: var(--ctl-radius); background: var(--surface); color: var(--text-2); font-style: italic; overflow: hidden; }
+.tg-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tg-caption { margin: 0; font-size: 12px; color: var(--text-2); }
+.tg-cover-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-others { margin: 0; padding-left: 18px; font-size: 12px; }
+td.tg-changed { font-weight: 600; }
+.tg-number form { display: flex; flex-direction: column; gap: 12px; }
+.tg-number input[type="number"] { width: 80px; }

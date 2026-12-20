@@ -71,6 +71,18 @@ func (f *fakeDialogs) SaveReport(title, suggested string) (string, error) {
 
 func (f *fakeDialogs) Reveal(p string) error { f.revealed = append(f.revealed, p); return nil }
 
+func (f *fakeDialogs) OpenCover(string) (string, error) {
+	p, err := f.next("cover")
+	if len(p) == 0 {
+		return "", err
+	}
+	return p[0], err
+}
+
+func (f *fakeDialogs) SavePicture(title, suggested, _ string) (string, error) {
+	return f.Save(title, suggested)
+}
+
 type fixture struct {
 	t   *testing.T
 	s   *Server

@@ -16,6 +16,8 @@ That shows the experimental tools **and** *Delete originals*. Work on
 - [ ] The same photos exported on the Mac as 16-bit PNG (Preview → Export). Claude compares them with DeskSafe's output (HS-3).
 - [ ] **About 20 PDFs**: scans, Word and Excel exports, print data in CMYK, a form with fields, one with attachments, a digitally signed one, one that needs a password to open, one that only restricts printing, one with fonts that aren't embedded, one over 50 MB, a broken one.
 - [ ] A copied folder of a few hundred photos with subfolders, and a copied folder of documents. One of them also on the NAS.
+- [ ] **Music** (SPEC-audio section 12): a copied folder of a few hundred MP3s and FLACs, including old ones from different programs (iTunes, Windows Media Player, EAC, Mp3tag, foobar2000) and some you know are messy; a copy of it on the NAS too. Never commit these files anywhere.
+- [ ] **ReplayGain reference**: 20 of these files (one mono file among them) scanned in foobar2000 2.x (*ReplayGain → Scan per-file track gain*), the result exported as a list (columns: file, track gain, track peak).
 
 ## 2. Pictures (Convert, Resize, Compress)
 
@@ -60,7 +62,33 @@ That shows the experimental tools **and** *Delete originals*. Work on
 - [ ] Everything can be reached with the keyboard alone.
 - [ ] Closing the window ends DeskSafe (Task Manager), during a folder run only once the run is finished.
 
+## 8. Audio (copies only)
+
+**Clean up tags**
+
+- [ ] *Add folder…* lists every MP3 and FLAC; the *Tags* column and the warnings (⚠) make sense for the messy files.
+- [ ] The preview's changes are plausible; after *Clean up*, Explorer (Details view and Properties) shows title, artist, album and track of ID3v2.4 and ID3v2.3 MP3s and of FLACs.
+- [ ] foobar2000 and a second program (Mp3tag or MusicBee) show the same fields; the files still play, and a gapless album stays gapless.
+- [ ] *Undo* puts the files back (same size and date as before).
+
+**ReplayGain**
+
+- [ ] *Scan and write* on the 20 reference files. Give Claude DeskSafe's values (sort by gain, copy the list or a screenshot) and the foobar2000 list. Target: FLAC gain equal to two decimals and peak within 0.000001; MP3 gain within ±0.02 dB and peak within 0.001; the mono file too (RG-5, RG-12).
+- [ ] Note whether foobar2000 writes a positive gain with `+` (e.g. `+2.10 dB`); DeskSafe writes `2.10 dB`.
+- [ ] Scan about an hour of music and note the time on the result line (targets: FLAC 15 s, MP3 25 s).
+- [ ] foobar2000 shows DeskSafe's values; songs play at similar volume with ReplayGain on.
+- [ ] *Remove ReplayGain*, then *Undo*.
+
+**Edit tags**
+
+- [ ] Select an album: change album and artist, *Number tracks…*, *Replace…* the cover, *Save*. Check in Explorer and foobar2000 (and the car or phone if you use one).
+- [ ] Two artists typed as `A; B` show as two values in foobar2000 (FLAC, ID3v2.4); in ID3v2.3 they stay one value `A; B`.
+- [ ] Leaving the page and closing the window with unsaved changes ask first.
+- [ ] A read-only file and a file that foobar2000 is playing fail with a reason; the others are saved.
+- [ ] The same on the NAS copy (slower is fine).
+- [ ] *Keep modification date* keeps the date in Explorer; without it the date is now.
+
 ## Afterwards
 
 If 2 and 3 pass, the tools lose their *experimental* mark. *Delete originals*
-follows when 5 and 6 pass, too.
+follows when 5 and 6 pass, too. The audio tools lose theirs when 8 passes.

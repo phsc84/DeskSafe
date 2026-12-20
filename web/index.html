@@ -501,6 +501,62 @@
       </div>
       <div class="result" data-result></div>
     </section>
+
+    <!-- Audio: Edit tags (docs/SPEC-audio.md 5.3); experimental. -->
+    <section class="page" id="page-tags" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
+      <h1>Edit tags</h1>
+      <p class="desc">Show and change the tags of one or many MP3 and FLAC files, including cover art. Select several files to change them together. The audio is never changed. Nothing is written until you press Save.</p>
+      <div class="au-opts">
+        <details class="au-tagopts" data-tagopts>
+          <summary>Tag options</summary>
+          <fieldset class="img-opts">
+            <legend class="sr-only">Tag options, shared by the audio tools</legend>
+            <p class="au-field">Files keep their tag types and ID3v2 version; these apply to tags that have to be added.</p>
+            <label class="rn-select"><span>MP3 tag version</span>
+              <select data-tag="id3v2Version"><option value="4">ID3v2.4</option><option value="3">ID3v2.3 (older car radios)</option></select></label>
+            <label class="check"><input type="checkbox" data-tag="ape"><span>Also write APEv2 to MP3</span></label>
+            <label class="check"><input type="checkbox" data-tag="id3v1"><span>Also write ID3v1 to MP3</span></label>
+            <label class="rn-select"><span>Padding</span>
+              <select data-tag="padding"><option value="0">Standard (4 KB)</option><option value="1">Keep</option><option value="2">None</option></select></label>
+          </fieldset>
+        </details>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="table-host" data-table></div>
+          <p class="hint" data-hint>Add MP3 and FLAC files or folders. Dropped files can't be changed.</p>
+        </div>
+        <div class="side">
+          <button data-action="add" data-key="a"><u>A</u>dd files…</button>
+          <button data-action="addFolder" data-key="o">Add f<u>o</u>lder…</button>
+          <span class="gap"></span>
+          <button data-action="remove" data-key="m">Re<u>m</u>ove</button>
+          <button data-action="clear" data-key="c"><u>C</u>lear</button>
+          <span class="gap"></span>
+          <button data-action="number" data-key="n" title="Numbers the selected files 1, 2, … in list order"><u>N</u>umber tracks…</button>
+          <button data-action="undo" data-key="u" title="Puts the files of the last save back as they were"><u>U</u>ndo</button>
+        </div>
+      </div>
+      <div class="tg-editor" data-editor hidden></div>
+      <div class="bar">
+        <span class="info" data-info></span>
+        <label class="check"><input type="checkbox" data-only-problems data-key="r"><span>Only p<u>r</u>oblems</span></label>
+        <label class="check"><input type="checkbox" data-keep-date data-key="k"><span><u>K</u>eep modification date</span></label>
+        <button data-action="cancel" hidden>Cancel</button>
+        <button class="primary" data-action="run" data-key="s"><u>S</u>ave</button>
+      </div>
+      <div class="result" data-result></div>
+      <dialog class="run-dialog tg-number" data-number-dialog aria-labelledby="tg-number-title">
+        <form method="dialog">
+          <h2 id="tg-number-title">Number tracks</h2>
+          <p data-count></p>
+          <label class="rn-select"><span>Start at</span><input type="number" min="0" value="1" data-start></label>
+          <label class="check"><input type="checkbox" checked data-total><span>Set total tracks to the number of files</span></label>
+          <div class="rd-buttons"><span class="spacer"></span><button type="button" data-cancel>Cancel</button><button class="primary" type="submit">Number</button></div>
+        </form>
+      </dialog>
+    </section>
   </main>
 </div>
 

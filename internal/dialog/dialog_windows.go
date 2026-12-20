@@ -80,6 +80,9 @@ var (
 	}
 	audioTypes = [][2]string{{"Audio (*.mp3;*.flac)", "*.mp3;*.flac"}, {"All files (*.*)", "*.*"}}
 	csvTypes   = [][2]string{{"CSV files (*.csv)", "*.csv"}, {"All files (*.*)", "*.*"}}
+	coverTypes = [][2]string{{"Pictures (*.jpg;*.jpeg;*.png)", "*.jpg;*.jpeg;*.png"}, {"All files (*.*)", "*.*"}}
+	jpegTypes  = [][2]string{{"JPEG picture (*.jpg)", "*.jpg;*.jpeg"}}
+	pngTypes   = [][2]string{{"PNG picture (*.png)", "*.png"}}
 	anyType    = [][2]string{{"All files (*.*)", "*.*"}}
 )
 
@@ -307,4 +310,22 @@ func saveFile(title, suggested string, types [][2]string, ext string) (string, e
 	}
 	defer item.release()
 	return itemPath(item)
+}
+
+func (n *native) OpenCover(title string) (path string, err error) {
+	var paths []string
+	n.run(func() { paths, err = openItems(title, fosFileMustExist, coverTypes) })
+	if len(paths) > 0 {
+		path = paths[0]
+	}
+	return path, err
+}
+
+func (n *native) SavePicture(title, suggested, ext string) (path string, err error) {
+	types := jpegTypes
+	if ext == "png" {
+		types = pngTypes
+	}
+	n.run(func() { path, err = saveFile(title, suggested, types, ext) })
+	return path, err
 }

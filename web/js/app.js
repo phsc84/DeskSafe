@@ -12,6 +12,7 @@ import { ArchivePage } from "./pages/archive.js";
 import { ConvertPage, ResizePage, ImageCompressPage } from "./pages/images.js";
 import { TagCleanPage } from "./pages/tagclean.js";
 import { ReplayGainPage } from "./pages/replaygain.js";
+import { TagsPage } from "./pages/tags.js";
 import { FolderPanel } from "./pages/folder.js";
 import { S } from "./strings.js";
 
@@ -19,7 +20,7 @@ import { S } from "./strings.js";
 const pageClasses = {
   merge: MergePage, pages: PagesPage, compress: CompressPage, pdfa: ArchivePage, rename: RenamePage,
   convert: ConvertPage, resize: ResizePage, imgcompress: ImageCompressPage,
-  tagclean: TagCleanPage, replaygain: ReplayGainPage,
+  tagclean: TagCleanPage, replaygain: ReplayGainPage, tags: TagsPage,
 };
 
 class App {
@@ -111,6 +112,11 @@ class App {
   /** Shows a page; the URL hash keeps it across reloads (UI-2). */
   show(id, focus = false) {
     if (!this.pages[id]) id = "home";
+    // A page with unsaved changes may keep the user (SPEC-audio ED-7).
+    if (id !== this.currentId && this.current?.confirmLeave && !this.current.confirmLeave()) {
+      history.replaceState(null, "", "#" + this.currentId);
+      return;
+    }
     if (id !== this.currentId) this.current?.source?.left();
     this.currentId = id;
     for (const [pid, p] of Object.entries(this.pages)) p.el.hidden = pid !== id;
