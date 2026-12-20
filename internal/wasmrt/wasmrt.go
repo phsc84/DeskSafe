@@ -1,7 +1,7 @@
-// Package wasmrt runs DeskSafe's WebAssembly modules (Ghostscript, libde265)
-// with wazero: compiled once per process, a fresh instance per call, cancel
-// on context end, a memory limit, and no access to anything the caller
-// doesn't mount (docs/SPEC-thirdparty.md section 4).
+// Package wasmrt runs DeskSafe's WebAssembly modules (Ghostscript, libde265,
+// libFLAC, mpg123) with wazero: compiled once per process, a fresh instance
+// per call, cancel on context end, a memory limit, and no access to anything
+// the caller doesn't mount (docs/SPEC-thirdparty.md section 4).
 package wasmrt
 
 import (
@@ -38,6 +38,19 @@ type Options struct {
 	// (Ghostscript): Run ends them at their next file access, and stops
 	// waiting for one that makes none for abandonAfter.
 	Uninterruptible bool
+	// HostFunctions are offered to the module as the import module "env"
+	// (the audio decoders read their input through env.ds_read, SPEC-audio
+	// RG-9). A function gets the context of the call into the module, which
+	// is how it tells instances apart.
+	HostFunctions []HostFunction
+}
+
+// HostFunction is one function of the "env" module. Fn is a Go function in
+// the form wazero's HostFunctionBuilder.WithFunc takes, e.g.
+// func(ctx context.Context, m api.Module, ptr, n uint32) int32.
+type HostFunction struct {
+	Name string
+	Fn   any
 }
 
 // Module is a WebAssembly module that is compiled on first use and then
@@ -90,6 +103,16 @@ func (m *Module) Compile() error {
 		if _, err := wasi_snapshot_preview1.Instantiate(ctx, m.rt); err != nil {
 			m.err = fmt.Errorf("%s: WASI: %w", m.name, err)
 			return
+		}
+		if len(m.opts.HostFunctions) > 0 {
+			b := m.rt.NewHostModuleBuilder("env")
+			for _, f := range m.opts.HostFunctions {
+				b = b.NewFunctionBuilder().WithFunc(f.Fn).Export(f.Name)
+			}
+			if _, err := b.Instantiate(ctx); err != nil {
+				m.err = fmt.Errorf("%s: host functions: %w", m.name, err)
+				return
+			}
 		}
 		m.compiled, m.err = m.rt.CompileModule(ctx, m.wasm)
 		if m.err != nil {
@@ -198,8 +221,8 @@ func (m *Module) Run(ctx context.Context, c Command) error {
 }
 
 // Instantiate creates a fresh instance of a WASI reactor module (one with
-// _initialize and exported functions, like libde265's shim). The caller
-// closes it.
+// _initialize and exported functions, like the shims of libde265, libFLAC
+// and mpg123). The caller closes it.
 func (m *Module) Instantiate(ctx context.Context) (api.Module, error) {
 	if err := m.Compile(); err != nil {
 		return nil, err
