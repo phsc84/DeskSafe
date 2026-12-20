@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | 2026-12-14: phases 0, 2 and 3 done. Next: phase 1, the tests with real files, in one go: [TEST-CHECKLIST.md](TEST-CHECKLIST.md). |
-| Covers | [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
+| Covers | [SPEC-audio](SPEC-audio.md) (phase 4, specified 2026-12-20), [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
 
 ## State of the specs (2026-12-10)
 
@@ -47,6 +47,16 @@
 1. Picture previews (no spike needed): `internal/preview`, `thmb` item in `internal/heif` (PI-3), `GET /api/preview/{handle}`, shared `web/js/grid.js` on the image pages.
 2. PDF spike: `ppmraw` in the Ghostscript fork (v0.2.0), measurements on the reference PC (PS-2, PS-3); if no go, `Windows.Data.Pdf` (PS-5).
 3. If go: `internal/ghostscript` split out of `internal/pdfa`, PDF page ranges, grid on Sort and delete pages and Merge.
+
+## Phase 4: audio tools (SPEC-audio) – specified 2026-12-20
+
+Order agreed with the user (SPEC-audio decision 1); details in SPEC-audio section 11.
+
+1. **A:** tag engine `internal/audiotag` (MP3 and FLAC tags, round trip, fuzzing), safe in-place writing with check and Undo (SPEC-audio section 4), page **Clean up tags** with preview and Tag options.
+2. **B0:** spike: forks `wazero-libflac` and `wazero-mpg123` (SPEC-thirdparty decision 14), go/no-go AS-3.
+3. **B:** `internal/loudness`, `internal/audiodec`, page **ReplayGain**.
+4. **C:** page **Edit tags** with cover art.
+5. Real-file tests by the user once at the end, added to [TEST-CHECKLIST.md](TEST-CHECKLIST.md) then.
 
 ## Decisions taken with this plan (2026-12-10)
 
