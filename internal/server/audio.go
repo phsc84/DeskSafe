@@ -8,6 +8,7 @@ package server
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,6 +31,11 @@ type audioRow struct {
 	Before  int64    `json:"before,omitempty"` // file size
 	After   int64    `json:"after,omitempty"`
 	Error   string   `json:"error,omitempty"`
+	// ReplayGain (RG-10): the measured values as written, and a note such
+	// as "skipped: has ReplayGain" or "no MD5 to check".
+	Gain string `json:"gain,omitempty"`
+	Peak string `json:"peak,omitempty"`
+	Note string `json:"note,omitempty"`
 }
 
 // audioState is the server's state for the audio pages.
@@ -102,7 +108,7 @@ func (s *Server) handleAudioOptions(w http.ResponseWriter, r *http.Request) {
 	tags := s.audio.tags
 	s.audio.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"tags": tags, "undo": undo,
-		"defaults": map[string]any{"tagclean": audio.DefaultCleanOptions(tags)}})
+		"defaults": map[string]any{"tagclean": audio.DefaultCleanOptions(tags), "replaygain": replayGainOptions{}}})
 }
 
 // handleAudioAdd shows the Open dialog or the folder picker and lists the
@@ -187,11 +193,12 @@ func (s *Server) audioItem(e audio.Entry) file {
 		item.Format = af.Format.String()
 		item.Tags = af.Labels()
 		item.Warnings = af.Warnings
+		item.Gain, item.Peak = audio.Existing(af)
 		meta = af.Size - (af.AudioEnd - af.AudioStart)
 	}
 	s.mu.Lock()
 	f.Name, f.Folder, f.Size, f.Kind, f.Format, f.Error = item.Name, item.Folder, item.Size, item.Kind, item.Format, item.Error
-	f.Tags, f.Warnings, f.metaSize = item.Tags, item.Warnings, meta
+	f.Tags, f.Warnings, f.Gain, f.Peak, f.metaSize = item.Tags, item.Warnings, item.Gain, item.Peak, meta
 	s.mu.Unlock()
 	return item
 }
@@ -306,7 +313,7 @@ func (s *Server) handleClean(w http.ResponseWriter, r *http.Request) {
 	undo := s.newUndo("tagclean", files)
 	s.audioJob(w, "tagclean", files, func(ctx context.Context, f *file) audioRow {
 		var changes []string
-		res, err := audio.Apply(ctx, f.path, func(af *audiotag.File) (audiotag.Plan, bool, error) {
+		res, err := audio.Apply(ctx, f.path, func(_ context.Context, _ io.ReaderAt, af *audiotag.File) (audiotag.Plan, bool, error) {
 			c := audio.Clean(af, req.Options)
 			changes = c.Changes
 			return c.Plan, c.Changed, nil

@@ -239,6 +239,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/audio/clean/preview", s.handleCleanPreview)
 	api.HandleFunc("POST /api/audio/clean", s.handleClean)
 	api.HandleFunc("POST /api/audio/undo", s.handleAudioUndo)
+	api.HandleFunc("POST /api/audio/replaygain", s.handleReplayGain)
+	api.HandleFunc("POST /api/audio/replaygain/remove", s.handleReplayGainRemove)
 	static := http.FileServerFS(s.opts.Assets)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

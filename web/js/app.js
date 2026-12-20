@@ -11,6 +11,7 @@ import { RenamePage } from "./pages/rename.js";
 import { ArchivePage } from "./pages/archive.js";
 import { ConvertPage, ResizePage, ImageCompressPage } from "./pages/images.js";
 import { TagCleanPage } from "./pages/tagclean.js";
+import { ReplayGainPage } from "./pages/replaygain.js";
 import { FolderPanel } from "./pages/folder.js";
 import { S } from "./strings.js";
 
@@ -18,7 +19,7 @@ import { S } from "./strings.js";
 const pageClasses = {
   merge: MergePage, pages: PagesPage, compress: CompressPage, pdfa: ArchivePage, rename: RenamePage,
   convert: ConvertPage, resize: ResizePage, imgcompress: ImageCompressPage,
-  tagclean: TagCleanPage,
+  tagclean: TagCleanPage, replaygain: ReplayGainPage,
 };
 
 class App {

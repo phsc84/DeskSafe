@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -35,7 +36,7 @@ func writeFile(t *testing.T, dir, name string, b []byte) string {
 
 // setTitle is a Change that sets TITLE in an ID3v2.4 tag.
 func setTitle(title string) Change {
-	return func(f *audiotag.File) (audiotag.Plan, bool, error) {
+	return func(_ context.Context, _ io.ReaderAt, f *audiotag.File) (audiotag.Plan, bool, error) {
 		m, _ := f.Merged()
 		if m.First(audiotag.FieldTitle) == title {
 			return audiotag.Plan{}, false, nil
@@ -133,7 +134,7 @@ func TestApplyLeavesOriginal(t *testing.T) {
 	// A write that fails (a picture too large for FLAC).
 	flac := at.FLAC(at.FLACAudio(1000), at.Block{Type: 4, Data: at.Vorbis("v", "TITLE=x")})
 	p = writeFile(t, dir, "big.flac", flac)
-	big := func(f *audiotag.File) (audiotag.Plan, bool, error) {
+	big := func(_ context.Context, _ io.ReaderAt, f *audiotag.File) (audiotag.Plan, bool, error) {
 		m, _ := f.Merged()
 		m.Pictures = []audiotag.Picture{{Type: 3, MIME: "image/jpeg", Data: make([]byte, 17<<20)}}
 		return audiotag.Plan{Meta: m}, true, nil

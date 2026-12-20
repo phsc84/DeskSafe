@@ -18,7 +18,7 @@
 
 **Goal:** many small everyday tools (PDF first, later images, text, data) in one lean, offline Windows program. It should be as quick to extend as a web app, but without a hosted server, without telemetry and without downloading code at run time.
 
-**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: the category Audio with Clean up tags ([SPEC-audio.md](SPEC-audio.md)), Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)), both Archive and Convert also for whole folders ([SPEC-folders.md](SPEC-folders.md)).
+**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: the category Audio with Clean up tags and ReplayGain ([SPEC-audio.md](SPEC-audio.md)), Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)), both Archive and Convert also for whole folders ([SPEC-folders.md](SPEC-folders.md)).
 
 **Out of scope, permanently:** network access beyond `127.0.0.1`, telemetry, analytics, external resources (fonts, CDNs), an installer, background processes after the window is closed. Local data is limited to `%LOCALAPPDATA%\DeskSafe` (AR-7).
 
@@ -83,11 +83,12 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/rename/add` | Open dialog or folder picker for Rename (RN-1). Body: `{folders, title}`. Returns `{items: [RenameItem]}` or `{cancelled: true}`; `422` above 20,000 items. |
 | `POST /api/rename` | Renames (RN-9). Body: `{items: [{handle, name}]}`. Returns `RenameResult`; `409` with `{error, problems: [{handle, error}]}` when a check fails (nothing renamed) or a job runs. |
 | `POST /api/rename/undo` | Undoes the last rename (RN-10). Returns `RenameResult`; `409` when there is nothing to undo. |
-| `GET`/`POST /api/audio/options` | Tag options of the audio tools (SPEC-audio AU-8), saved in `settings.json`; also the defaults of Clean up tags and how many files each tool can undo. |
-| `POST /api/audio/add` | Open dialog (`Audio (*.mp3;*.flac)`) or folder picker; lists MP3 and FLAC files, folders with all subfolders (AU-2). Body: `{folders, title, listed}`. Returns `{items: [FileInfo]}` with `kind: "audio"`, `format`, `tags` (tag types) and `warnings`, or `{cancelled: true}`; `422` above 20,000 files. |
+| `GET`/`POST /api/audio/options` | Tag options of the audio tools (SPEC-audio AU-8), saved in `settings.json`; also the defaults of Clean up tags and ReplayGain and how many files each tool can undo. |
+| `POST /api/audio/add` | Open dialog (`Audio (*.mp3;*.flac)`) or folder picker; lists MP3 and FLAC files, folders with all subfolders (AU-2). Body: `{folders, title, listed}`. Returns `{items: [FileInfo]}` with `kind: "audio"`, `format`, `tags` (tag types), `warnings` and the track `gain` and `peak` the file has (RG-10), or `{cancelled: true}`; `422` above 20,000 files. |
 | `POST /api/audio/items` | The current state of listed audio files, after a run. Body: `{handles}`. |
 | `POST /api/audio/clean/preview`, `POST /api/audio/clean` | Clean up tags as a job: what would change (CL-6), or the run itself (AU-4 to AU-7). Body: `{handles, options, keepModTime}`. The job has `progress` and per-file rows `audio: [{handle, changed, changes, before, after, error}]`. |
 | `POST /api/audio/undo` | Restores the files of a tool's last run (AU-9) as a job. Body: `{tool}`; `409` when there is nothing to undo. |
+| `POST /api/audio/replaygain`, `POST /api/audio/replaygain/remove` | ReplayGain as a job (SPEC-audio 5.2): Scan and write, or Remove ReplayGain. Body: `{handles, options: {skipExisting}, keepModTime}`. Rows as above, plus `gain`, `peak` (as written) and `note` ("skipped: has ReplayGain", "no MD5 to check", "no ReplayGain"). Undo with `{tool: "replaygain"}`. |
 
 `FileInfo = {handle, name, folder, size, kind, pages, format, width, height}`, where `folder` is shown to the user, `kind` is `pdf` or `image`, `pages` is the PDF page count (0 if not a readable PDF, with `error`) and `sizes` the pages' sizes in points, and pictures have `format`, `width` and `height` as displayed (with `error` when unreadable). `OutputInfo = {handle, name, folder}`. `RenameItem = {handle, name, folder, dir, inner, created, modified}` (times in ms since 1970; `inner`: found inside an added folder). `RenameResult = {renamed, failed: [{handle, error}], items: [RenameItem], undo, ms}`, where `items` are all listed items whose name or folder changed and `undo` says whether Undo is available.
 
@@ -239,7 +240,8 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `third_party/ghostscript`, `third_party/libde265` | Embedded WebAssembly modules from DeskSafe's own forks, with version, checksum and licence (SPEC-thirdparty TP-5) |
 | `internal/preview`, `internal/ghostscript` | Previews; the shared Ghostscript module ([SPEC-preview.md](SPEC-preview.md)) |
 | `internal/folderrun`, `internal/recycle` | Folder runs: scan, run, report; the Recycle Bin and sleep prevention ([SPEC-folders.md](SPEC-folders.md)) |
-| `internal/audiotag`, `internal/audio` | Audio tools: tag engine for MP3 and FLAC, safe in-place writing with Undo, Clean up tags ([SPEC-audio.md](SPEC-audio.md)) |
+| `internal/audiotag`, `internal/audio` | Audio tools: tag engine for MP3 and FLAC, safe in-place writing with Undo, Clean up tags, ReplayGain ([SPEC-audio.md](SPEC-audio.md)) |
+| `internal/audiodec`, `internal/loudness` | Decoding MP3 and FLAC through the mpg123 and libFLAC modules; BS.1770 / EBU R128 loudness and sample peak (SPEC-audio RG-3 to RG-9) |
 | `web/` | The interface (HTML, CSS, JS modules), embedded; `/js/features.js` is answered by the server (SPEC-pdfa PX-2) |
 
 Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreSafe copy). The COM dialog code needed by `internal/dialog` is taken over from it (origin noted in the file header).
