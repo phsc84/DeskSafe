@@ -4,6 +4,8 @@
 #
 #   third_party/update.sh ghostscript v0.2.0
 #   third_party/update.sh libde265 v0.2.0
+#   third_party/update.sh libflac v0.1.0
+#   third_party/update.sh mpg123 v0.1.0
 set -euo pipefail
 name="$1" tag="$2"
 dir="$(cd "$(dirname "$0")" && pwd)/$name"

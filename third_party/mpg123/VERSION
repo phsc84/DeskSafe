@@ -1,0 +1,5 @@
+upstream: mpg123 1.34.1 (mpg123-1.34.1.tar.bz2, sha256 e96ff1978a60511fa2e23c06bcd056d81f57e2a11de7d3dcbbaca71975fcb0ad)
+fork: v0.1.0 (59dee64976ac53f2e669e82679603458e0d586e7)
+toolchain: wasi-sdk 34.0
+flags: -O2 -fno-exceptions -ffunction-sections -fdata-sections, OPT_GENERIC, float output, wasm32-wasip1, reactor
+patches: 0
