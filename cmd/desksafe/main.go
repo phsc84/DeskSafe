@@ -41,18 +41,25 @@ func main() {
 	if *experimental {
 		go ghostscript.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
 	}
+	var settingsMu sync.Mutex // st is saved from request handlers
 	if pathErr == nil {
 		opts.SettingsPath = settingsPath // AR-8
+		opts.AudioTags = st.AudioTags
+		opts.SaveAudioTags = func(t settings.AudioTags) { // SPEC-audio AU-8
+			settingsMu.Lock()
+			defer settingsMu.Unlock()
+			st.AudioTags = &t
+			settings.Save(settingsPath, st) //nolint:errcheck // a convenience, as the window place
+		}
 	}
 	// Remember the window for the next start (AR-7), saved on every change
 	// rather than on exit: the exe lingers after the window closes (AR-5).
 	// Not in development mode: there the page runs in whatever browser the
 	// URL was opened in.
 	if !*noBrowser && pathErr == nil {
-		var mu sync.Mutex
 		opts.OnWindow = func(w settings.Window) {
-			mu.Lock()
-			defer mu.Unlock()
+			settingsMu.Lock()
+			defer settingsMu.Unlock()
 			if st.Window != nil {
 				w = st.Window.Merge(w)
 				if w == *st.Window {

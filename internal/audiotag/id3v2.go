@@ -302,9 +302,12 @@ func decodeFrame(t *Tag, src *id3Source, id string, fl uint16, data []byte, tagU
 		desc, rest, _ := cutString(data[1:], enc)
 		name := decodeText(desc, enc)
 		values := decodeTextList(rest, enc)
-		if name == "" || len(values) == 0 {
+		if name == "" {
 			keep()
 			return nil
+		}
+		if len(values) == 0 {
+			values = []string{""} // an empty field, for CL-1 to remove
 		}
 		m.add(name, values...)
 		record("TXXX:"+upperASCII(name), values)
@@ -312,8 +315,7 @@ func decodeFrame(t *Tag, src *id3Source, id string, fl uint16, data []byte, tagU
 		enc := data[0]
 		values := decodeTextList(data[1:], enc)
 		if len(values) == 0 {
-			keep()
-			return nil
+			values = []string{""} // an empty field, for CL-1 to remove
 		}
 		return textFrame(t, src, id, values, keep, record)
 	case id == "COMM" || id == "USLT":

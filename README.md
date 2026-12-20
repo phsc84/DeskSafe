@@ -78,6 +78,22 @@ confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
   action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
   `Alt` + underlined letter for every button.
 
+### Audio *(experimental)*
+
+Hidden until tested with real music files: start with `-experimental`.
+Details: [docs/SPEC-audio.md](docs/SPEC-audio.md).
+
+| Page | What it does |
+|---|---|
+| **Clean up tags** | Tidy the tags of MP3 and FLAC files, as foobar2000 does: trim spaces, remove empty and repeated values, standard field names, split track numbers, remove chosen fields, pictures or binary frames; choose the tag types (ID3v2.3 or 2.4, APEv2, ID3v1; ID3 and APE inside FLAC are removed); smallest file without padding. A preview shows every change first. |
+
+The audio tools change the files themselves, but never the audio: each file is
+written anew next to the original, read back and checked (same audio bytes,
+the intended tags) before it replaces it, keeping its creation date and
+attributes. **Undo** puts the files of the last run back byte for byte.
+ReplayGain and a tag editor follow.
+
+
 **Compression levels**
 
 | Level | Effect |

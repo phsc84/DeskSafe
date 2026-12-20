@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 2 (2026-12-20): track gain only, defaults confirmed (decisions 8, 9); phase A in progress. Draft 1 (2026-12-20). Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
+| Status | Draft 3 (2026-12-20): phase A implemented behind `-experimental` (tag engine, section 4, Clean up tags); B and C open. Draft 2 (2026-12-20): track gain only, defaults confirmed (decisions 8, 9). Draft 1 (2026-12-20). Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
 | Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, dialogs, API; section 10 lists what changes there. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libFLAC and mpg123. [SPEC-folders.md](SPEC-folders.md): the scan rules reused by AU-2. |
 
 ## 0. How to use this document
@@ -168,7 +168,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 - **CL-3** Tag types, MP3: **ID3v2** is always written (version from AU-8). **APEv2**: *Merge into ID3v2 and remove* (default) / *Keep* (also updated) / *Write* (as AU-8). **ID3v1**: *Remove* (default) / *Write*. **Lyrics3** is always removed. Before an APE or ID3v1 tag is removed, its fields are merged into ID3v2; fields that already exist there win, and conflicts with different values are listed in the preview (CL-6). FLAC: always AT-12.
 - **CL-4** **Convert ID3v2 to the chosen version** (on): files whose ID3v2 has a different version than AU-8 are converted, even if no rule changes a field.
 - **CL-5** **Smallest file** (off): padding *None* (AT-13) for this run, whatever the Tag options say; with FLAC, the metadata blocks are also put in AT-10's order. Together with the rules this is foobar2000's *Optimize file layout + minimize file size*. The page explains the trade-off: "Without padding, every later tag change rewrites the whole file. On local disks that takes a moment; on the NAS it takes longer."
-- **CL-6** Preview: as soon as files are listed and whenever an option changes, the server works out per file what would change, without writing (a job, API-1; cancellable). The rows show `k changes` and the size difference; selecting a row shows the list: `ARTIST: "Beatles " → "Beatles"`, `TRACKNUMBER: "3/12" → 3, TOTALTRACKS: 12`, `APEv2 removed (fields merged)`, `conflict: ALBUM "Help" (ID3v2) vs "Help!" (APE), ID3v2 kept`, `padding 64 KB → 0`. Files with nothing to change are marked *unchanged* and aren't written. The preview is the confirmation, as with Rename (RN-9); **Clean up** (Ctrl+S) starts the run.
+- **CL-6** Preview: as soon as files are listed and whenever an option changes, the server works out per file what would change, without writing (a job, API-1; cancellable). The rows show `k changes` (after the run: the size difference); selecting a row shows the list: `ARTIST: "Beatles " → "Beatles"`, `TRACKNUMBER: "3/12" → 3, TOTALTRACKS: 12`, `APEv2 removed (fields merged)`, `conflict: ALBUM "Help" (ID3v2) vs "Help!" (APE), ID3v2 kept`, `padding 64 KB → 0`. Files with nothing to change are marked *unchanged* and aren't written. The preview is the confirmation, as with Rename (RN-9); **Clean up** (Ctrl+S) starts the run.
 
 ### 5.2 ReplayGain
 
@@ -252,15 +252,7 @@ DeskSafe is GPL-3.0. libFLAC is BSD-3-Clause (Xiph.Org; only the library is buil
 
 ## 10. Changes to SPEC-webui
 
-To be made when phase A is implemented:
-
-| Where | Change |
-|---|---|
-| Section 1 | The category Audio is in scope behind `-experimental`. |
-| SEC-6 | Audio pages are the second place (after Rename) where existing files are changed: only files listed there, only their tags, through section 4. |
-| Section 3 | `POST /api/audio/add` (dialog or folder picker, listing AU-2; returns `{items: [AudioItem]}`, `422` above 20,000); `POST /api/audio/tags` (full tags of given handles, for Edit tags); `GET /api/audio/picture/{handle}?index=N&size=thumb\|full`; `POST /api/jobs` with tools `tagclean` (options CL-1 to CL-5, `preview: true` for CL-6), `replaygain` (RG-1, RG-2), `tagsave` (field changes per handle, ED-7), `audioundo` (`{tool}`); `GET /api/jobs/{id}` with progress and per-file results as for the image tools. `AudioItem = {handle, name, folder, size, format, tags: [type], warnings, error}`. |
-| DLG-3 | The audio filter (AU-2); the Open dialog for cover pictures (ED-6). |
-| UI-3 | Category Audio after Files; with `-experimental` Edit tags is `Alt+9`, the other two audio tools have no Alt+digit (only nine digits). |
+Done with phase A (2026-12-20): section 1 (Audio in scope behind `-experimental`), SEC-6 (audio pages change existing files, only listed ones, only their tags), section 3 (`GET`/`POST /api/audio/options`, `POST /api/audio/add`, `/api/audio/items`, `/api/audio/clean/preview`, `/api/audio/clean`, `/api/audio/undo`; jobs carry per-file rows `audio`), DLG-3 (audio filter), UI-3 (Clean up tags is `Alt+9`; later audio tools have no digit), section 7 (packages). Phase B and C add their endpoints there (`/api/audio/replaygain`, `/api/audio/tags`, `/api/audio/picture/{handle}`, `/api/audio/save`).
 
 ## 11. Implementation phases
 

@@ -53,6 +53,12 @@ export const renameAdd = (folders, title) => call("rename/add", { folders, title
 export const rename = (items) => call("rename", { items });
 export const renameUndo = () => call("rename/undo");
 
+/** Audio tools (SPEC-audio section 10). With tags, saves the Tag options. */
+export const audioOptions = (tags) =>
+  tags ? call("audio/options", { tags }) : call("audio/options", undefined, { method: "GET" });
+export const audioAdd = (folders, title, listed) => call("audio/add", { folders, title, listed });
+export const audioItems = (handles) => call("audio/items", { handles });
+
 /** Uploads a dropped file (DND-1); kind "image" for the image tools. */
 export const upload = (file, kind) =>
   call("upload", undefined, {

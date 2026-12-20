@@ -16,6 +16,9 @@ type Dialogs interface {
 	// OpenImages shows the Open dialog for pictures (IU-1), with multiple
 	// selection; nil without error when cancelled.
 	OpenImages(title string) ([]string, error)
+	// OpenAudio shows the Open dialog for MP3 and FLAC files (SPEC-audio AU-2),
+	// with multiple selection; nil without error when cancelled.
+	OpenAudio(title string) ([]string, error)
 	// OpenFolder shows the folder picker for one folder (OUT-1); "" without
 	// error when cancelled.
 	OpenFolder(title string) (string, error)

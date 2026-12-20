@@ -14,6 +14,16 @@ import (
 // Settings is the content of settings.json.
 type Settings struct {
 	Window *Window `json:"window,omitempty"`
+	// AudioTags are the Tag options of the audio tools (SPEC-audio AU-8).
+	AudioTags *AudioTags `json:"audioTags,omitempty"`
+}
+
+// AudioTags mirrors audio.TagOptions; settings stays free of the tools.
+type AudioTags struct {
+	ID3v2Version int  `json:"id3v2Version"`
+	APE          bool `json:"ape"`
+	ID3v1        bool `json:"id3v1"`
+	Padding      int  `json:"padding"`
 }
 
 // Window is the app window's last normal (not maximized) bounds in DIPs,

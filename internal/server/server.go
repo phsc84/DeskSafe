@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/phsc84/desksafe/internal/audio"
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/preview"
@@ -56,6 +57,10 @@ type Options struct {
 	// ExperimentalDelete offers Delete originals in folder runs, which waits
 	// for the tests with real files (docs/SPEC-folders.md FR-8a).
 	ExperimentalDelete bool
+	// AudioTags are the saved Tag options of the audio tools (SPEC-audio
+	// AU-8); SaveAudioTags saves new ones. Both optional.
+	AudioTags     *settings.AudioTags
+	SaveAudioTags func(settings.AudioTags)
 }
 
 // Server is one instance of the local server.
@@ -82,6 +87,7 @@ type Server struct {
 	renaming map[string]*file // items added for Rename, by lowercase path (RN-1)
 	undo     []undoItem       // the last rename (RN-10)
 	renameMu sync.Mutex       // one rename or undo at a time
+	audio    audioState       // the audio pages (SPEC-audio)
 
 	done     chan struct{}
 	doneOnce sync.Once
@@ -133,6 +139,7 @@ func New(opts Options) (*Server, error) {
 		files:    map[string]*file{},
 		jobs:     map[string]*job{},
 		renaming: map[string]*file{},
+		audio:    audioState{files: map[string]*file{}, undo: map[string]*audio.Undo{}, tags: tagsFromSettings(opts.AudioTags)},
 		lastSeen: time.Now(),
 		done:     make(chan struct{}),
 	}
@@ -225,6 +232,13 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/rename/add", s.handleRenameAdd)
 	api.HandleFunc("POST /api/rename", s.handleRename)
 	api.HandleFunc("POST /api/rename/undo", s.handleRenameUndo)
+	api.HandleFunc("GET /api/audio/options", s.handleAudioOptions)
+	api.HandleFunc("POST /api/audio/options", s.handleAudioOptions)
+	api.HandleFunc("POST /api/audio/add", s.handleAudioAdd)
+	api.HandleFunc("POST /api/audio/items", s.handleAudioItems)
+	api.HandleFunc("POST /api/audio/clean/preview", s.handleCleanPreview)
+	api.HandleFunc("POST /api/audio/clean", s.handleClean)
+	api.HandleFunc("POST /api/audio/undo", s.handleAudioUndo)
 	static := http.FileServerFS(s.opts.Assets)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -39,8 +39,14 @@ type file struct {
 	Format string `json:"format,omitempty"`
 	Width  int    `json:"width,omitempty"`
 	Height int    `json:"height,omitempty"`
+	// Audio files (SPEC-audio AU-13): kind "audio", format MP3 or FLAC, the tag
+	// types found and warnings about them.
+	Tags     []string `json:"tags,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 
 	path      string // never sent to the page
+	audio     bool   // listed on an audio page: its tags may be changed (AU-3)
+	metaSize  int64  // bytes outside the audio region, for Undo (AU-9)
 	pages     []pdf.Size
 	output    bool // chosen in a Save dialog
 	uploaded  bool // dropped onto the page

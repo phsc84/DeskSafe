@@ -78,8 +78,9 @@ var (
 			"*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff"},
 		{"All files (*.*)", "*.*"},
 	}
-	csvTypes = [][2]string{{"CSV files (*.csv)", "*.csv"}, {"All files (*.*)", "*.*"}}
-	anyType  = [][2]string{{"All files (*.*)", "*.*"}}
+	audioTypes = [][2]string{{"Audio (*.mp3;*.flac)", "*.mp3;*.flac"}, {"All files (*.*)", "*.*"}}
+	csvTypes   = [][2]string{{"CSV files (*.csv)", "*.csv"}, {"All files (*.*)", "*.*"}}
+	anyType    = [][2]string{{"All files (*.*)", "*.*"}}
 )
 
 // native shows the dialogs on one dedicated COM thread (DLG-1).
@@ -127,6 +128,11 @@ func (n *native) OpenAny(title string) (paths []string, err error) {
 
 func (n *native) OpenImages(title string) (paths []string, err error) {
 	n.run(func() { paths, err = openItems(title, fosFileMustExist|fosAllowMultiSelect, imageTypes) })
+	return paths, err
+}
+
+func (n *native) OpenAudio(title string) (paths []string, err error) {
+	n.run(func() { paths, err = openItems(title, fosFileMustExist|fosAllowMultiSelect, audioTypes) })
 	return paths, err
 }
 
