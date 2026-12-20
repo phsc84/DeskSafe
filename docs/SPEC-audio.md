@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 3 (2026-12-20): phase A implemented behind `-experimental` (tag engine, section 4, Clean up tags); B and C open. Draft 2 (2026-12-20): track gain only, defaults confirmed (decisions 8, 9). Draft 1 (2026-12-20). Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
+| Status | Draft 4 (2026-12-20): decoder spike done, go (AS-7); forks `wazero-libflac` and `wazero-mpg123` released and embedded. Draft 3 (2026-12-20): phase A implemented behind `-experimental` (tag engine, section 4, Clean up tags). Draft 2 (2026-12-20): track gain only, defaults confirmed (decisions 8, 9). Draft 1 (2026-12-20). Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
 | Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, dialogs, API; section 10 lists what changes there. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libFLAC and mpg123. [SPEC-folders.md](SPEC-folders.md): the scan rules reused by AU-2. |
 
 ## 0. How to use this document
@@ -41,6 +41,12 @@ The category is shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) u
 - **AS-4** Upstream for mpg123: mpg123 is developed in Subversion, not git. The spike settles how TP-1's pinned submodule is replaced: the official release tarball pinned by SHA-256 in `UPSTREAM`, or an official git mirror if there is one. The choice goes into SPEC-thirdparty section 8.
 - **AS-5** Not part of the spike: building the libFLAC encoder. It stays possible later (re-encoding, section 1) from the same fork.
 - **AS-6** Results go into this document (RG-9 ABI, APERF numbers), and the status changes to Draft 2.
+- **AS-7** **Done (2026-12-20), go.** Forks created and released as `v0.1.0`; both builds reproducible (the same SHA-256 locally on Windows and in CI), without patches and without exception handling (AS-1):
+  - `wazero-libflac`: libFLAC 1.5.0, decoder only (11 source files), 66 KB. Streams with known samples (16 and 24 bit, mono to 5.1) and the output of the `flac` command at levels 0, 5 and 8 decode exactly, with the MD5 confirmed (AS-2). One hour of CD-quality FLAC: about 14–17 s on a GitHub runner, in one instance.
+  - `wazero-mpg123`: mpg123 1.34.1, generic C decoder with float output, 197 KB. MP3s made by lame (CBR 320, VBR V2 with LAME tag, mono, MPEG-2 22.05 kHz) give exactly the original number of samples (gapless) and the values of a native mpg123 built from the same tarball within 2.3·10⁻⁶ of full scale (−113 dB): clang for WebAssembly and gcc for x86 round some float operations differently, which changes a loudness value by far less than 0.001 dB (AS-2). One hour of MP3: about 10–19 s on a GitHub runner.
+  - Upstream of mpg123 (AS-4): the release tarball, pinned by SHA-256 in `UPSTREAM.env`, from mpg123.de with the SourceForge mirror as fallback. The weekly check reads mpg123.de for new releases and asks OSV.dev for advisories in the Debian ecosystem, since OSV can't match mpg123 by commit (checked: 1.25.0 lists eight advisories, 1.34.1 none).
+  - Neither fork uses CMake or configure: wasi-sdk's `clang` compiles a fixed list of sources with a hand-written `config.h`, so the same script runs in the pinned container and on Windows.
+  - Speed on the reference PC is measured with real files in phase B (APERF-4); the runner numbers are well inside AS-3.
 
 ## 3. Tag engine (`internal/audiotag`)
 
@@ -179,11 +185,12 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 - **RG-5** Mono: one channel with weight 1.0, as BS.1770. If foobar2000 treats mono differently (checked with the reference set, RG-12), DeskSafe follows foobar2000 and this text is changed.
 - **RG-6** Written fields: REPLAYGAIN_TRACK_GAIN and REPLAYGAIN_TRACK_PEAK. FLAC: Vorbis comment. MP3: ID3v2 `TXXX` with the upper-case names (as foobar2000), and in an APEv2 tag too if the file has one or AU-8 asks for one. REPLAYGAIN_ALBUM_* fields written by other programs are left as they are by *Scan and write* and removed by *Remove ReplayGain*.
 - **RG-7** Decoding: MP3 through libmpg123 with gapless playback (the encoder delay and padding from the LAME tag are left out, as players do); FLAC through libFLAC. Both run as WASM reactors from DeskSafe's own forks (SPEC-thirdparty section 8). A file that can't be decoded fails with mpg123's or libFLAC's message.
-- **RG-8** FLAC integrity: libFLAC checks the MD5 of the decoded audio against STREAMINFO. A mismatch fails the row ("audio data damaged: MD5 mismatch"), and nothing is written to that file. Files without an MD5 (all zeros) are marked "no MD5 to check". MP3 frames with CRC errors are counted by mpg123; the row warns "k damaged frames", and the gain is still written.
-- **RG-9** Interface to the modules (shim **ABI 1**, the same shape for both, to be confirmed by the spike):
+- **RG-8** FLAC integrity: libFLAC checks the MD5 of the decoded audio against STREAMINFO. A mismatch fails the row ("audio data damaged: MD5 mismatch"), and nothing is written to that file. Files without an MD5 (all zeros) are marked "no MD5 to check". mpg123 skips damaged MP3 frames and resynchronises without reporting them (AS-7), so MP3 rows get no such warning.
+- **RG-9** Interface to the modules (shim **ABI 1**, the same for both; confirmed by the spike, AS-7):
   - Go passes only what the decoder needs: for MP3 the audio region (AT-6), so mpg123 never parses tags; for FLAC `fLaC`, STREAMINFO (marked as the last block) and the audio frames, so libFLAC never parses pictures or comments;
   - the module reads the data through one imported host function, `env.ds_read(ptr, len) → n` (0 at the end, −1 on error or cancel); no seeking;
-  - exports: `ds_abi()`, `ds_open() → status`, `ds_info(ptr)` (sample rate, channels, bits per sample, total samples if known), `ds_decode(ptr, max_frames) → frames` (interleaved float32 in [−1, 1], may exceed it for MP3), `ds_close() → status` (libFLAC: MD5 result; mpg123: damaged-frame count);
+  - exports: `ds_abi_version()`; `ds_open() → status`; `ds_info() → ptr` to 24 bytes (sample rate, channels, bits per sample, MD5 present, total samples per channel if known); `ds_decode() → frames` of the next block (one FLAC block or MPEG frame), interleaved float32 at `ds_buffer()`, nominally in [−1, 1], MP3 may exceed it; `ds_errors()` (libFLAC: damaged frames; mpg123: always 0); `ds_error()` (message); `ds_close() → status` (libFLAC: MD5 OK, mismatch or none; mpg123: none). `ds_close` frees everything, so one instance can decode many files;
+  - `internal/wasmrt` gets support for host functions (the `env` module), which the image and PDF modules didn't need;
   - the module has no file system (TP-9) and a memory limit of 32 MB; it runs uninterruptible (TP-8), and a cancel reaches it within one `ds_read`, which returns −1.
 - **RG-10** Results: the rows show track gain and track peak (and *Result*); the list can be sorted by them. The values are written only after a file has been fully decoded; a cancel discards the files being measured.
 - **RG-11** Speed: files are decoded in parallel (AU-11).
@@ -235,7 +242,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 
 ## 7. Size and performance
 
-- **APERF-1** Exe size: both modules together at most 1.5 MB (AS-3); the Go packages add about 1 MB.
+- **APERF-1** Exe size: both modules together at most 1.5 MB (AS-3), measured 263 KB; the Go packages add about 1 MB.
 - **APERF-2** Listing: 20,000 files are listed with their tag summary (AU-13) in under 60 s on a local SSD; only the metadata is read, never the audio.
 - **APERF-3** Writing a file costs one full copy of it (AU-4); a 30 MB FLAC on a local SSD takes well under 1 s. Free space for `min(NumCPU, 4)` such copies is needed in the files' folders.
 - **APERF-4** ReplayGain on the reference PC: 60 minutes of FLAC in under 15 s with four files at a time, the same as MP3 in under 25 s. Numbers from the spike (AS-3) replace these targets.
@@ -258,8 +265,8 @@ Done with phase A (2026-12-20): section 1 (Audio in scope behind `-experimental`
 
 | Phase | Content | Gate |
 |---|---|---|
-| A | `internal/audiotag` (all reading, writing, round trip, fuzzing), section 4 (writing, checking, replacing, Undo), Clean up tags with preview, Tag options, list and page | — |
-| B0 | Spike AS-1 to AS-6: forks `wazero-libflac` and `wazero-mpg123` with CI, releases, embedding | Go/no-go AS-3 |
+| A ✅ | `internal/audiotag` (all reading, writing, round trip, fuzzing), section 4 (writing, checking, replacing, Undo), Clean up tags with preview, Tag options, list and page | — |
+| B0 ✅ | Spike AS-1 to AS-7: forks `wazero-libflac` and `wazero-mpg123` with CI, releases, embedding | Go/no-go AS-3: go (2026-12-20) |
 | B | `internal/loudness` with EBU Tech 3341 tests, `internal/audiodec`, ReplayGain page | B0 go |
 | C | Edit tags with pictures and Number tracks | A done |
 | Test | Real-file tests by the user, once, at the end (section 12, added to TEST-CHECKLIST.md) | A, B, C done |

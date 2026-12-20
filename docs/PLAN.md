@@ -53,7 +53,7 @@
 Order agreed with the user (SPEC-audio decision 1); details in SPEC-audio section 11.
 
 1. ✅ **A** (done 2026-12-20, PRs #23 to #25): tag engine `internal/audiotag` (MP3 and FLAC tags, round trip, fuzzing), safe in-place writing with check and Undo (SPEC-audio section 4), page **Clean up tags** with preview and Tag options.
-2. **B0:** spike: forks `wazero-libflac` and `wazero-mpg123` (SPEC-thirdparty decision 14), go/no-go AS-3.
+2. ✅ **B0** (done 2026-12-20, go): spike: forks `wazero-libflac` and `wazero-mpg123` (SPEC-thirdparty decision 14), go/no-go AS-3.
 3. **B:** `internal/loudness`, `internal/audiodec`, page **ReplayGain**.
 4. **C:** page **Edit tags** with cover art.
 5. Real-file tests by the user once at the end, added to [TEST-CHECKLIST.md](TEST-CHECKLIST.md) then.

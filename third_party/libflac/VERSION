@@ -1,0 +1,5 @@
+upstream: libFLAC 1.5.0 (1507800de4b70e21be71f38caa0d9079d0bc6e45)
+fork: v0.1.0 (e595cc447b680d9e887ad6203ee922d3b1880e8f)
+toolchain: wasi-sdk 34.0
+flags: -O2 -fno-exceptions -ffunction-sections -fdata-sections, wasm32-wasip1, reactor, decoder only
+patches: 0
