@@ -190,7 +190,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
   - Go passes only what the decoder needs: for MP3 the audio region (AT-6), so mpg123 never parses tags; for FLAC `fLaC`, STREAMINFO (marked as the last block) and the audio frames, so libFLAC never parses pictures or comments;
   - the module reads the data through one imported host function, `env.ds_read(ptr, len) → n` (0 at the end, −1 on error or cancel); no seeking;
   - exports: `ds_abi_version()`; `ds_open() → status`; `ds_info() → ptr` to 24 bytes (sample rate, channels, bits per sample, MD5 present, total samples per channel if known); `ds_decode() → frames` of the next block (one FLAC block or MPEG frame), interleaved float32 at `ds_buffer()`, nominally in [−1, 1], MP3 may exceed it; `ds_errors()` (libFLAC: damaged frames; mpg123: always 0); `ds_error()` (message); `ds_close() → status` (libFLAC: MD5 OK, mismatch or none; mpg123: none). `ds_close` frees everything, so one instance can decode many files;
-  - `internal/wasmrt` gets support for host functions (the `env` module), which the image and PDF modules didn't need;
+  - `internal/wasmrt` gets support for host functions (the `env` module, `Options.HostFunctions`), which the image and PDF modules didn't need. `ds_read` finds the stream of its instance through the context of the call into the module, so one compiled module serves the parallel decodes of AU-11; each file gets a fresh instance;
   - the module has no file system (TP-9) and a memory limit of 32 MB; it runs uninterruptible (TP-8), and a cancel reaches it within one `ds_read`, which returns −1.
 - **RG-10** Results: the rows show track gain and track peak (and *Result*); the list can be sorted by them. The values are written only after a file has been fully decoded; a cancel discards the files being measured.
 - **RG-11** Speed: files are decoded in parallel (AU-11).
@@ -245,7 +245,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 - **APERF-1** Exe size: both modules together at most 1.5 MB (AS-3), measured 263 KB; the Go packages add about 1 MB.
 - **APERF-2** Listing: 20,000 files are listed with their tag summary (AU-13) in under 60 s on a local SSD; only the metadata is read, never the audio.
 - **APERF-3** Writing a file costs one full copy of it (AU-4); a 30 MB FLAC on a local SSD takes well under 1 s. Free space for `min(NumCPU, 4)` such copies is needed in the files' folders.
-- **APERF-4** ReplayGain on the reference PC: 60 minutes of FLAC in under 15 s with four files at a time, the same as MP3 in under 25 s. Numbers from the spike (AS-3) replace these targets.
+- **APERF-4** ReplayGain on the reference PC: 60 minutes of FLAC in under 15 s with four files at a time, the same as MP3 in under 25 s. Numbers from the spike (AS-3) replace these targets. Measured on the reference PC (2026-12-20, `BenchmarkFLAC`, synthetic CD-quality FLAC with uncompressed frames): decoding and measuring take about 21 s per hour in one instance, so about 6 s with four at a time; the loudness meter alone takes 2.4 s per hour (`BenchmarkHour`). MP3 is measured with real files in the user's test (section 12).
 - **APERF-5** Memory: tags and pictures of one file are held in memory while it is written (at most AT-5's 512 MB, in practice a few MB); decoded audio is streamed through the loudness meter in blocks, never held as a whole.
 
 ## 8. Security
@@ -267,7 +267,7 @@ Done with phase A (2026-12-20): section 1 (Audio in scope behind `-experimental`
 |---|---|---|
 | A ✅ | `internal/audiotag` (all reading, writing, round trip, fuzzing), section 4 (writing, checking, replacing, Undo), Clean up tags with preview, Tag options, list and page | — |
 | B0 ✅ | Spike AS-1 to AS-7: forks `wazero-libflac` and `wazero-mpg123` with CI, releases, embedding | Go/no-go AS-3: go (2026-12-20) |
-| B | `internal/loudness` with EBU Tech 3341 tests, `internal/audiodec`, ReplayGain page | B0 go |
+| B | `internal/loudness` with EBU Tech 3341 tests, `internal/audiodec` (both done 2026-12-20), ReplayGain page | B0 go |
 | C | Edit tags with pictures and Number tracks | A done |
 | Test | Real-file tests by the user, once, at the end (section 12, added to TEST-CHECKLIST.md) | A, B, C done |
 
