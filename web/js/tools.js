@@ -66,6 +66,11 @@ const allTools = [
     desc: "Measure MP3 and FLAC files and write their track gain and peak.",
     keywords: "replay gain replaygain loudness volume normalize normalise level ebu r128 lufs peak mp3 flac music foobar",
   },
+  {
+    id: "tags", category: "audio", glyph: "\uE70F", name: "Edit tags", experimental: true,
+    desc: "Show and change the tags and cover art of MP3 and FLAC files.",
+    keywords: "tag tags edit editor metadata title artist album track number cover art picture genre mp3tag id3 vorbis music",
+  },
 ];
 
 export const tools = allTools.filter((t) => experimental || !t.experimental);

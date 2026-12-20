@@ -30,6 +30,11 @@ type Dialogs interface {
 	Save(title, suggested string) (string, error)
 	// SaveReport is Save for a CSV file (SPEC-folders FR-23).
 	SaveReport(title, suggested string) (string, error)
+	// OpenCover shows the Open dialog for one JPEG or PNG picture (SPEC-audio
+	// ED-6); "" without error when cancelled.
+	OpenCover(title string) (string, error)
+	// SavePicture is Save for a picture; ext is "jpg" or "png" (ED-6).
+	SavePicture(title, suggested, ext string) (string, error)
 	// Reveal opens Explorer with path selected.
 	Reveal(path string) error
 }

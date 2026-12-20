@@ -49,6 +49,7 @@ type file struct {
 
 	path      string // never sent to the page
 	audio     bool   // listed on an audio page: its tags may be changed (AU-3)
+	cover     bool   // a picture chosen for Edit tags (ED-6); only read
 	metaSize  int64  // bytes outside the audio region, for Undo (AU-9)
 	pages     []pdf.Size
 	output    bool // chosen in a Save dialog

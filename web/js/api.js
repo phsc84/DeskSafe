@@ -58,6 +58,19 @@ export const audioOptions = (tags) =>
   tags ? call("audio/options", { tags }) : call("audio/options", undefined, { method: "GET" });
 export const audioAdd = (folders, title, listed) => call("audio/add", { folders, title, listed });
 export const audioItems = (handles) => call("audio/items", { handles });
+export const audioTags = (handles) => call("audio/tags", { handles });
+export const audioCover = (title) => call("audio/cover", { title });
+export const audioPictureSave = (handle, index, title) => call("audio/picture/save", { handle, index, title });
+
+/** A picture of an audio file, or a chosen cover (i empty), as an object
+ * URL (ED-6). */
+export async function audioPicture(handle, i) {
+  const res = await fetch(`/api/audio/picture/${handle}${i === "" ? "" : `?i=${i}`}`, {
+    headers: { "X-DeskSafe-Token": sessionStorage.getItem(TOKEN_KEY) || "" },
+  });
+  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status, {});
+  return URL.createObjectURL(await res.blob());
+}
 
 /** Uploads a dropped file (DND-1); kind "image" for the image tools. */
 export const upload = (file, kind) =>
