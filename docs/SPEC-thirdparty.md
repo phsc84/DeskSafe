@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Draft 6 (2026-12-10): wazero/wazero#2522 is no longer a release condition; instead the exception-handling pattern is checked (TP-8a, TP-8b). Draft 5 (2026-12-10): every patch must reference the upstream issue/fix (TP-1a). Draft 4 (2026-12-09): libde265 shim ABI 2 (VUI colour description), used by the image tools (SPEC-images); released as v0.2.0. Draft 3: both forks released as v0.1.0 and embedded in DeskSafe (section 8). Draft 2: forks set up and verified. Draft 1 (2026-12-08). |
-| Used by | [SPEC-pdfa.md](SPEC-pdfa.md) (Ghostscript), [SPEC-images.md](SPEC-images.md) (libde265). |
+| Status | Draft 7 (2026-12-20): two planned forks for the audio tools, `wazero-libflac` and `wazero-mpg123` (section 2, TP-3, TP-14, section 8, decision 14); not created yet. Draft 6 (2026-12-10): wazero/wazero#2522 is no longer a release condition; instead the exception-handling pattern is checked (TP-8a, TP-8b). Draft 5 (2026-12-10): every patch must reference the upstream issue/fix (TP-1a). Draft 4 (2026-12-09): libde265 shim ABI 2 (VUI colour description), used by the image tools (SPEC-images); released as v0.2.0. Draft 3: both forks released as v0.1.0 and embedded in DeskSafe (section 8). Draft 2: forks set up and verified. Draft 1 (2026-12-08). |
+| Used by | [SPEC-pdfa.md](SPEC-pdfa.md) (Ghostscript), [SPEC-images.md](SPEC-images.md) (libde265), [SPEC-audio.md](SPEC-audio.md) (libFLAC, libmpg123; planned). |
 
 ## 0. How to use this document
 
@@ -21,6 +21,8 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 |---|---|---|---|
 | [`phsc84/wazero-ghostscript`](https://github.com/phsc84/wazero-ghostscript) | Ghostscript (ArtifexSoftware/ghostpdl, release tags) | none taken over: the wasi-sdk build needs no patches; `karelbilek/ghostscriptwazero` is credited in the README | PDF/A conversion |
 | [`phsc84/wazero-libde265`](https://github.com/phsc84/wazero-libde265) | strukturag/libde265 (release tags) | none, own build | HEVC decoding of iPhone HEIC tiles |
+| `phsc84/wazero-libflac` *(planned)* | xiph/flac (release tags) | none, own build | FLAC decoding for ReplayGain (SPEC-audio RG-7); later also encoding |
+| `phsc84/wazero-mpg123` *(planned)* | mpg123 (release tarballs or an official git mirror, SPEC-audio AS-4) | none, own build | MP3 decoding for ReplayGain (SPEC-audio RG-7) |
 | `phsc84/wazero-emscripten` | none | the emscripten fork used by `karelbilek/ghostscriptwazero` | **Not created.** Fallback only (TP-3a); not needed so far |
 
 - **TP-0** "Upstream" always means the original library project. Starting points are copied once into the fork (patches, build scripts) and from then on belong to DeskSafe; their original repositories are neither tracked nor needed for a build. The README of each fork names the starting point and the commit it was taken from, as credit and for the licence record.
@@ -29,7 +31,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 - **TP-2** No upstream file is deleted or rewritten in place. Stripping happens through configure and build options (e.g. Ghostscript with only the `pdfwrite` device, no X11, CUPS or printer drivers) and, where unavoidable, through small patches. Functions that WASI lacks are provided by the fork's own C files (e.g. `build/wasi-stubs.c`), not by patching upstream.
 - **TP-3** Toolchain: **wasi-sdk** for both libraries, at a fixed version (currently 34), targeting WASI preview 1 (`wasm32-wasip1`). No forked compiler.
   - Code that uses setjmp/longjmp (Ghostscript) is compiled with `-mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false` and linked with wasi-libc's `libsetjmp`. This produces the current form of the WebAssembly exception-handling instructions (`try_table`/`exnref`), the only form wazero accepts.
-  - A module that doesn't need setjmp/longjmp is built without exception handling. libde265 needs none: it uses setjmp only in ARM-specific code.
+  - A module that doesn't need setjmp/longjmp is built without exception handling. libde265 needs none: it uses setjmp only in ARM-specific code. libFLAC and libmpg123 are expected to need none either (checked by SPEC-audio AS-1).
 - **TP-3a** Fallback: if Ghostscript can't be built or run correctly with wasi-sdk, the emscripten fork from `karelbilek/ghostscriptwazero` is taken over once as `phsc84/wazero-emscripten`, pinned by commit, and changed only when a new Ghostscript release needs it. Not needed as of Ghostscript 10.08.0 and wasi-sdk 34.
 - **TP-4** A tagged release (`v*`) of a library fork publishes `<name>.wasm`, `SHA256SUMS` and `VERSION` (upstream tag and commit, fork commit, toolchain version and flags, patch count). The tag is pushed with git, or the release is created in the GitHub UI; CI attaches the files either way. CI builds twice and fails if the SHA-256 differs. Build times embedded by upstream are fixed with `SOURCE_DATE_EPOCH` set to the upstream commit time.
 
@@ -64,7 +66,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 
 ## 6. Licences
 
-- **TP-14** DeskSafe is GPL-3.0. libde265 is LGPL-3.0 and may be combined with it. Ghostscript is AGPL-3.0; GPL-3.0 section 13 allows combining it, and the Ghostscript part keeps its AGPL terms. The AGPL network clause doesn't come into play because DeskSafe serves only `127.0.0.1` to the local user. Fork repositories keep the upstream licences: `wazero-ghostscript` under AGPL-3.0 (`LICENSE`), `wazero-libde265` under LGPL-3.0-or-later (`COPYING.LESSER` with `COPYING`). DeskSafe's `THIRD_PARTY_LICENSES` lists every module (TP-7).
+- **TP-14** DeskSafe is GPL-3.0. libde265 is LGPL-3.0 and may be combined with it. Ghostscript is AGPL-3.0; GPL-3.0 section 13 allows combining it, and the Ghostscript part keeps its AGPL terms. The AGPL network clause doesn't come into play because DeskSafe serves only `127.0.0.1` to the local user. Fork repositories keep the upstream licences: `wazero-ghostscript` under AGPL-3.0 (`LICENSE`), `wazero-libde265` under LGPL-3.0-or-later (`COPYING.LESSER` with `COPYING`). libFLAC is BSD-3-Clause; only the library is built, not Xiph's GPL command-line tools, and `wazero-libflac` keeps upstream's licence files. libmpg123 is LGPL-2.1, which may be combined into a GPL-3.0 work; `wazero-mpg123` keeps upstream's `COPYING`. DeskSafe's `THIRD_PARTY_LICENSES` lists every module (TP-7).
 
 ## 7. Decisions
 
@@ -83,6 +85,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | 11 | ~~Release of exception-handling tools waits for a wazero release fixing #2522.~~ Replaced: no wait; the modules' use of `exnref` can't trigger #2522, which is guarded by TP-8b, the compiler engine and a check on each wazero update (TP-8a). No wazero patch or fork. | 2026-12-10 |
 | 12 | The `<signal.h>` patch for libde265 stays DeskSafe's own: no upstream pull request. It is still needed, because wasi-libc refuses `<signal.h>` without signal emulation; TP-13 checks that on every update. | 2026-12-14 |
 | 13 | Ghostscript runs uninterruptible (TP-8): PDF/A conversion is about five times faster (100 pages: 39 s instead of 3 min 22 s, identical size), and previews become possible. Cancel and time limits work through file access instead; a run that never touches a file can only be abandoned. | 2026-12-14 |
+| 14 | The audio tools get two more forks, `wazero-libflac` and `wazero-mpg123`, instead of small Go or single-file C decoders (go-mp3 is unmaintained, minimp3 too): large, long-maintained upstream projects under the same rules as Ghostscript and libde265. Both are reactors with the same shim shape (SPEC-audio RG-9), fed through a host read function, with no file system. The forks are created in phase B0 of SPEC-audio. | 2026-12-20 |
 
 ## 8. Status of the forks (2026-12-09)
 
@@ -97,3 +100,5 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | Speed (GitHub runner, wazero) | 6-page sample PDF about 3.4–4.0 s (Node/V8: 0.5 s) | about 11 ms per 512×512 tile, so about 0.5 s per 12 MP photo; DeskSafe runs it uninterruptible (SPEC-images IPERF-3) |
 | Release | `v0.1.0` (SHA-256 `f1d3affd…`); `v0.2.0` with `ppmraw` (2026-12-14) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`) |
 | In DeskSafe | `third_party/ghostscript`, run by `internal/ghostscript` for `internal/pdfa` and `internal/preview` | `third_party/libde265`, used by `internal/heif` |
+
+The planned audio forks `wazero-libflac` and `wazero-mpg123` (decision 14) get their columns here when they are created (SPEC-audio AS-6).
