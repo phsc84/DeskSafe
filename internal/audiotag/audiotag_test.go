@@ -418,3 +418,62 @@ func FuzzRead(f *testing.F) {
 		}
 	})
 }
+
+func TestVerify(t *testing.T) {
+	src := cat(v23Tag(), at.MP3Audio(5), at.APE("Album=x"))
+	f := mustRead(t, src)
+	h := hash(t, src, f)
+	m, _ := f.Merged()
+	m.Set(FieldTitle, "Changed")
+	for _, p := range []Plan{
+		{Meta: m, ID3v2Version: 3},
+		{Meta: m, ID3v2Version: 4, APE: true, ID3v1: true},
+		{Meta: &Metadata{}, Padding: PadNone},
+	} {
+		out := write(t, src, f, p)
+		if err := Verify(bytes.NewReader(out), int64(len(out)), MP3, h, p); err != nil {
+			t.Errorf("%+v: %v", p, err)
+		}
+	}
+	// A damaged audio region and a missing tag fail.
+	p := Plan{Meta: m, ID3v2Version: 4}
+	out := write(t, src, f, p)
+	bad := slices.Clone(out)
+	bad[len(bad)-100] ^= 1
+	if err := Verify(bytes.NewReader(bad), int64(len(bad)), MP3, h, p); !errors.Is(err, ErrCheck) {
+		t.Errorf("changed audio: %v", err)
+	}
+	p.APE = true
+	if err := Verify(bytes.NewReader(out), int64(len(out)), MP3, h, p); !errors.Is(err, ErrCheck) {
+		t.Errorf("missing APE: %v", err)
+	}
+
+	flac := at.FLAC(at.FLACAudio(500), at.Block{Type: BlockVorbis, Data: at.Vorbis("v", "A=b")})
+	g := mustRead(t, flac)
+	gm, _ := g.Merged()
+	gm.Set("NEW", "1")
+	fp := Plan{Meta: gm}
+	fout := write(t, flac, g, fp)
+	if err := Verify(bytes.NewReader(fout), int64(len(fout)), FLAC, hash(t, flac, g), fp); err != nil {
+		t.Errorf("FLAC: %v", err)
+	}
+}
+
+func TestMatches(t *testing.T) {
+	src := cat(v23Tag(), at.MP3Audio(5))
+	f := mustRead(t, src)
+	m, _ := f.Merged()
+	if !f.Matches(Plan{Meta: m, ID3v2Version: 3}) {
+		t.Error("unchanged v2.3 doesn't match")
+	}
+	if f.Matches(Plan{Meta: m, ID3v2Version: 4}) {
+		t.Error("v2.4 plan matches a v2.3 tag")
+	}
+	if f.Matches(Plan{Meta: m, ID3v2Version: 3, ID3v1: true}) {
+		t.Error("plan with ID3v1 matches a file without")
+	}
+	m.Set(FieldTitle, "x")
+	if f.Matches(Plan{Meta: m, ID3v2Version: 3}) {
+		t.Error("changed title matches")
+	}
+}
