@@ -1,5 +1,7 @@
 # Test checklist (phase 1)
 
+What is new and what to send back: [TEST-SUMMARY.md](TEST-SUMMARY.md).
+
 Everything that needs real files or a person, in one go. Everything else is
 covered by automated tests. Start DeskSafe with:
 
