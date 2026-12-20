@@ -450,6 +450,57 @@
       </div>
       <div class="result" data-result></div>
     </section>
+
+    <!-- Audio: ReplayGain (docs/SPEC-audio.md 5.2); experimental. -->
+    <section class="page" id="page-replaygain" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
+      <h1>ReplayGain</h1>
+      <p class="desc">Measure the loudness of each MP3 and FLAC file and write its track gain and peak, so that players can play every song at the same volume. Each file is measured on its own; there is no album gain. The audio is never changed.</p>
+      <div class="au-opts">
+        <fieldset class="img-opts">
+          <legend class="img-opt-label">Options</legend>
+          <label class="check"><input type="checkbox" data-opt="skipExisting" data-key="h"><span>Skip files that already <u>h</u>ave ReplayGain</span></label>
+        </fieldset>
+        <details class="au-tagopts" data-tagopts>
+          <summary>Tag options</summary>
+          <fieldset class="img-opts">
+            <legend class="sr-only">Tag options, shared by the audio tools</legend>
+            <p class="au-field">Files keep their tag types and ID3v2 version; these apply to tags that have to be added.</p>
+            <label class="rn-select"><span>MP3 tag version</span>
+              <select data-tag="id3v2Version"><option value="4">ID3v2.4</option><option value="3">ID3v2.3 (older car radios)</option></select></label>
+            <label class="check"><input type="checkbox" data-tag="ape"><span>Also write APEv2 to MP3</span></label>
+            <label class="check"><input type="checkbox" data-tag="id3v1"><span>Also write ID3v1 to MP3</span></label>
+            <label class="rn-select"><span>Padding</span>
+              <select data-tag="padding"><option value="0">Standard (4 KB)</option><option value="1">Keep</option><option value="2">None</option></select></label>
+          </fieldset>
+        </details>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="table-host" data-table></div>
+          <p class="hint" data-hint>Add MP3 and FLAC files or folders. Dropped files can't be changed.</p>
+        </div>
+        <div class="side">
+          <button data-action="add" data-key="a"><u>A</u>dd files…</button>
+          <button data-action="addFolder" data-key="o">Add f<u>o</u>lder…</button>
+          <span class="gap"></span>
+          <button data-action="remove" data-key="m">Re<u>m</u>ove</button>
+          <button data-action="clear" data-key="c"><u>C</u>lear</button>
+          <span class="gap"></span>
+          <button data-action="undo" data-key="u" title="Puts the files of the last run back as they were"><u>U</u>ndo</button>
+        </div>
+      </div>
+      <div class="au-changes" data-changes aria-live="polite"></div>
+      <div class="bar">
+        <span class="info" data-info></span>
+        <label class="check"><input type="checkbox" data-only-problems data-key="r"><span>Only p<u>r</u>oblems</span></label>
+        <label class="check"><input type="checkbox" data-keep-date data-key="k"><span><u>K</u>eep modification date</span></label>
+        <button data-action="cancel" hidden>Cancel</button>
+        <button data-action="removeGain" data-key="v" title="Deletes the REPLAYGAIN_* fields and the RVA2 and RGAD frames">Remo<u>v</u>e ReplayGain</button>
+        <button class="primary" data-action="run" data-key="w">Scan and <u>w</u>rite</button>
+      </div>
+      <div class="result" data-result></div>
+    </section>
   </main>
 </div>
 

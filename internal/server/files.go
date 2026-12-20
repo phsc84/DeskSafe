@@ -43,6 +43,9 @@ type file struct {
 	// types found and warnings about them.
 	Tags     []string `json:"tags,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+	// The track gain and peak the file has, as written (SPEC-audio RG-10).
+	Gain string `json:"gain,omitempty"`
+	Peak string `json:"peak,omitempty"`
 
 	path      string // never sent to the page
 	audio     bool   // listed on an audio page: its tags may be changed (AU-3)

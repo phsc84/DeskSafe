@@ -61,6 +61,11 @@ const allTools = [
     desc: "Tidy MP3 and FLAC tags, choose tag types and make files smaller.",
     keywords: "mp3 flac id3 id3v1 id3v2 ape vorbis tag tags metadata music sanitize tidy optimize padding foobar",
   },
+  {
+    id: "replaygain", category: "audio", glyph: "\uE767", name: "ReplayGain", experimental: true,
+    desc: "Measure MP3 and FLAC files and write their track gain and peak.",
+    keywords: "replay gain replaygain loudness volume normalize normalise level ebu r128 lufs peak mp3 flac music foobar",
+  },
 ];
 
 export const tools = allTools.filter((t) => experimental || !t.experimental);

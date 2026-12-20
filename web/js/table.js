@@ -5,8 +5,9 @@
 export class Table {
   /**
    * @param host element to render into (gets focus)
-   * @param opts {name, columns: [{title, width, num, muted}], cells(item, i) → [text or {text, cls}], tip(item) → text,
-   *              onChange()}
+   * @param opts {name, columns: [{title, width, num, muted, sort}], cells(item, i) → [text or {text, cls}], tip(item) → text,
+   *              onChange(), onSort(column)}: a column with sort has a header button that calls onSort; the page
+   *              sorts its items and shows the direction with sorted().
    */
   constructor(host, opts) {
     this.host = host;
@@ -23,15 +24,26 @@ export class Table {
     const table = document.createElement("table");
     const colgroup = document.createElement("colgroup");
     const head = document.createElement("tr");
-    for (const c of opts.columns) {
+    this.heads = [];
+    opts.columns.forEach((c, k) => {
       const col = document.createElement("col");
       if (c.width) col.style.width = c.width + "px";
       colgroup.append(col);
       const th = document.createElement("th");
-      th.textContent = c.title;
+      if (c.sort) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "th-sort";
+        b.textContent = c.title;
+        b.addEventListener("click", () => opts.onSort?.(k));
+        th.append(b);
+      } else {
+        th.textContent = c.title;
+      }
       if (c.num) th.className = "num";
+      this.heads.push(th);
       head.append(th);
-    }
+    });
     const thead = document.createElement("thead");
     thead.append(head);
     this.tbody = document.createElement("tbody");
@@ -64,6 +76,15 @@ export class Table {
     }));
     this.#paint();
     if (sel.length) this.#reveal(sel[sel.length - 1]), this.#reveal(sel[0]);
+  }
+
+  /** Marks column k as sorted (dir "ascending" or "descending"), or none
+   * with k < 0. */
+  sorted(k, dir) {
+    this.heads.forEach((th, i) => {
+      if (i === k) th.setAttribute("aria-sort", dir);
+      else th.removeAttribute("aria-sort");
+    });
   }
 
   /** Selected row indices, ascending. */

@@ -18,8 +18,9 @@ import (
 )
 
 // Change works out the plan for a file. It returns changed false when the
-// file stays as it is; then nothing is written.
-type Change func(f *audiotag.File) (p audiotag.Plan, changed bool, err error)
+// file stays as it is; then nothing is written. src is the open original,
+// for changes that need the audio (ReplayGain decodes it).
+type Change func(ctx context.Context, src io.ReaderAt, f *audiotag.File) (p audiotag.Plan, changed bool, err error)
 
 // Result is what Apply did to one file.
 type Result struct {
@@ -59,7 +60,7 @@ func Apply(ctx context.Context, path string, change Change, keepModTime bool, un
 	if err != nil {
 		return res, err
 	}
-	p, changed, err := change(f)
+	p, changed, err := change(ctx, in, f)
 	if err != nil || !changed {
 		return res, err
 	}
