@@ -20,7 +20,7 @@ one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
 | Page | What it does |
 |---|---|
 | **Merge** | Combine PDFs: add files (or drop them on the window), set the order, merge. |
-| **Sort and delete pages** | Open a PDF, move pages (up, down, top, bottom), reverse, delete, then *Save as…*. Nothing is written until you save. |
+| **Edit pages** | Open a PDF, move, rotate, reverse or delete pages, then *Save as…*, or save only the selected pages. Bookmarks, attachments and forms stay; nothing of a deleted page remains in the file. Nothing is written until you save. |
 | **Compress** | Make a PDF smaller: lossless optimization, or JPEG re-encoding (medium/high). |
 | **Archive (PDF/A)** *(experimental)* | Convert a PDF, or a whole folder of them, to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Hidden until its tests are done: start with `-experimental` or set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
 
@@ -44,7 +44,7 @@ HEVC tiles decoded by libde265 as WebAssembly.
 ### Previews
 
 The image pages can show their files as thumbnails instead of a list, and
-with `-experimental` so can **Sort and delete pages** and **Merge**: drag
+with `-experimental` so can **Edit pages** and **Merge**: drag
 pages into order, press `Enter` for a large view. PDF pages are drawn by the
 embedded Ghostscript inside its sandbox. Nothing is stored on disk. Details:
 [docs/SPEC-preview.md](docs/SPEC-preview.md).

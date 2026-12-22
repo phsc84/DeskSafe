@@ -55,6 +55,8 @@ class LargeView {
     this.prev.disabled = i === 0;
     this.next.disabled = i === n - 1;
     this.caption.textContent = it.label;
+    this.img.style.transform = it.rotate ? `rotate(${it.rotate}deg)` : "";
+    this.img.classList.toggle("turned", it.rotate % 180 !== 0);
     this.img.hidden = !it.thumb; // the small one until the large one is there
     if (it.thumb) this.img.src = it.thumb;
     this.note.textContent = it.error ? `${S.noPreview}: ${it.error}` : it.thumb ? "" : S.loading;

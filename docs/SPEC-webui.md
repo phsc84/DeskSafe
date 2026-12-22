@@ -18,7 +18,7 @@
 
 **Goal:** many small everyday tools (PDF first, later images, text, data) in one lean, offline Windows program. It should be as quick to extend as a web app, but without a hosted server, without telemetry and without downloading code at run time.
 
-**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: the category Audio with Clean up tags, ReplayGain and Edit tags ([SPEC-audio.md](SPEC-audio.md)), Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)), both Archive and Convert also for whole folders ([SPEC-folders.md](SPEC-folders.md)).
+**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Edit pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: the category Audio with Clean up tags, ReplayGain and Edit tags ([SPEC-audio.md](SPEC-audio.md)), Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)), both Archive and Convert also for whole folders ([SPEC-folders.md](SPEC-folders.md)).
 
 **Out of scope, permanently:** network access beyond `127.0.0.1`, telemetry, analytics, external resources (fonts, CDNs), an installer, background processes after the window is closed. Local data is limited to `%LOCALAPPDATA%\DeskSafe` (AR-7).
 
@@ -71,7 +71,7 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/scan`, `GET /api/jobs/{id}/results`, `POST /api/jobs/{id}/report` | Folder runs: scan, results per file, CSV report; `POST /api/jobs` takes `inputFolder` instead of `inputs` (SPEC-folders section 8). |
 | `POST /api/dialog/save` | Native Save dialog. Body: `{title, suggest: {handle, suffix} or {name, folderOf}}`. Returns `{output: OutputInfo}` or `{cancelled: true}`. |
 | `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`; `X-File-Kind: image` on the image pages). Returns `FileInfo`. |
-| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
+| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages: [{page, rotate}]}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
 | `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). Image batches add `progress: {done, total, current}` and per-file `results: [{name, output, before, after, width, height, note, error}]`, kept after a cancel; `output` is then the first written file (IU-5). |
 | `POST /api/jobs/{id}/cancel` | Asks a running job to stop (PDF/A PA-8); it ends as `failed` with "Cancelled.". `204`, or `404` for an unknown job. Jobs that can't be interrupted finish normally. |
 | `POST /api/pdf/analyze` | Archive (PDF/A) analysis (SPEC-pdfa section 4). Body: `{handle}`. Returns `{version, pages, size, pdfa, blocking, warnings}`; `422` when the file can't be analysed at all. |
@@ -180,7 +180,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **MG-6** Info line: `N files · M pages`.
 - **MG-7** Checkbox **Optimize losslessly** (Alt+O) left of Merge…, off by default and not remembered: off, Merge only merges; on, the result is also optimized as Compress does at Lossless (identical fonts and images stored once, unused objects dropped, object streams). Off by default because the optimizing, though lossless, is extra processing that could go wrong on unusual files. Disabled while busy (UI-6).
 
-### 6.2 Sort and delete pages
+### 6.2 Edit pages
 
 - **PG-1** Open PDF… (or a drop) loads one file and lists its pages in order. A file that can't be read leaves the current one in place; the result line says why.
 - **PG-2** (Or as thumbnails, the default with `-experimental`, SPEC-preview.) Rows `Position · Page · Change`. Change reads `moved` when the row's page differs from the page at the same position in the remaining pages sorted ascending, so deleting alone marks nothing as moved.
@@ -188,8 +188,10 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **PG-4** Deleting every page is refused ("At least one page must stay.").
 - **PG-5** Enabled: moves and Delete with a selection; Reverse all with two or more pages; Reset when the list differs from the original; **Save as…** when a file is open.
 - **PG-6** Save as… proposes `<name>-edited.pdf` next to the original and writes exactly the listed pages in list order (`pdf.Rearrange`).
-- **PG-6a** Below the path, the page says what the new file won't have: bookmarks and attachments (`pdf.Rearrange` copies pages only), and a valid digital signature. The signature note is also on Compress, and Merge counts signed files in its info line.
-- **PG-7** Info line: `X of N pages`, then ` · k deleted` and/or ` · order changed`, or ` · unchanged`.
+- **PG-6a** The rest of the document stays (SPEC-pdf PE-1). Below the path, the page says what the new file won't have: a valid digital signature and, once pages are deleted, the tags for screen readers. If the document could only be copied page by page, the result line names what is missing (PE-4). The signature note is also on Compress, and Merge counts signed files in its info line.
+- **PG-7** Info line: `X of N pages`, then ` · k deleted`, ` · order changed` and/or ` · k rotated`, or ` · unchanged`.
+- **PG-8** **Rotate left** and **Rotate right** turn the selected pages by 90°, added to the page's own rotation. Change and the tile's badge say `rotated`; tiles turn at once, without a new preview.
+- **PG-9** **Save selection as…** writes only the selected pages (`<name>-pages.pdf`) and leaves the list as it is.
 
 ### 6.3 Compress
 

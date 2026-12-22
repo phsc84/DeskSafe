@@ -6,7 +6,6 @@ import (
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
 // ErrNeedsPassword: the file can't be opened without its password.
@@ -20,11 +19,9 @@ type Info struct {
 	Protected bool
 	// Signed: the file has a digital signature, which no new file can keep.
 	Signed bool
-	// NotKept names what the file has and Rearrange leaves out: it copies
-	// pages, not what belongs to the document as a whole. (It drops the
-	// document properties, too; nearly every file has some, so they aren't
-	// named.)
-	NotKept []string
+	// Tagged: the file has a structure tree (for screen readers), which goes
+	// when pages are deleted (SPEC-pdf PE-2).
+	Tagged bool
 }
 
 // Open reads a PDF's structure, without checking or drawing pages.
@@ -44,19 +41,8 @@ func Open(ctx context.Context, in string) (Info, error) {
 	if err != nil {
 		return info, nil // the pages can be read; the rest stays unknown
 	}
-	dict := func(d types.Dict, key string) types.Dict {
-		o, ok := d[key]
-		if !ok {
-			return nil
-		}
-		v, _ := pc.DereferenceDict(o)
-		return v
-	}
-	if dict(root, "Outlines")["First"] != nil {
-		info.NotKept = append(info.NotKept, "bookmarks")
-	}
-	if dict(root, "Names")["EmbeddedFiles"] != nil {
-		info.NotKept = append(info.NotKept, "attachments")
+	if d, err := pc.DereferenceDict(root["StructTreeRoot"]); err == nil && d["K"] != nil {
+		info.Tagged = true
 	}
 	info.Signed = pc.SignatureExist || pc.AppendOnly // SigFlags, read by pdfcpu
 	return info, nil

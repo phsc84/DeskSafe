@@ -62,11 +62,11 @@
       <div class="result" data-result></div>
     </section>
 
-    <!-- Sort and delete pages (SPEC-webui 6.2) -->
+    <!-- Edit pages (SPEC-webui 6.2) -->
     <section class="page" id="page-pages" hidden>
       <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
-      <h1>Sort and delete pages</h1>
-      <p class="desc">Change the page order or remove pages, then save a new PDF.</p>
+      <h1>Edit pages</h1>
+      <p class="desc">Reorder, rotate or remove pages, then save a new PDF. Bookmarks, attachments and forms stay.</p>
       <div class="body">
         <div class="main-col">
           <div class="file" data-file>
@@ -87,6 +87,9 @@
           <button data-action="top" data-key="t">Move to <u>t</u>op</button>
           <button data-action="bottom" data-key="b">Move to <u>b</u>ottom</button>
           <span class="gap"></span>
+          <button data-action="left" data-key="e">Rotat<u>e</u> left</button>
+          <button data-action="right" data-key="g">Rotate ri<u>g</u>ht</button>
+          <span class="gap"></span>
           <button data-action="reverse" data-key="v">Re<u>v</u>erse all</button>
           <button data-action="remove" data-key="l">De<u>l</u>ete</button>
           <span class="gap"></span>
@@ -95,6 +98,7 @@
       </div>
       <div class="bar">
         <span class="info" data-info></span>
+        <button data-action="extract" data-key="n">Save selectio<u>n</u> as…</button>
         <button class="primary" data-action="run" data-key="s"><u>S</u>ave as…</button>
       </div>
       <div class="result" data-result></div>

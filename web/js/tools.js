@@ -23,9 +23,9 @@ const allTools = [
     keywords: "combine join append concatenate",
   },
   {
-    id: "pages", category: "pdf", glyph: "", name: "Sort and delete pages",
-    desc: "Reorder or remove pages and save a new PDF.",
-    keywords: "reorder rearrange order remove delete reverse",
+    id: "pages", category: "pdf", glyph: "", name: "Edit pages",
+    desc: "Reorder, rotate or remove pages and save a new PDF.",
+    keywords: "sort reorder rearrange order remove delete reverse rotate turn extract split select",
   },
   {
     id: "compress", category: "pdf", glyph: "", name: "Compress",

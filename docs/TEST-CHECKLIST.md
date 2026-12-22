@@ -37,7 +37,7 @@ That shows the experimental tools **and** *Delete originals*. Work on
 
 ## 4. Previews
 
-- [ ] **Sort and delete pages**: the pages are recognisable, dragging one page and several feels right, `Enter` shows a page large.
+- [ ] **Edit pages**: the pages are recognisable, dragging one page and several feels right, `Enter` shows a page large.
 - [ ] Save, and check the new order in the saved file.
 - [ ] **Merge** and the image pages: *Thumbnails* (Alt+W), sizes S, M and L.
 - [ ] A PDF of 100 pages or more: scrolling stays smooth.

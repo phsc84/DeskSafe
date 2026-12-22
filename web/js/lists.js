@@ -62,8 +62,15 @@ export function remove(items, sel) {
 }
 
 /** Rows whose page differs from the remaining pages in ascending order
- * (SPEC-gui PG-2): deleting alone marks nothing as moved. */
-export function movedMarks(order) {
-  const sorted = order.slice().sort((a, b) => a - b);
-  return order.map((p, i) => p !== sorted[i]);
+ * (SPEC-webui PG-2): deleting alone marks nothing as moved. Pages are
+ * {page, rotate}. */
+export function movedMarks(pages) {
+  const sorted = pages.map((p) => p.page).sort((a, b) => a - b);
+  return pages.map((p, i) => p.page !== sorted[i]);
+}
+
+/** Turns the selected pages by deg degrees clockwise (PE-6). */
+export function turn(pages, sel, deg) {
+  const s = new Set(normalize(sel, pages.length));
+  return [pages.map((p, i) => (s.has(i) ? { ...p, rotate: (p.rotate + deg + 360) % 360 } : p)), [...s]];
 }

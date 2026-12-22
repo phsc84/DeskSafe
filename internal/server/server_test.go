@@ -326,7 +326,7 @@ func TestDropRearrangeAndCompress(t *testing.T) {
 	if got := f.dlg.saved[0]; got != filepath.Join(f.dir, "Documents", "Résumé-edited.pdf") { // DND-2
 		t.Errorf("suggestion %q", got)
 	}
-	body := map[string]any{"tool": "rearrange", "inputs": []string{up.Handle}, "output": out.Handle, "options": map[string]any{"pages": []int{5, 1}}}
+	body := map[string]any{"tool": "rearrange", "inputs": []string{up.Handle}, "output": out.Handle, "options": map[string]any{"pages": []map[string]int{{"page": 5}, {"page": 1, "rotate": 90}}}}
 	j := f.wait(decode[job](t, f.do("POST", "/api/jobs", body)).ID)
 	if j.State != stateDone {
 		t.Fatalf("rearrange: %+v", j)

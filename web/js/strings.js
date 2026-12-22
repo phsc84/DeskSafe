@@ -4,12 +4,13 @@
 export const S = {
   folderDropped: "Dropped file",
   pageCell: (n) => `Page ${n}`,
-  moved: "moved",
+  moved: "moved", rotated: "rotated",
   noFile: "No file open.",
   fileLine: (name, pages, size) => `${name} · ${pages} · ${size}`,
 
   protectedPdf: "Protected against changes, so it can't be merged.",
-  notKept: (list) => `The new file won't have this PDF's ${list}.`,
+  tagsLost: "Deleting pages also removes this PDF's tags for screen readers.",
+  lost: (list) => `without its ${list}`,
   signed: "Digitally signed: the signature won't be valid in the new file.",
   mergeSigned: (files, one) => ` · ${files} digitally signed: ${one ? "the signature is" : "signatures are"} lost`,
 
@@ -17,6 +18,7 @@ export const S = {
   infoPages: (n, total) => `${n} of ${total} pages`,
   infoDeleted: (k) => ` · ${k} deleted`,
   infoReordered: " · order changed",
+  infoRotated: (k) => ` · ${k} rotated`,
   infoUnchanged: " · unchanged",
 
   colNumber: "#", colFile: "File", colPages: "Pages", colSize: "Size", colFolder: "Folder",
@@ -24,7 +26,7 @@ export const S = {
   tableFiles: "Files to merge", tablePages: "Pages",
 
   titleAdd: "Add PDF files", titleOpen: "Open PDF",
-  titleSaveMerged: "Save merged PDF", titleSaveEdited: "Save edited PDF", titleSaveCompressed: "Save compressed PDF",
+  titleSaveMerged: "Save merged PDF", titleSaveEdited: "Save edited PDF", titleSaveSelection: "Save selected pages", titleSaveCompressed: "Save compressed PDF",
 
   runMerge: "Merging…", runSave: "Saving…", runCompress: "Compressing…", runOpen: "Reading…",
   doneMerge: (files, name, dur) => `Merged ${files} into ${name} · ${dur}`,
@@ -80,7 +82,7 @@ export const S = {
   // Previews (SPEC-preview)
   noPreview: "No preview", loading: "Loading…",
   tilePage: (pos, p) => (p === pos ? String(pos) : `${pos} · p.${p}`),
-  tilePageLabel: (p, pos, moved) => `Page ${p}, at position ${pos}${moved ? ", moved" : ""}`,
+  tilePageLabel: (p, pos, change) => `Page ${p}, at position ${pos}${change ? ", " + change : ""}`,
   tileFile: (pos, name) => `${pos} · ${name}`,
   tileFileLabel: (name, pos, pages) => `${name}, at position ${pos}, ${pages}`,
 
@@ -216,6 +218,6 @@ export const S = {
   numberCount: (k) => `${k} selected files, numbered in list order.`,
   infoUnsaved: (k) => ` · ${k} changed, not saved`,
   discardTags: (k) => `${k} ${k === 1 ? "file has" : "files have"} unsaved changes. Discard them?`,
-  failSave: "Saving failed.",
-  doneSave: (k, dur) => `${k} saved · ${dur}`,
+  failSaveTags: "Saving failed.",
+  doneSaveTags: (k, dur) => `${k} saved · ${dur}`,
 };

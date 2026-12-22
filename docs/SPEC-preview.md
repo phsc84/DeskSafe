@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Draft 2 (2026-12-14): spike done, go (PS-6); implemented. Picture previews come with the image tools, PDF previews are experimental with Ghostscript (PD-6). Changes found while implementing: PV-2, PI-2, PD-1 to PD-5, VU-1, VU-5 (decisions 8–11). Draft 1 (2026-12-10). |
-| Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, API, Sort and delete pages (6.2), Merge (6.1). [SPEC-images.md](SPEC-images.md): decoding, HEIC. [SPEC-pdfa.md](SPEC-pdfa.md) and [SPEC-thirdparty.md](SPEC-thirdparty.md): the Ghostscript module and its fork. Section 9 lists what changes in those documents. |
+| Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, API, Edit pages (6.2), Merge (6.1). [SPEC-images.md](SPEC-images.md): decoding, HEIC. [SPEC-pdfa.md](SPEC-pdfa.md) and [SPEC-thirdparty.md](SPEC-thirdparty.md): the Ghostscript module and its fork. Section 9 lists what changes in those documents. |
 
 ## 0. How to use this document
 
@@ -11,13 +11,13 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
 
 ## 1. Purpose and scope
 
-**Goal:** show what is being processed: pictures of the pages and files, not just names and numbers. Above all on **Sort and delete pages**, where a list of page numbers doesn't tell which page is which.
+**Goal:** show what is being processed: pictures of the pages and files, not just names and numbers. Above all on **Edit pages**, where a list of page numbers doesn't tell which page is which.
 
 **In scope (v1):** a view switch **List / Thumbnails** on three kinds of pages:
 
 | Page | Thumbnail of | Value |
 |---|---|---|
-| Sort and delete pages (`#pages`) | every page | high: the main reason for this feature |
+| Edit pages (`#pages`) | every page | high: the main reason for this feature |
 | Convert, Resize, Compress (images) | every picture | medium |
 | Merge (`#merge`) | the first page of every file | low to medium |
 
@@ -69,7 +69,7 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
 - **PD-3** One run renders a range of up to 8 consecutive pages *(spike)*, so the start cost of an instance (fonts, init files) is shared. A range starts at the first page still missing in PV-6 order and ends before a page that is done, in another run, or of a very different size (more than 1.5 times), since a run has one resolution. Each page is delivered as soon as its file is closed, not at the end of the run. If a run ends early, the page it ended at gets "No preview", and the ones after it are tried again.
 - **PD-4** Limits: memory 1 GB per instance, as for PDF/A, since the compiled module is shared; a run longer than 60 s is stopped, and that file gets no more previews ("The page took too long to draw."); PDFs over PA-7's 200 MB get no previews; PDFs with a user password get none ("Password required").
 - **PD-5** Up to `min(NumCPU, 4)` runs at the same time, across all files of the page; one while a job runs (PV-3). The module is `Uninterruptible` (TP-8), which makes it three to four times faster; a run that no tile waits for any more ends at its next file access, within about 40 ms.
-- **PD-6** As long as Ghostscript is behind `-experimental` (TP-8a, SPEC-pdfa SP-7), PDF previews are too: without the flag, Sort and delete pages and Merge show List view only and no view switch.
+- **PD-6** As long as Ghostscript is behind `-experimental` (TP-8a, SPEC-pdfa SP-7), PDF previews are too: without the flag, Edit pages and Merge show List view only and no view switch.
 
 ## 5. Pictures
 
@@ -90,7 +90,7 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
 ### 7.0 Common
 
 ```
- Sort and delete pages
+ Edit pages
  Reorder or remove pages
  View  [ List | ▦ Thumbnails ]   Size [ S | M | L ]
  ┌ card ──────────────────────────────────────────────────────┐  [ Open PDF…    ]
@@ -104,7 +104,7 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
  11 of 12 pages · 1 deleted · order changed                         [[ Save as… ]]
 ```
 
-- **VU-1** **View** switch *List / Thumbnails* (access key W: V is taken on three of the pages) above the card. The choice is kept per page while DeskSafe runs, not saved. Default: Thumbnails on Sort and delete pages, List on Merge and the image pages. Both views show the same list: selection, order and enabled buttons carry over when switching.
+- **VU-1** **View** switch *List / Thumbnails* (access key W: V is taken on three of the pages) above the card. The choice is kept per page while DeskSafe runs, not saved. Default: Thumbnails on Edit pages, List on Merge and the image pages. Both views show the same list: selection, order and enabled buttons carry over when switching.
 - **VU-2** **Size** *S / M / L* (tiles 120 / 160 / 220 DIP wide) in Thumbnails view, kept like VU-1. `Ctrl+Plus`/`Ctrl+Minus` belong to the browser and are not used.
 - **VU-3** Tiles in a grid that fills the card's width, in list order. A tile shows the thumbnail (aspect kept, centred, with a thin border), and below it the caption of VU-9 to VU-11. While a thumbnail is being made, the tile shows a neutral background of the page's proportions (known from pdfcpu or `FileInfo`, which has the page sizes as `sizes`), so the grid doesn't jump.
 - **VU-4** Selection as in the tables: click selects, `Ctrl`+click toggles, `Shift`+click extends, `Ctrl+A` all. Selected tiles get the selection colour as border and background (also in `forced-colors`).
@@ -114,7 +114,7 @@ Same rules as SPEC-webui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI
 - **VU-8** The page reports which tiles are in view with an `IntersectionObserver` (with a margin of one screen height) and requests their thumbnails first (PV-6); at most 6 requests are open at a time (what browsers allow per server). Tiles in view push requests for others aside. Of the tiles out of view, the next 300 are loaded ahead.
 - **VU-9** Accessibility: each tile has an accessible name from its caption (e.g. "Page 5, at position 2, moved"); the grid is a `listbox` with multiple selection; the thumbnails themselves are decorative.
 
-### 7.1 Sort and delete pages
+### 7.1 Edit pages
 
 - **VU-10** Caption: the position, and when it differs, `· p.N` with the original page number; the badge "moved" as PG-2. Deleted pages disappear from the grid as from the list; Reset brings them back.
 - **VU-11** All PG rules stay as they are; the Thumbnails view is another way to show and edit the same list. The button column adds nothing new.

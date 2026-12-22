@@ -19,7 +19,7 @@ import (
 type pdfOps interface {
 	Open(ctx context.Context, in string) (pdf.Info, error)
 	Merge(ctx context.Context, inputs []string, out string, optimize bool) error
-	Rearrange(ctx context.Context, in, out string, pages []int) error
+	Rearrange(ctx context.Context, in, out string, pages []pdf.PageEdit) (lost []string, err error)
 	Compress(ctx context.Context, in, out string, level pdf.Level) (pdf.CompressStats, error)
 }
 
@@ -29,7 +29,7 @@ func (realPDF) Open(ctx context.Context, in string) (pdf.Info, error) { return p
 func (realPDF) Merge(ctx context.Context, in []string, out string, optimize bool) error {
 	return pdf.Merge(ctx, in, out, optimize)
 }
-func (realPDF) Rearrange(ctx context.Context, in, out string, pages []int) error {
+func (realPDF) Rearrange(ctx context.Context, in, out string, pages []pdf.PageEdit) ([]string, error) {
 	return pdf.Rearrange(ctx, in, out, pages)
 }
 func (realPDF) Compress(ctx context.Context, in, out string, l pdf.Level) (pdf.CompressStats, error) {
@@ -85,9 +85,9 @@ type jobRequest struct {
 	Output string   `json:"output"`
 	folderRequest
 	Options struct {
-		Pages    []int  `json:"pages,omitempty"`    // rearrange
-		Level    string `json:"level,omitempty"`    // compress
-		Optimize bool   `json:"optimize,omitempty"` // merge: optimize losslessly too (MG-7)
+		Pages    []pdf.PageEdit `json:"pages,omitempty"`    // rearrange
+		Level    string         `json:"level,omitempty"`    // compress
+		Optimize bool           `json:"optimize,omitempty"` // merge: optimize losslessly too (MG-7)
 		// Image tools (SPEC-images section 5); level is shared with compress.
 		Format   string `json:"format,omitempty"`
 		Quality  int    `json:"quality,omitempty"`
@@ -236,8 +236,12 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 		}
 		pages := req.Options.Pages
 		return func(ctx context.Context) (map[string]any, error) {
-			err := write(func(tmp string) error { return s.pdf.Rearrange(ctx, inputs[0], tmp, pages) })
-			return map[string]any{"pages": len(pages)}, err
+			var lost []string
+			err := write(func(tmp string) (err error) {
+				lost, err = s.pdf.Rearrange(ctx, inputs[0], tmp, pages)
+				return err
+			})
+			return map[string]any{"pages": len(pages), "lost": lost}, err
 		}, 0, ""
 	case "compress":
 		if len(inputs) != 1 {

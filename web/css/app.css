@@ -40,10 +40,10 @@ body.show-keys u { text-decoration: underline; }
 [hidden] { display: none !important; }
 
 /* Shell */
-.shell { display: grid; grid-template-columns: 160px 1fr; height: 100%; }
+.shell { display: grid; grid-template: minmax(0, 1fr) / 160px 1fr; height: 100%; }
 .sidebar { background: var(--surface-alt); border-right: 1px solid var(--lines); display: flex; flex-direction: column; padding: 12px 8px; }
 .brand { font-weight: 600; font-size: 15px; padding: 4px 10px 14px; }
-.nav { display: grid; gap: 2px; align-content: start; overflow-y: auto; }
+.nav { display: grid; gap: 2px; align-content: start; overflow-y: auto; min-height: 0; }
 .nav-group { font-size: 11px; font-weight: 600; color: var(--text-2); padding: 14px 10px 4px; text-transform: uppercase; letter-spacing: .04em; }
 .nav-item { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-radius: var(--ctl-radius); background: none; text-align: left; cursor: pointer; position: relative; }
 .nav-item:hover { background: var(--control); }
@@ -235,8 +235,8 @@ button.danger:enabled { color: var(--error); border-color: var(--error) !importa
 .tile[aria-selected="true"] { background: var(--selection); border-color: var(--accent); }
 .grid-host:focus .tile.caret { outline: 2px solid var(--text); outline-offset: -1px; }
 .tile-frame { width: var(--tile); height: var(--tile); display: grid; place-items: center; flex: none; }
-.tile-thumb { border: 1px solid var(--lines); background: var(--surface-alt); overflow: hidden; display: grid; place-items: center; }
-.tile-thumb img { display: block; width: 100%; height: 100%; }
+.tile-thumb { border: 1px solid var(--lines); background: var(--surface-alt); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.tile-thumb img { display: block; width: 100%; height: 100%; max-width: none; flex: none; }
 .tile-thumb.none { color: var(--text-2); font-size: 11px; text-align: center; }
 .tile-caption { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 6px; max-width: 100%; font-size: 12px; }
 .tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -251,6 +251,8 @@ button.danger:enabled { color: var(--error); border-color: var(--error) !importa
 .large-view::backdrop { background: rgba(27, 32, 38, .5); }
 .lv-stage { flex: 1; min-height: 0; display: grid; place-items: center; }
 .lv-stage img { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; background: var(--surface); border: 1px solid var(--lines); }
+.lv-stage { container-type: size; }
+.lv-stage img.turned { max-width: 100cqh; max-height: 100cqw; }
 .lv-stage p { color: var(--text-2); margin: 0; }
 .lv-stage p:empty { display: none; }
 .lv-bar { display: flex; align-items: center; gap: 8px; }
