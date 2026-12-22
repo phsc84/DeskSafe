@@ -73,6 +73,13 @@ export class FolderPanel {
 
   drop() { this.result.error(S.failDropFolder); }
 
+  /** Back to files, which another page hands over. */
+  toFiles() {
+    if (!this.active) return;
+    this.switch.find((r) => r.value !== "folder").checked = true;
+    this.setActive(false);
+  }
+
   setActive(on) {
     this.active = on;
     for (const p of this.filesParts) p.hidden = on;

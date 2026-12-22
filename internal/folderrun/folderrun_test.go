@@ -472,3 +472,31 @@ func link(to, at string) error {
 	}
 	return os.Symlink(to, at)
 }
+
+// panicTool has a bug that shows with one file.
+type panicTool struct{ Images }
+
+func (p panicTool) Convert(ctx context.Context, in, tmp string, verify bool) (Outcome, error) {
+	if filepath.Base(in) == "b.heic" {
+		panic("bug")
+	}
+	return Outcome{}, os.WriteFile(tmp, []byte("x"), 0o600)
+}
+
+// A panic while converting fails that file only, and leaves nothing behind.
+func TestPanicFailsOneFile(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"a.heic", "b.heic", "c.heic"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("p"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, p, err := Run(t.Context(), RunOptions{Options: Options{Root: dir}}, panicTool{Images{Options: img.Options{Format: "jpeg"}}}, Originals{}, nil)
+	if err != nil || len(rows) != 3 || p.Converted != 2 || p.Failed != 1 || rows[1].Outcome != Failed {
+		t.Fatalf("%+v %+v %v", rows, p, err)
+	}
+	left, _ := filepath.Glob(filepath.Join(dir, ".desksafe-*"))
+	if len(left) > 0 {
+		t.Errorf("left behind: %v", left)
+	}
+}

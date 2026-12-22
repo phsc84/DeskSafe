@@ -20,7 +20,7 @@ func TestLauncherChromeOnly(t *testing.T) {
 	if err := l.open("http://127.0.0.1:1234/", `C:\data`, []string{"--window-size=1000,720"}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{chrome, "--app=http://127.0.0.1:1234/", `--user-data-dir=C:\data\Chrome`, "--no-first-run", "--no-default-browser-check", "--window-size=1000,720"}
+	want := []string{chrome, "--app=http://127.0.0.1:1234/", `--user-data-dir=C:\data\Chrome`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--window-size=1000,720"}
 	if !slices.Equal(started, want) {
 		t.Errorf("started %q\nwant    %q", started, want)
 	}

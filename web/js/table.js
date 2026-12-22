@@ -6,7 +6,8 @@ export class Table {
   /**
    * @param host element to render into (gets focus)
    * @param opts {name, columns: [{title, width, num, muted, sort}], cells(item, i) → [text or {text, cls}], tip(item) → text,
-   *              onChange(), onSort(column)}: a column with sort has a header button that calls onSort; the page
+   *              onChange(), onSort(column),
+   *              single: only one row can be selected}: a column with sort has a header button that calls onSort; the page
    *              sorts its items and shows the direction with sorted().
    */
   constructor(host, opts) {
@@ -18,7 +19,7 @@ export class Table {
     this.anchor = -1;
     host.tabIndex = 0;
     host.setAttribute("role", "grid");
-    host.setAttribute("aria-multiselectable", "true");
+    host.setAttribute("aria-multiselectable", String(!opts.single));
     host.setAttribute("aria-label", opts.name);
 
     const table = document.createElement("table");
@@ -91,6 +92,7 @@ export class Table {
   selection() { return [...this.sel].sort((a, b) => a - b); }
 
   selectAll() {
+    if (this.opts.single) return;
     this.sel = new Set(this.items.map((_, i) => i));
     this.#paint();
     this.opts.onChange?.();
@@ -109,6 +111,7 @@ export class Table {
 
   #select(i, { extend = false, toggle = false } = {}) {
     if (i < 0 || i >= this.items.length) return;
+    if (this.opts.single) extend = toggle = false;
     if (extend && this.anchor >= 0) {
       const [a, b] = [Math.min(this.anchor, i), Math.max(this.anchor, i)];
       this.sel = new Set(Array.from({ length: b - a + 1 }, (_, k) => a + k));

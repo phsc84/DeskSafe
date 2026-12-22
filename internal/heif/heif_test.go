@@ -3,6 +3,7 @@ package heif
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/png"
@@ -288,4 +289,21 @@ func TestTrapIsError(t *testing.T) {
 			t.Fatalf("run %d: err = %v, want the trap", i+1, err)
 		}
 	}
+}
+
+// IsHEIF looks at files of any kind, before Parse checks anything: a first
+// box whose size is 0, 1 or damaged must not end the program.
+func TestIsHEIFSizes(t *testing.T) {
+	for size, want := range map[uint32]bool{0: true, 1: true, 7: true, 8: false, 12: true, 24: true, 1 << 31: true, 1<<32 - 1: true} {
+		b := binary.BigEndian.AppendUint32(nil, size)
+		b = append(b, "ftypheic\x00\x00\x00\x00mif1heic"...)
+		if got := IsHEIF(b); got != want {
+			t.Errorf("size %d: %v, want %v", size, got, want)
+		}
+	}
+}
+
+func FuzzIsHEIF(f *testing.F) {
+	f.Add([]byte("\x00\x00\x00\x01ftypheic\x00\x00\x00\x00"))
+	f.Fuzz(func(_ *testing.T, b []byte) { IsHEIF(b) })
 }

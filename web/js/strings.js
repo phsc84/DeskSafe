@@ -4,28 +4,39 @@
 export const S = {
   folderDropped: "Dropped file",
   pageCell: (n) => `Page ${n}`,
-  moved: "moved",
+  moved: "moved", rotated: "rotated",
   noFile: "No file open.",
   fileLine: (name, pages, size) => `${name} · ${pages} · ${size}`,
+
+  protectedPdf: "Protected against changes, so it can't be merged.",
+  tagsLost: "Deleting pages also removes this PDF's tags for screen readers.",
+  lost: (list) => `without its ${list}`,
+  signed: "Digitally signed: the signature won't be valid in the new file.",
+  mergeSigned: (files, one) => ` · ${files} digitally signed: ${one ? "the signature is" : "signatures are"} lost`,
 
   infoMerge: (files, pages) => `${files} · ${pages}`,
   infoPages: (n, total) => `${n} of ${total} pages`,
   infoDeleted: (k) => ` · ${k} deleted`,
   infoReordered: " · order changed",
+  infoRotated: (k) => ` · ${k} rotated`,
   infoUnchanged: " · unchanged",
 
   colNumber: "#", colFile: "File", colPages: "Pages", colSize: "Size", colFolder: "Folder",
   colPosition: "Position", colPage: "Page", colChange: "Change",
-  tableFiles: "Files to merge", tablePages: "Pages",
+  tableFiles: "Files to merge", tableCompress: "Files to compress", tablePages: "Pages",
 
   titleAdd: "Add PDF files", titleOpen: "Open PDF",
-  titleSaveMerged: "Save merged PDF", titleSaveEdited: "Save edited PDF", titleSaveCompressed: "Save compressed PDF",
+  titleSaveMerged: "Save merged PDF", titleSaveEdited: "Save edited PDF", titleSaveSelection: "Save selected pages", titleSaveCompressed: "Save compressed PDF",
 
   runMerge: "Merging…", runSave: "Saving…", runCompress: "Compressing…", runOpen: "Reading…",
   doneMerge: (files, name, dur) => `Merged ${files} into ${name} · ${dur}`,
   doneSave: (name, pages, dur) => `Saved ${name} (${pages}) · ${dur}`,
   doneCompress: (b, a, ch, k, n, dur) => `${b} → ${a} (${ch}) · ${k} of ${n} images re-encoded · ${dur}`,
   doneNoGain: " · already well optimized",
+  runPictures: (done, total) => `${done} of ${total} pictures`,
+  openFile: "Open", useIn: "Use in…", failOpenFile: "The file couldn't be opened.", failUse: "The file couldn't be used.",
+  whichTool: (what) => `What do you want to do with ${what}?`, droppedFiles: (n) => `these ${n} files`,
+  noToolForAll: "No tool takes these files together.", dropAny: "Drop files to choose a tool",
   showInExplorer: "Show in Explorer",
 
   failMerge: "The PDFs couldn't be merged.",
@@ -36,6 +47,8 @@ export const S = {
   failDrop: "Only PDF files can be dropped here.",
   failLastPage: "At least one page must stay.",
   failDialog: "The file dialog couldn't be shown.",
+  failSendFile: "The file couldn't be read. It may have been moved, deleted or locked by another program.",
+  failRequest: "DeskSafe didn't answer. Please try again.",
   failGone: "DeskSafe isn't running any more.",
   failSettings: "The settings file couldn't be shown.",
 
@@ -58,14 +71,15 @@ export const S = {
   infoImages: (pics, size) => `${pics} · ${size}`,
   infoUnreadable: (k) => ` · ${k} can't be read`,
   noFolder: "No folder chosen",
+  droppedPdfsNeedFolder: "Dropped PDFs have no folder: choose one.",
   droppedNeedFolder: "Dropped pictures have no folder: choose one.",
   preview: (w, h, nw, nh) => `${w}×${h} → ${nw}×${nh}`,
   runImages: (done, total, name) => `${done} of ${total}${name ? " · " + name : ""}`,
-  verb: { convert: "converted", resize: "resized", imgcompress: "compressed" },
+  verb: { compress: "compressed", convert: "converted", resize: "resized", imgcompress: "compressed" },
   doneImages: (k, verb, b, a, dur) => `${k} ${verb} · ${b} → ${a} · ${dur}`,
   doneImagesFailed: (m) => ` · ${m} failed`,
-  failImages: "The pictures couldn't be processed.",
-  cancelledImages: (k) => (k ? `Cancelled. ${k} finished ${k === 1 ? "picture was" : "pictures were"} kept.` : "Cancelled. Nothing was written."),
+  failImages: (noun) => `The ${noun} couldn't be processed.`,
+  cancelledImages: (k, unit) => (k ? `Cancelled. ${k} finished ${k === 1 ? `${unit} was` : `${unit}s were`} kept.` : "Cancelled. Nothing was written."),
   failDropImages: "Only pictures can be dropped here.",
   dropImages: "Drop pictures to add them",
   dropPdfs: "Drop PDF files to add them",
@@ -73,7 +87,7 @@ export const S = {
   // Previews (SPEC-preview)
   noPreview: "No preview", loading: "Loading…",
   tilePage: (pos, p) => (p === pos ? String(pos) : `${pos} · p.${p}`),
-  tilePageLabel: (p, pos, moved) => `Page ${p}, at position ${pos}${moved ? ", moved" : ""}`,
+  tilePageLabel: (p, pos, change) => `Page ${p}, at position ${pos}${change ? ", " + change : ""}`,
   tileFile: (pos, name) => `${pos} · ${name}`,
   tileFileLabel: (name, pos, pages) => `${name}, at position ${pos}, ${pages}`,
 
@@ -94,6 +108,7 @@ export const S = {
   unitFolder: "folder", unitOriginal: "original",
 
   back: "Back", goOn: "Continue", cancel: "Cancel", close: "Close", cancelling: "Cancelling…",
+  leaveLists: "Opening this tool clears the files you have added in the other tools. Continue?",
   confirmTitle: "Delete originals after the conversion?",
   confirmBin: (n) => `${n} will be moved to the Recycle Bin, each after its conversion has been checked.`,
   confirmNoBin: (n) => `${n} will be deleted, each after its conversion has been checked. The drive has no Recycle Bin, so you are asked once more.`,
@@ -152,7 +167,6 @@ export const S = {
 
   home: "All tools",
   noMatch: (q) => `No tool matches "${q}".`,
-  dropOnHome: "Open a tool first, then drop the files on it.",
 
   // Audio (docs/SPEC-audio.md section 5)
   tableAudio: "Audio files", colTags: "Tags", noTags: "no tags",
@@ -207,7 +221,8 @@ export const S = {
   savedPicture: (name) => `Saved as ${name}.`,
   numberCount: (k) => `${k} selected files, numbered in list order.`,
   infoUnsaved: (k) => ` · ${k} changed, not saved`,
+  discardChanges: (name) => `Discard the changes to ${name}?`, discard: "Discard", keepEditing: "Keep editing",
   discardTags: (k) => `${k} ${k === 1 ? "file has" : "files have"} unsaved changes. Discard them?`,
-  failSave: "Saving failed.",
-  doneSave: (k, dur) => `${k} saved · ${dur}`,
+  failSaveTags: "Saving failed.",
+  doneSaveTags: (k, dur) => `${k} saved · ${dur}`,
 };

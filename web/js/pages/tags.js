@@ -56,7 +56,6 @@ export class TagsPage extends AudioPage {
 
     this.actions = { ...this.baseActions(), run: this.save, number: this.openNumber };
     this.setupNumberDialog();
-    addEventListener("beforeunload", (e) => { if (this.unsaved()) e.preventDefault(); }); // ED-7
     this.loadOptions();
     this.update();
   }
@@ -509,12 +508,12 @@ export class TagsPage extends AudioPage {
     });
     document.activeElement?.blur?.();
     const keep = new Set(this.selected().map((f) => f.handle));
-    const job = await this.runFiles("audio/save", files, { edits }, S.failSave);
+    const job = await this.runFiles("audio/save", files, { edits }, S.failSaveTags);
     if (!job) return;
     // Files that were written or needed nothing keep no edit; failed ones
     // keep theirs, so nothing typed is lost.
     for (const r of job.audio || []) if (r.handle && !r.error && (r.changed || r.note)) this.edits.delete(r.handle);
-    await this.finish(job, files, S.failSave, (res, j) => S.doneSave(res.changed || 0, duration(j.ms)));
+    await this.finish(job, files, S.failSaveTags, (res, j) => S.doneSaveTags(res.changed || 0, duration(j.ms)));
     await this.loadTags(files);
     const sel = this.shown.flatMap((f, i) => (keep.has(f.handle) ? [i] : []));
     if (sel.length) { this.table.set(this.shown, sel); this.renderPanel(); this.update(); }

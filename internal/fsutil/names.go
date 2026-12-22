@@ -11,9 +11,7 @@ import (
 	"sync"
 )
 
-// TempPattern names the temporary files outputs are written to before they
-// are renamed into place (for os.CreateTemp).
-const TempPattern = ".desksafe-*.tmp"
+const tempPattern = ".desksafe-*.tmp"
 
 // Names gives outputs their names within one run: never an existing file,
 // and never the same name twice (SPEC-images IM-11). The zero value is
@@ -29,8 +27,12 @@ type Names struct {
 // next one is tried. On error tmp is removed.
 func (n *Names) Place(tmp, dir, name string) (string, error) {
 	for range 1000 {
-		dst := n.reserve(dir, name)
-		err := RenameNoReplace(tmp, dst)
+		dst, err := n.reserve(dir, name)
+		if err != nil {
+			os.Remove(tmp)
+			return "", err
+		}
+		err = RenameNoReplace(tmp, dst)
 		if err == nil {
 			return dst, nil
 		}
@@ -43,7 +45,10 @@ func (n *Names) Place(tmp, dir, name string) (string, error) {
 	return "", fmt.Errorf("no free name for %s", name)
 }
 
-func (n *Names) reserve(dir, name string) string {
+// reserve returns the first free name. An error other than "doesn't exist"
+// (name too long, share gone) would be the same for every number, so it ends
+// the search.
+func (n *Names) reserve(dir, name string) (string, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.taken == nil {
@@ -61,10 +66,12 @@ func (n *Names) reserve(dir, name string) string {
 		if n.taken[key] {
 			continue
 		}
-		if _, err := os.Lstat(p); !errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Lstat(p); err == nil {
 			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
 		}
 		n.taken[key] = true // stays taken for this run
-		return p
+		return p, nil
 	}
 }

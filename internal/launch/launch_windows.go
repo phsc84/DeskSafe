@@ -4,6 +4,7 @@ package launch
 
 import (
 	"image"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"time"
@@ -29,7 +30,12 @@ type launcher struct {
 }
 
 var system = launcher{find: appPath, start: startReaped,
-	shown: func() { brandWhenShown(visibleWindows, brandWindow, time.Minute, 250*time.Millisecond) }}
+	shown: func() {
+		brandWhenShown(visibleWindows,
+			func(h windows.HWND) bool { return windowAppID(h) == appID },
+			func(h windows.HWND) { ours.Store(uintptr(h)); brandWindow(h) },
+			time.Minute, 250*time.Millisecond)
+	}}
 
 // Open shows url in an app window of Chrome (AR-2), at the saved window's
 // place when there is one (AR-7). Without Chrome it returns ErrNoChrome and
@@ -37,8 +43,11 @@ var system = launcher{find: appPath, start: startReaped,
 //
 // The window gets its own browser profile in dataDir\Chrome. Without one, a
 // running browser takes the window over and ignores the size and position
-// arguments; it also keeps the user's extensions out of the page.
+// arguments; it also keeps the user's extensions out of the page, and
+// --disable-extensions those installed into this profile later (SPEC-passwords
+// PSEC-5).
 func Open(url string, w *settings.Window, dataDir string) error {
+	go os.RemoveAll(filepath.Join(dataDir, "Edge")) //nolint:errcheck // the profile from before decision 3
 	return system.open(url, dataDir, windowArgs(w, workAreas()))
 }
 
@@ -47,7 +56,7 @@ func (l launcher) open(url, dataDir string, window []string) error {
 	if p == "" {
 		return ErrNoChrome
 	}
-	args := []string{"--app=" + url, "--user-data-dir=" + filepath.Join(dataDir, chromeProfile), "--no-first-run", "--no-default-browser-check"}
+	args := []string{"--app=" + url, "--user-data-dir=" + filepath.Join(dataDir, chromeProfile), "--no-first-run", "--no-default-browser-check", "--disable-extensions"}
 	if err := l.start(p, append(args, window...)); err != nil {
 		return err
 	}

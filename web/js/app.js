@@ -2,7 +2,7 @@
 // navigation, shortcuts, drag and drop, busy state, lifecycle.
 
 import * as api from "./api.js";
-import { categories, tools, toolsIn, categoryOf } from "./tools.js";
+import { tools, categoryOf, toolsFor } from "./tools.js";
 import { HomePage } from "./pages/home.js";
 import { MergePage } from "./pages/merge.js";
 import { PagesPage } from "./pages/pages.js";
@@ -14,6 +14,9 @@ import { TagCleanPage } from "./pages/tagclean.js";
 import { ReplayGainPage } from "./pages/replaygain.js";
 import { TagsPage } from "./pages/tags.js";
 import { FolderPanel } from "./pages/folder.js";
+import { buildNav, pageOf } from "./nav.js";
+import { ResultLine } from "./result.js";
+import { choose } from "./ask.js";
 import { S } from "./strings.js";
 
 // Page classes of the registry's tools (UI-2a).
@@ -27,8 +30,9 @@ class App {
   constructor() {
     api.takeToken();
     this.busy = false;
+    ResultLine.useIn = (id, output) => this.useIn(id, output);
     this.pages = { home: new HomePage(this) };
-    for (const t of tools) this.pages[t.id] = new pageClasses[t.id](this);
+    for (const t of tools) if (!t.href) this.pages[t.id] = new pageClasses[t.id](this);
     for (const id of ["pdfa", "convert"]) if (this.pages[id]) new FolderPanel(this.pages[id], id);
     this.buildNav();
     this.buildCrumbs();
@@ -40,6 +44,9 @@ class App {
     addEventListener("keyup", (e) => { if (e.key === "Alt") document.body.classList.remove("show-keys"); });
     addEventListener("blur", () => document.body.classList.remove("show-keys"));
     this.setupDrop();
+    addEventListener("beforeunload", (e) => { // SPEC-audio ED-7, UI-10b
+      if (!this.leaving && Object.values(this.pages).some((p) => p.unsaved?.())) e.preventDefault();
+    });
     document.getElementById("settings-file").addEventListener("click", () => // AR-8
       api.revealSettings().catch((e) => this.target.result.error(S.failSettings, e.message)));
     api.keepAlive((st) => {
@@ -57,37 +64,12 @@ class App {
 
   /** Sidebar: All tools, then the tools under their category (UI-2). */
   buildNav() {
-    const nav = document.getElementById("nav");
-    const item = (id, glyph, text, key) => {
-      const b = document.createElement("button");
-      b.className = "nav-item";
-      b.dataset.page = id;
-      if (key) b.setAttribute("aria-keyshortcuts", key);
-      b.innerHTML = `<span class="glyph" aria-hidden="true"></span><span></span>`;
-      b.firstChild.textContent = glyph;
-      b.lastChild.textContent = text;
-      b.addEventListener("click", () => this.open(id));
-      return b;
-    };
-    nav.append(item("home", "", S.home, "Alt+0"));
-    let n = 0;
-    for (const c of categories) {
-      const h = document.createElement("div");
-      h.className = "nav-group";
-      h.textContent = c.name;
-      nav.append(h);
-      for (const t of toolsIn(c)) {
-        n++;
-        nav.append(item(t.id, t.glyph, t.name, n <= 9 ? `Alt+${n}` : ""));
-      }
-    }
-    this.navButtons = [...nav.querySelectorAll(".nav-item")];
-    this.order = this.navButtons.slice(1).map((b) => b.dataset.page); // Alt+1…9
+    this.navButtons = buildNav((id) => this.open(id));
   }
 
   /** Breadcrumb "All tools › Category" on every tool page (UI-2). */
   buildCrumbs() {
-    for (const t of tools) {
+    for (const t of tools.filter((x) => !x.href)) {
       const nav = this.pages[t.id].el.querySelector("[data-crumbs]");
       const link = (text, f) => {
         const b = document.createElement("button");
@@ -111,6 +93,8 @@ class App {
 
   /** Shows a page; the URL hash keeps it across reloads (UI-2). */
   show(id, focus = false) {
+    const own = tools.find((t) => t.id === id)?.href;
+    if (own && this.leave(own)) return;
     if (!this.pages[id]) id = "home";
     // A page with unsaved changes may keep the user (SPEC-audio ED-7).
     if (id !== this.currentId && this.current?.confirmLeave && !this.current.confirmLeave()) {
@@ -131,6 +115,19 @@ class App {
     if (focus) this.current.focus();
   }
 
+  /** Leads to a tool with a document of its own (SPEC-passwords PW-2). That
+   * discards what the pages here hold, so it asks first. Returns false to
+   * show the dashboard instead: at the start, nothing is shown yet. */
+  leave(href) {
+    const work = Object.values(this.pages).some((p) =>
+      [p, p.source].some((x) => x && (x.file || x.files?.length || x.items?.length || x.list?.length)) || p.source?.folder);
+    const stay = this.busy || (this.current?.confirmLeave && !this.current.confirmLeave()) || (work && !confirm(S.leaveLists));
+    if (!stay) { this.leaving = true; location.assign(href); }
+    else if (this.currentId) history.replaceState(null, "", "#" + this.currentId);
+    else return false;
+    return true;
+  }
+
   /** Busy disables every page's buttons (UI-6). */
   setBusy(on) {
     this.busy = on;
@@ -147,7 +144,7 @@ class App {
     }
     const typing = e.target.matches?.("input[type=search], input[type=text], textarea");
     if (e.altKey && !ctrl && /^[0-9]$/.test(e.key)) {
-      const id = e.key === "0" ? "home" : this.order[Number(e.key) - 1];
+      const id = pageOf(e.key);
       if (id) { e.preventDefault(); this.open(id); }
       return;
     }
@@ -169,6 +166,11 @@ class App {
       if (b && !b.disabled) p.do(p.primaryAction());
       return;
     }
+    if (p.history && ctrl && !e.altKey && !typing && /^[zy]$/i.test(e.key)) { // UI-10a
+      e.preventDefault();
+      p.do(e.key.toLowerCase() === "y" || e.shiftKey ? "redo" : "undo");
+      return;
+    }
     const inTable = p.table && e.target.closest?.("[data-table]");
     if (inTable && !ctrl && !e.altKey && e.key === "Delete") { e.preventDefault(); p.do("remove"); return; }
     if (inTable && e.altKey && !ctrl && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
@@ -184,6 +186,34 @@ class App {
     }
   }
 
+  /** Hands an output to another tool (UX-4). */
+  async useIn(id, output) {
+    if (this.busy) return;
+    try {
+      const file = await api.reuse(output.handle);
+      this.open(id);
+      if (this.currentId !== id) return;
+      this.current.source?.toFiles();
+      await this.current.take([file]);
+    } catch (e) {
+      this.current.result?.error(S.failUse, e.message);
+    }
+  }
+
+  /** Files dropped on the dashboard: asks for the tool (UX-3). Nothing is
+   * uploaded before. */
+  async dropOnHome(files) {
+    const list = toolsFor(files.map((f) => f.name));
+    if (!list.length) return this.pages.home.result.error(S.noToolForAll);
+    const id = await choose(S.whichTool(files.length === 1 ? files[0].name : S.droppedFiles(files.length)),
+      list.map((t) => ({ id: t.id, text: t.category === "images" ? `${t.name} pictures` : t.name, desc: t.desc })), S.cancel);
+    if (!id) return;
+    this.open(id);
+    if (this.currentId !== id) return;
+    this.current.source?.toFiles();
+    this.current.drop(files);
+  }
+
   /** Files dropped anywhere on the window go to the shown page (DND-1). */
   setupDrop() {
     const overlay = document.getElementById("drop-overlay");
@@ -193,8 +223,9 @@ class App {
     addEventListener("dragenter", (e) => {
       if (!hasFiles(e)) return;
       depth++;
-      overlay.hidden = this.busy || !this.current.actions || this.target.noDrop;
-      overlay.querySelector("[data-drop-text]").textContent = this.current.dropText || S.dropPdfs;
+      const home = this.currentId === "home";
+      overlay.hidden = this.busy || !home && !this.current.actions || this.target.noDrop;
+      overlay.querySelector("[data-drop-text]").textContent = home ? S.dropAny : this.current.dropText || S.dropPdfs;
     });
     addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; overlay.hidden = true; } });
     addEventListener("dragover", (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = this.busy ? "none" : "copy"; } });
@@ -204,6 +235,8 @@ class App {
       if (this.busy) return;
       const files = [...e.dataTransfer.files];
       const p = this.target;
+      if (document.querySelector("dialog[open]")) return;
+      if (this.currentId === "home") { if (files.length) this.dropOnHome(files); return; } // UX-3
       if (!p.actions || p.noDrop) { if (files.length) p.drop(files); return; } // DB-4, RN-1, FR-1
       if (p.source && [...e.dataTransfer.items].some((i) => i.webkitGetAsEntry?.()?.isDirectory)) {
         p.result.error(S.failDropFolder); // FR-1

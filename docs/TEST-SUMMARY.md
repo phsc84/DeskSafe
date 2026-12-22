@@ -10,7 +10,7 @@ Last updated: 2026-12-20.
 
 **PDF previews**
 
-- *Sort and delete pages* shows the pages as pictures. Drag them into order,
+- *Edit pages* shows the pages as pictures. Drag them into order,
   or press `Enter` for a large view.
 - *Merge* and the image pages have a *List / Thumbnails* switch (`Alt+W`).
 - Speed: the first page appears about 0.6 s after opening a PDF; 20 pages take

@@ -4,7 +4,6 @@
 import * as api from "../api.js";
 import { Page, showPath } from "./base.js";
 import { S } from "../strings.js";
-import { short } from "../result.js";
 import { size, plural, duration } from "../format.js";
 
 const NOTE_KEY = "desksafe-pdfa-note"; // PU-6: dismissed for this session
@@ -14,12 +13,11 @@ export class ArchivePage extends Page {
     super(app, "pdfa");
     this.file = null;
     this.analysis = null;
-    this.jobId = null;
     this.fileName = this.el.querySelector("[data-file-name]");
     this.filePath = this.el.querySelector("[data-file-path]");
     this.fileInfo = this.el.querySelector("[data-file-info]");
     this.notes = this.el.querySelector("[data-notes]");
-    this.actions = { open: this.open, run: this.convert, cancel: this.cancel };
+    this.actions = { open: this.open, run: this.convert };
 
     const note = this.el.querySelector("[data-note]");
     try { note.hidden = sessionStorage.getItem(NOTE_KEY) === "1"; } catch { /* storage unavailable */ }
@@ -33,12 +31,6 @@ export class ArchivePage extends Page {
   openAction() { return "open"; }
   primaryAction() { return "run"; }
 
-  /** Cancel works while the page is busy; every other action doesn't. */
-  do(action) {
-    if (action === "cancel") return this.cancel();
-    return super.do(action);
-  }
-
   update() {
     if (this.file) {
       this.fileName.textContent = S.fileLine(this.file.name, plural(this.analysis?.pages || this.file.pages || 0, S.unitPage), size(this.file.size));
@@ -46,9 +38,6 @@ export class ArchivePage extends Page {
     }
     const blocked = !!this.analysis?.blocking?.length;
     this.enable({ open: true, run: !!this.file && !!this.analysis && !blocked });
-    const c = this.buttons.cancel;
-    c.hidden = !this.jobId;
-    c.disabled = !this.jobId;
   }
 
   /** PU-1, PU-2: file line, analysis line, warnings or the blocking reason. */
@@ -67,6 +56,7 @@ export class ArchivePage extends Page {
 
   async load(info) {
     // A file pdfcpu can't read is still offered: Ghostscript repairs many (AN-2).
+    this.release([this.file]);
     this.file = info;
     this.analysis = null;
     this.render();
@@ -97,33 +87,18 @@ export class ArchivePage extends Page {
 
   async convert() {
     if (!this.file || !this.analysis) return;
-    const r = await this.dialog(() => api.saveDialog(S.titleSavePdfa, this.file.handle, { suffix: "pdfa" })); // PU-3
-    if (!r) return;
-    this.result.running(S.runPdfa); // PU-4
-    this.app.setBusy(true);
-    try {
-      const job = await api.runJob(
-        { tool: "pdfa", inputs: [this.file.handle], output: r.output.handle },
-        (id) => { this.jobId = id; this.update(); });
-      if (job.state === "done") { // PU-5, CK-2
+    await this.runJob({
+      saveTitle: S.titleSavePdfa, near: this.file.handle, save: { suffix: "pdfa" }, // PU-3
+      request: { tool: "pdfa", inputs: [this.file.handle] },
+      running: S.runPdfa, failText: S.failPdfa, // PU-4
+      done: (job) => { // PU-5, CK-2
         const res = job.result;
-        let text = S.donePdfa(size(res.before), size(res.after), plural(res.pages, S.unitPage), duration(job.ms));
-        text += res.failed?.length ? S.pdfaChecksFailed(res.failed.join(", ")) : S.pdfaChecksPassed;
-        this.result.ok(text, job.output);
-      } else if (job.error === "Cancelled.") {
-        this.result.error(S.cancelled);
-      } else {
-        this.result.error(`${S.failPdfa} ${short(job.error)}`, job.error);
-      }
-    } catch (e) {
-      this.fail(S.failPdfa, e);
-    } finally {
-      this.jobId = null;
-      this.app.setBusy(false);
-    }
+        return S.donePdfa(size(res.before), size(res.after), plural(res.pages, S.unitPage), duration(job.ms)) +
+          (res.failed?.length ? S.pdfaChecksFailed(res.failed.join(", ")) : S.pdfaChecksPassed);
+      },
+    });
   }
 
-  cancel() {
-    if (this.jobId) api.cancelJob(this.jobId).catch(() => {});
-  }
+  /** What other pages hand over (UX-3, UX-4). */
+  take(files) { return this.load(files[0]); }
 }

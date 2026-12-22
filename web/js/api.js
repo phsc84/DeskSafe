@@ -1,5 +1,7 @@
 // Talking to the local server (SPEC-webui sections 2–3).
 
+import { S } from "./strings.js";
+
 const TOKEN_KEY = "desksafe-token";
 
 /** Takes the token from the URL fragment (AR-3) into sessionStorage and
@@ -16,6 +18,16 @@ export class ApiError extends Error {
   constructor(message, status, data = {}) { super(message); this.status = status; this.data = data; }
 }
 
+/** Whether the server still answers. */
+async function alive() {
+  try {
+    await fetch("/api/ping", { method: "POST", headers: { "X-DeskSafe-Token": sessionStorage.getItem(TOKEN_KEY) || "" } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Calls the API; resolves with the parsed JSON (or null for 204). */
 export async function call(path, body, { method = "POST", raw = null, headers = {}, keepalive = false } = {}) {
   let res;
@@ -30,7 +42,11 @@ export async function call(path, body, { method = "POST", raw = null, headers = 
       body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
-    throw new ApiError("gone", 0); // the server has ended
+    // Not necessarily the end of the server: a dropped file that was moved,
+    // deleted or locked since makes fetch fail in the same way. Status 0
+    // closes the window (UI-10), so ask first.
+    if (path === "ping" || !(await alive())) throw new ApiError("gone", 0);
+    throw new ApiError(raw ? S.failSendFile : S.failRequest, -1);
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
@@ -47,6 +63,32 @@ export const folderDialog = (title, purpose = "output") => call("dialog/folder",
 export const saveDialog = (title, near, opts) => call("dialog/save", { title, near, ...opts });
 export const reveal = (handle) => call("reveal", { handle });
 export const revealSettings = () => call("settings/reveal");
+
+/** Proton Pass exports (SPEC-passwords): the Open dialog, and the encrypted
+ * message in the chosen file with the time it was made. */
+export const openExport = (title) => call("dialog/open", { title, kind: "export" });
+export async function readExport(handle) {
+  const res = await fetch("/api/passwords/read", {
+    method: "POST", body: JSON.stringify({ handle }),
+    headers: { "X-DeskSafe-Token": sessionStorage.getItem(TOKEN_KEY) || "", "Content-Type": "application/json" },
+  }).catch(() => { throw new ApiError("gone", 0); });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error || `HTTP ${res.status}`, res.status, data);
+  }
+  return { bytes: new Uint8Array(await res.arrayBuffer()), made: Number(res.headers.get("X-File-Modified")) };
+}
+/** step: "expect", "copied" or "clear" (PUI-4). */
+export const clipboard = (step, keepalive = false) => call("clipboard", { step }, { keepalive });
+
+/** Files the page doesn't need any more: dropped ones are deleted (UP-4). */
+/** An output as the input of another tool, and opened in its default program
+ * (UX-4). */
+export const reuse = (handle) => call("files/reuse", { handle });
+export const openFile = (handle) => call("files/open", { handle });
+/** The options of a tool, for the next start (AR-9). */
+export const saveOptions = (tool, options) => call("options", { tool, options });
+export const release = (handles) => call("files/release", { handles });
 
 /** Rename (SPEC-webui 6.4). */
 export const renameAdd = (folders, title) => call("rename/add", { folders, title });

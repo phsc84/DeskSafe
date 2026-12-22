@@ -27,6 +27,7 @@ type fakeDialogs struct {
 	open     [][]string
 	save     []string
 	revealed []string
+	opened   []string
 	saved    []string // suggestions Save was called with
 	kinds    []string // which Open dialog was shown: pdf, any, folders
 }
@@ -69,10 +70,23 @@ func (f *fakeDialogs) SaveReport(title, suggested string) (string, error) {
 	return f.Save(title, suggested)
 }
 
+func (f *fakeDialogs) OpenFile(p string) error {
+	f.opened = append(f.opened, p)
+	return nil
+}
+
 func (f *fakeDialogs) Reveal(p string) error { f.revealed = append(f.revealed, p); return nil }
 
 func (f *fakeDialogs) OpenCover(string) (string, error) {
 	p, err := f.next("cover")
+	if len(p) == 0 {
+		return "", err
+	}
+	return p[0], err
+}
+
+func (f *fakeDialogs) OpenExport(string) (string, error) {
+	p, err := f.next("export")
 	if len(p) == 0 {
 		return "", err
 	}
@@ -318,7 +332,7 @@ func TestDropRearrangeAndCompress(t *testing.T) {
 	if got := f.dlg.saved[0]; got != filepath.Join(f.dir, "Documents", "Résumé-edited.pdf") { // DND-2
 		t.Errorf("suggestion %q", got)
 	}
-	body := map[string]any{"tool": "rearrange", "inputs": []string{up.Handle}, "output": out.Handle, "options": map[string]any{"pages": []int{5, 1}}}
+	body := map[string]any{"tool": "rearrange", "inputs": []string{up.Handle}, "output": out.Handle, "options": map[string]any{"pages": []map[string]int{{"page": 5}, {"page": 1, "rotate": 90}}}}
 	j := f.wait(decode[job](t, f.do("POST", "/api/jobs", body)).ID)
 	if j.State != stateDone {
 		t.Fatalf("rearrange: %+v", j)

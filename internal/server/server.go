@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -20,8 +21,10 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/audio"
+	"github.com/phsc84/desksafe/internal/clipboard"
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/folderrun"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/preview"
 	"github.com/phsc84/desksafe/internal/recycle"
 	"github.com/phsc84/desksafe/internal/settings"
@@ -61,6 +64,14 @@ type Options struct {
 	// AU-8); SaveAudioTags saves new ones. Both optional.
 	AudioTags     *settings.AudioTags
 	SaveAudioTags func(settings.AudioTags)
+	// ToolOptions are the options of the tools as last used (UX-5);
+	// SaveToolOptions saves those of one tool. Both optional.
+	ToolOptions     map[string]map[string]string
+	SaveToolOptions func(tool string, options map[string]string)
+	// PasswordsEnv is asked when the Proton Pass export viewer opens; Clipboard
+	// clears what it copied (SPEC-passwords PUI-4). Both optional.
+	PasswordsEnv func() PasswordsEnv
+	Clipboard    clipboard.System
 }
 
 // Server is one instance of the local server.
@@ -79,15 +90,18 @@ type Server struct {
 	originals func() (del folderrun.Originals, end func())
 
 	mu       sync.Mutex
-	files    map[string]*file
+	files    map[string]item // by handle
 	job      *job
 	jobs     map[string]*job
-	lastSeen time.Time
-	byeAt    time.Time
-	renaming map[string]*file // items added for Rename, by lowercase path (RN-1)
-	undo     []undoItem       // the last rename (RN-10)
-	renameMu sync.Mutex       // one rename or undo at a time
-	audio    audioState       // the audio pages (SPEC-audio)
+	jobOrder []string                     // ids in jobs, the oldest first
+	quiet    time.Duration                // running time since the last sign of the page
+	left     bool                         // the page said goodbye and hasn't come back
+	renaming map[string]*renameItem       // items added for Rename, by lowercase path (RN-1)
+	undo     []undoItem                   // the last rename (RN-10)
+	renameMu sync.Mutex                   // one rename or undo at a time
+	audio    audioState                   // the audio pages (SPEC-audio)
+	options  map[string]map[string]string // per tool, as last used (UX-5)
+	clip     *clipboard.Guard             // nil where the clipboard can't be cleared
 
 	done     chan struct{}
 	doneOnce sync.Once
@@ -136,12 +150,13 @@ func New(opts Options) (*Server, error) {
 			bin := recycle.New()
 			return folderrun.Originals{Recycle: bin.Recycle, NoBin: recycle.NoBin}, bin.Close
 		},
-		files:    map[string]*file{},
+		files:    map[string]item{},
 		jobs:     map[string]*job{},
-		renaming: map[string]*file{},
-		audio:    audioState{files: map[string]*file{}, undo: map[string]*audio.Undo{}, tags: tagsFromSettings(opts.AudioTags)},
-		lastSeen: time.Now(),
+		renaming: map[string]*renameItem{},
+		audio:    audioState{files: map[string]*audioFile{}, undo: map[string]*audio.Undo{}, tags: tagsFromSettings(opts.AudioTags)},
 		done:     make(chan struct{}),
+		options:  checkOptions(opts.ToolOptions),
+		clip:     clipboard.NewGuard(opts.Clipboard),
 	}
 	s.preview = preview.New(s.busy)
 	s.preview.TempDir = s.tempDir
@@ -181,29 +196,59 @@ func (s *Server) Stop() { s.stop() }
 
 func (s *Server) stop() { s.doneOnce.Do(func() { close(s.done) }) }
 
-func (s *Server) cleanup() { os.RemoveAll(s.tempDir) }
+func (s *Server) cleanup() {
+	if s.clip != nil {
+		s.clip.Clear()
+	}
+	os.RemoveAll(s.tempDir)
+}
 
 // watch ends the server when the page has gone (AR-5). It never ends it
 // while a job runs.
 func (s *Server) watch() {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
+	last, touched := time.Now(), time.Now()
 	for {
 		select {
 		case <-s.done:
 			return
-		case now := <-t.C:
-			s.mu.Lock()
-			running := s.job != nil && s.job.State == stateRunning
-			gone := !s.byeAt.IsZero() && now.Sub(s.byeAt) > s.opts.ByeGrace && !s.lastSeen.After(s.byeAt)
-			idle := now.Sub(s.lastSeen) > s.opts.IdleTimeout
-			s.mu.Unlock()
-			if !running && (gone || idle) {
+		case <-t.C:
+			now := time.Now()
+			if s.tick(now.Sub(last)) {
 				s.stop()
 				return
 			}
+			last = now
+			if now.Sub(touched) > touchEvery {
+				touched = now
+				os.Chtimes(s.tempDir, now, now) //nolint:errcheck // DND-3: still in use, not stale
+			}
 		}
 	}
+}
+
+const (
+	// maxTick is the most one tick adds to the quiet time. Go's clock on
+	// Windows goes on while the PC sleeps; the page can't send a ping then,
+	// so waking up must not look like minutes without one.
+	maxTick = 5 * time.Second
+	// touchEvery keeps the temp folder from looking stale to an instance
+	// started later (removeStaleTempDirs, 24 h).
+	touchEvery = time.Hour
+)
+
+// tick adds the time since the last tick and reports whether the page has
+// gone.
+func (s *Server) tick(since time.Duration) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.job != nil && s.job.State == stateRunning {
+		s.quiet = 0
+		return false
+	}
+	s.quiet += min(since, maxTick)
+	return s.left && s.quiet > s.opts.ByeGrace || s.quiet > s.opts.IdleTimeout
 }
 
 // --- HTTP -----------------------------------------------------------------------
@@ -216,6 +261,10 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/dialog/save", s.handleDialogSave)
 	api.HandleFunc("POST /api/dialog/folder", s.handleDialogFolder)
 	api.HandleFunc("POST /api/upload", s.handleUpload)
+	api.HandleFunc("POST /api/files/release", s.handleRelease)
+	api.HandleFunc("POST /api/files/reuse", s.handleReuse)
+	api.HandleFunc("POST /api/files/open", s.handleOpenFile)
+	api.HandleFunc("POST /api/options", s.handleOptions)
 	api.HandleFunc("POST /api/jobs", s.handleStartJob)
 	api.HandleFunc("GET /api/jobs/{id}", s.handleJob)
 	api.HandleFunc("POST /api/jobs/{id}/cancel", s.handleCancelJob)
@@ -246,6 +295,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/audio/picture/save", s.handleAudioPictureSave)
 	api.HandleFunc("POST /api/audio/cover", s.handleAudioCover)
 	api.HandleFunc("POST /api/audio/save", s.handleAudioSave)
+	api.HandleFunc("POST /api/passwords/read", s.handlePasswordsRead)
+	api.HandleFunc("POST /api/clipboard", s.handleClipboard)
 	static := http.FileServerFS(s.opts.Assets)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -260,22 +311,38 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
+		if isPasswords(r.URL.Path) && !s.opts.Experimental {
+			http.NotFound(w, r)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			got := r.Header.Get("X-DeskSafe-Token") // SEC-2
 			if subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) != 1 {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
-			s.seen()
-			api.ServeHTTP(w, r)
+			// The window's place is reported once more while the page goes, and
+			// may arrive after its goodbye.
+			if r.URL.Path != "/api/window" {
+				s.seen()
+			}
+			// net/http would catch a panic, too, but by closing the connection,
+			// which looks to the page as if DeskSafe had ended.
+			if err := guard.Call(func() error { api.ServeHTTP(w, r); return nil }); err != nil {
+				log.Printf("%s %s: %v\n%s", r.Method, r.URL.Path, err, guard.Stack(err))
+				writeError(w, http.StatusInternalServerError, err.Error())
+			}
 			return
 		}
 		w.Header().Set("Content-Security-Policy", csp) // SEC-5
 		w.Header().Set("X-Frame-Options", "DENY")
+		if isPasswords(r.URL.Path) && s.servePasswords(w, r) {
+			return
+		}
 		if r.URL.Path == "/js/features.js" { // which tools the page shows
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			fmt.Fprintf(w, "export const experimental = %t;\nexport const deleteOriginals = %t;\n",
-				s.opts.Experimental, s.opts.Experimental && s.opts.ExperimentalDelete)
+			fmt.Fprintf(w, "export const experimental = %t;\nexport const deleteOriginals = %t;\nexport const options = %s;\n",
+				s.opts.Experimental, s.opts.Experimental && s.opts.ExperimentalDelete, s.optionsJSON())
 			return
 		}
 		static.ServeHTTP(w, r)
@@ -287,13 +354,13 @@ const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 
 func (s *Server) seen() {
 	s.mu.Lock()
-	s.lastSeen = time.Now()
+	s.quiet, s.left = 0, false
 	s.mu.Unlock()
 }
 
 func (s *Server) handleBye(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
-	s.byeAt = time.Now()
+	s.quiet, s.left = 0, true
 	s.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
 }

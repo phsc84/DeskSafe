@@ -7,9 +7,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 
+	"github.com/phsc84/desksafe/internal/batch"
 	"github.com/phsc84/desksafe/internal/fsutil"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/heif"
 )
 
@@ -52,56 +53,28 @@ func Run(ctx context.Context, items []Item, o Options, progress func(Progress)) 
 	if err := o.Check(); err != nil {
 		return nil, err
 	}
-	results := make([]FileResult, len(items))
 	names := &fsutil.Names{}
-
-	var mu sync.Mutex
-	done := 0
-	report := func(current string, finished bool) {
-		if progress == nil {
-			return
-		}
-		mu.Lock() // one call at a time, Done never goes back
-		defer mu.Unlock()
-		if finished {
-			done++
-		}
-		progress(Progress{Done: done, Total: len(items), Current: current})
-	}
-
-	next := make(chan int)
-	var wg sync.WaitGroup
-	for w := 0; w < min(Workers(), len(items)); w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := range next {
-				if ctx.Err() != nil {
-					continue // cancelled while this file was handed out
-				}
-				report(filepath.Base(items[i].Path), false)
-				results[i] = processOne(ctx, items[i], o, names)
-				report(filepath.Base(items[i].Path), true)
-			}
-		}()
-	}
-	for i := range items {
-		if ctx.Err() != nil {
-			break
-		}
-		select {
-		case next <- i:
-		case <-ctx.Done():
+	p := Progress{Total: len(items)}
+	report := func(i int) {
+		p.Current = filepath.Base(items[i].Path)
+		if progress != nil {
+			progress(p)
 		}
 	}
-	close(next)
-	wg.Wait()
-
+	results, done := batch.Run(ctx, len(items), batch.Task[FileResult]{
+		Workers: Workers(),
+		Do:      func(ctx context.Context, i int) (FileResult, bool) { return processOne(ctx, items[i], o, names) },
+		Failed: func(i int, err error) FileResult {
+			return FileResult{Name: filepath.Base(items[i].Path), Error: Message(err)}
+		},
+		Started:  report,
+		Finished: func(i int, _ FileResult) { p.Done++; report(i) },
+	})
 	if err := ctx.Err(); err != nil {
 		// Unstarted and interrupted files are no results.
 		var kept []FileResult
-		for _, r := range results {
-			if r.Name != "" && !errors.Is(errFromString(r.Error), context.Canceled) {
+		for i, r := range results {
+			if done[i] {
 				kept = append(kept, r)
 			}
 		}
@@ -110,37 +83,27 @@ func Run(ctx context.Context, items []Item, o Options, progress func(Progress)) 
 	return results, nil
 }
 
-const cancelled = "Cancelled."
-
-func errFromString(s string) error {
-	if s == cancelled {
-		return context.Canceled
-	}
-	return nil
-}
-
-func processOne(ctx context.Context, it Item, o Options, names *fsutil.Names) (r FileResult) {
+// processOne makes one output; ok is false when it was cancelled.
+func processOne(ctx context.Context, it Item, o Options, names *fsutil.Names) (r FileResult, ok bool) {
 	r.Name = filepath.Base(it.Path)
 	if fi, err := os.Stat(it.Path); err == nil {
 		r.Before = fi.Size()
 	}
-	fail := func(err error) FileResult {
-		if ctx.Err() != nil {
-			r.Error = cancelled
-		} else {
-			r.Error = Message(err)
+	fail := func(err error) (FileResult, bool) {
+		r.Error = Message(err)
+		return r, ctx.Err() == nil
+	}
+	var out *Output // the decoded picture is gone before writing (IPERF-2)
+	err := guard.Call(func() error {
+		p, err := Load(ctx, it.Path)
+		if err == nil {
+			out, err = Process(p, o)
 		}
-		return r
-	}
-	p, err := Load(ctx, it.Path)
+		return err
+	})
 	if err != nil {
 		return fail(err)
 	}
-	out, err := Process(p, o)
-	if err != nil {
-		return fail(err)
-	}
-	p = nil // let the decoded picture go before writing (IPERF-2)
 	if err := ctx.Err(); err != nil {
 		return fail(err)
 	}
@@ -155,7 +118,7 @@ func processOne(ctx context.Context, it Item, o Options, names *fsutil.Names) (r
 	if o.Tool == Compress && r.Note == "" && r.After >= r.Before { // IC-3
 		r.Note = "already well optimized"
 	}
-	return r
+	return r, true
 }
 
 // Message turns an error into the text of a failed row.
@@ -186,7 +149,7 @@ func OutputName(input, tool, ext string) string {
 // writeNew writes data under name in dir, or under the first free
 // "name (n).ext" (IM-11).
 func writeNew(ctx context.Context, dir, name string, data []byte, names *fsutil.Names) (string, error) {
-	f, err := os.CreateTemp(dir, fsutil.TempPattern)
+	f, err := fsutil.CreateTemp(dir)
 	if err != nil {
 		return "", err
 	}

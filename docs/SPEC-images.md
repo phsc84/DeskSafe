@@ -59,7 +59,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 ## 3. Shared processing rules
 
 - **IM-5** Orientation: the EXIF orientation (JPEG, TIFF) and the HEIC transforms (`irot`, `imir`) are applied before any other step. Outputs are always written upright (IM-7b).
-- **IM-6** Colour: an ICC profile in the source (e.g. Display P3 from iPhones) is embedded unchanged in the output (JPEG `APP2`, PNG `iCCP`). No colour conversion between colour spaces takes place (IM-4b only converts YCbCr to RGB).
+- **IM-6** Colour: an ICC profile in the source (e.g. Display P3 from iPhones) is embedded unchanged in the output (JPEG `APP2`, PNG `iCCP`). No colour conversion between colour spaces takes place (IM-4b only converts YCbCr to RGB). Outputs are always RGB, so a CMYK or greyscale profile is left out, and the row says "colour profile not kept".
 - **IM-7** Metadata is kept completely: EXIF (including GPS and maker notes) and XMP are copied from the source to the output.
 
   | Source | Read from |

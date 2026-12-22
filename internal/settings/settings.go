@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
 )
@@ -16,6 +17,9 @@ type Settings struct {
 	Window *Window `json:"window,omitempty"`
 	// AudioTags are the Tag options of the audio tools (SPEC-audio AU-8).
 	AudioTags *AudioTags `json:"audioTags,omitempty"`
+	// Tools are the options of the other tools as last used (SPEC-webui AR-9),
+	// checked by the server.
+	Tools map[string]map[string]string `json:"tools,omitempty"`
 }
 
 // AudioTags mirrors audio.TagOptions; settings stays free of the tools.
@@ -91,6 +95,22 @@ func Load(path string) Settings {
 		s.Window = nil
 	}
 	return s
+}
+
+var updateMu sync.Mutex
+
+// Update changes the settings on disk: it reads them, lets change edit them
+// and saves them if change returns true. Several instances may run (AR-4),
+// each of which would otherwise write back what it read at its own start,
+// undoing the others' changes.
+func Update(path string, change func(*Settings) bool) error {
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	s := Load(path)
+	if !change(&s) {
+		return nil
+	}
+	return Save(path, s)
 }
 
 // Save writes the settings atomically, creating the folder if needed.

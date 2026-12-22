@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -32,6 +33,8 @@ var (
 	ole32                           = windows.NewLazySystemDLL("ole32.dll")
 	procEnumWindows                 = user32.NewProc("EnumWindows")
 	procIsWindowVisible             = user32.NewProc("IsWindowVisible")
+	procIsWindow                    = user32.NewProc("IsWindow")
+	procGetForegroundWindow         = user32.NewProc("GetForegroundWindow")
 	procGetWindowTextW              = user32.NewProc("GetWindowTextW")
 	procSHGetPropertyStoreForWindow = shell32.NewProc("SHGetPropertyStoreForWindow")
 	procPropVariantClear            = ole32.NewProc("PropVariantClear")
@@ -59,6 +62,11 @@ type propVariant struct {
 
 const vtLPWSTR = 31
 
+// comCall calls method i of a COM object. uintptrescapes keeps what callers
+// pass as uintptr(unsafe.Pointer(&x)) in place until it returns; without it,
+// a growing stack may move x during the call.
+//
+//go:uintptrescapes
 func comCall(obj unsafe.Pointer, i int, args ...uintptr) uintptr {
 	vt := *(*unsafe.Pointer)(obj)
 	fn := *(*uintptr)(unsafe.Add(vt, uintptr(i)*unsafe.Sizeof(uintptr(0))))
@@ -73,10 +81,30 @@ type window struct {
 	exe   string
 }
 
-// pickWindow finds DeskSafe's window: a visible chrome.exe window titled "DeskSafe".
-func pickWindow(ws []window) (windows.HWND, bool) {
+// ours is the window that was branded (0: none yet).
+var ours atomic.Uintptr
+
+// Window returns DeskSafe's window as the owner of its dialogs (DLG-2): the
+// one branded at the start, or else the one in front, if it is DeskSafe's.
+// Never the window of another program: the dialog would block it. 0: none.
+func Window() uintptr {
+	if h := ours.Load(); h != 0 {
+		if ok, _, _ := procIsWindow.Call(h); ok != 0 {
+			return h
+		}
+	}
+	if h, _, _ := procGetForegroundWindow.Call(); h != 0 && windowAppID(windows.HWND(h)) == appID {
+		return h
+	}
+	return 0
+}
+
+// pickWindow finds the window of this instance: a visible chrome.exe window
+// titled "DeskSafe" that isn't branded yet. One that is belongs to another
+// instance.
+func pickWindow(ws []window, branded func(windows.HWND) bool) (windows.HWND, bool) {
 	for _, w := range ws {
-		if w.title == windowTitle && strings.EqualFold(filepath.Base(w.exe), chromeExe) {
+		if w.title == windowTitle && strings.EqualFold(filepath.Base(w.exe), chromeExe) && !branded(w.hwnd) {
 			return w.hwnd, true
 		}
 	}
@@ -84,9 +112,9 @@ func pickWindow(ws []window) (windows.HWND, bool) {
 }
 
 // brandWhenShown waits up to wait for the window Chrome is opening and brands it.
-func brandWhenShown(list func() []window, brand func(windows.HWND), wait, every time.Duration) {
+func brandWhenShown(list func() []window, branded func(windows.HWND) bool, brand func(windows.HWND), wait, every time.Duration) {
 	for waited := time.Duration(0); waited < wait; waited += every {
-		if h, ok := pickWindow(list()); ok {
+		if h, ok := pickWindow(list(), branded); ok {
 			brand(h)
 			return
 		}
@@ -180,7 +208,7 @@ func brandWindow(hwnd windows.HWND) {
 	})
 }
 
-// windowAppID reads a window's app ID ("" if none); tests use it.
+// windowAppID reads a window's app ID ("" if none).
 func windowAppID(hwnd windows.HWND) string {
 	var id string
 	withStore(hwnd, func(ps unsafe.Pointer) {

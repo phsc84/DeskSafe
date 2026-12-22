@@ -1,60 +1,72 @@
-// Compress page (SPEC-webui 6.3; behavior as SPEC-gui CP-1 to CP-4).
+// Compress page (SPEC-webui 6.3, CP-1 to CP-6): one PDF with a Save dialog, or
+// several with an output folder, like the image pages.
 
 import * as api from "../api.js";
-import { Page, showPath } from "./base.js";
+import { BatchPage } from "./batch.js";
+import { folderOf } from "./base.js";
+import { experimental } from "../features.js";
 import { S } from "../strings.js";
-import { size, plural, change, duration } from "../format.js";
+import { size, plural, count, change, duration } from "../format.js";
 
-export class CompressPage extends Page {
+const pdfs = {
+  noun: "PDFs", unit: S.unitFile, table: S.tableCompress,
+  accept: /\.pdf$/i, dropText: S.dropPdfs, failDropText: S.failDrop, droppedNeedFolder: S.droppedPdfsNeedFolder,
+  open: () => api.openDialog(S.titleAdd, true),
+  upload: (f) => api.upload(f),
+  columns: [
+    { title: S.colNumber, width: 40, num: true },
+    { title: S.colFile, width: 190 },
+    { title: S.colPages, width: 56, num: true },
+    { title: S.colSize, width: 70, num: true },
+    { title: S.colResult, width: 150 },
+    { title: S.colFolder, muted: true },
+  ],
+  cells: (f, i, result) => [String(i + 1), f.name, f.pages ? count(f.pages) : "", size(f.size), result, folderOf(f)],
+  grid: experimental, // PD-6
+  tile: (f) => {
+    const [w, h] = f.sizes?.[0] || [];
+    return { page: 1, w, h, sub: plural(f.pages || 0, S.unitPage) };
+  },
+};
+
+export class CompressPage extends BatchPage {
   constructor(app) {
-    super(app, "compress");
-    this.file = null;
-    this.fileName = this.el.querySelector("[data-file-name]");
-    this.filePath = this.el.querySelector("[data-file-path]");
-    this.radios = [...this.el.querySelectorAll('input[name="level"]')];
-    this.actions = { open: this.open, run: this.compress };
-    this.update();
+    super(app, "compress", pdfs);
+    this.note = this.el.querySelector("[data-level-note]");
+    this.rememberInputs();
   }
 
-  openAction() { return "open"; }
-  primaryAction() { return "run"; }
+  level() { return this.el.querySelector('[data-opt="level"]:checked'); }
+
+  options() { return { level: this.level().value }; }
+
+  single() { return this.usable().length === 1; }
+
+  moreInfo(files) {
+    const signed = files.filter((f) => f.signed).length;
+    return signed ? S.mergeSigned(plural(signed, S.unitFile), signed === 1) : "";
+  }
 
   update() {
-    if (this.file) {
-      this.fileName.textContent = S.fileLine(this.file.name, plural(this.file.pages, S.unitPage), size(this.file.size));
-      showPath(this.filePath, this.file);
-    }
-    for (const r of this.radios) r.disabled = this.app.busy;
-    this.enable({ open: true, run: !!this.file });
+    super.update();
+    this.outBox.hidden = this.usable().length < 2;
+    if (this.note) this.note.textContent = this.level().dataset.detail;
   }
 
-  load(info) {
-    if (info.error) return this.result.error(S.failOpen(info.name), info.error);
-    this.file = info;
-    this.result.clear();
-    this.update();
-  }
-
-  async open() {
-    const r = await this.dialog(() => api.openDialog(S.titleOpen, false));
-    if (r) this.load(r.files[0]);
-  }
-
-  async drop(files) {
-    const [ok, bad] = await this.uploadAll(files.slice(0, 1));
-    if (ok.length) this.load(ok[0]);
-    else if (bad.length) this.result.error(S.failOpen(bad[0].name), bad[0].error);
-  }
-
-  compress() {
-    if (!this.file) return;
-    const level = this.radios.find((r) => r.checked)?.value || "medium";
-    this.runJob({
-      saveTitle: S.titleSaveCompressed, near: this.file.handle, save: { suffix: "compressed" },
-      request: { tool: "compress", inputs: [this.file.handle], options: { level } },
+  /** One file: the Save dialog, and more about the result (CP-3, CP-4). */
+  async run() {
+    if (!this.single()) return super.run();
+    const [f] = this.usable();
+    this.results = null;
+    await this.runJob({
+      saveTitle: S.titleSaveCompressed, near: f.handle, save: { suffix: "compressed" },
+      request: { tool: "compress", inputs: [f.handle], options: this.options() },
       running: S.runCompress, failText: S.failCompress,
-      done: (j) => { // CP-4
+      onPoll: ({ progress: p }) => { if (p?.total > 1) this.result.progress(p.done / p.total, S.runPictures(p.done, p.total)); },
+      done: (j) => {
         const r = j.result;
+        this.results = new Map([[f.handle, { after: r.after }]]);
+        this.table.set(this.files, this.table.selection());
         let t = S.doneCompress(size(r.before), size(r.after), change(r.before, r.after), r.rewritten, r.seen, duration(j.ms));
         if (r.after >= r.before) t += S.doneNoGain;
         return t;

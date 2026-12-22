@@ -15,7 +15,7 @@
     <div class="brand">DeskSafe</div>
     <div class="nav" id="nav"></div>
     <div class="sidebar-foot">
-      <button class="link" id="settings-file" title="Shows settings.json in Explorer. It stores only the window's size and position. The same folder holds the browser profile of the app window.">Settings file</button>
+      <button class="link" id="settings-file" title="Shows settings.json in Explorer. It stores only the window's size and position, the options last used in Merge, Compress and the picture tools, and the Tag options of the audio tools. The same folder holds the browser profile of the app window.">Settings file</button>
       <span class="version" id="version"></span>
     </div>
   </nav>
@@ -52,26 +52,30 @@
           <span class="gap"></span>
           <button data-action="remove" data-key="r"><u>R</u>emove</button>
           <button data-action="clear" data-key="c"><u>C</u>lear</button>
+          <span class="gap"></span>
+          <div class="pair"><button data-action="undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z">Undo</button><button data-action="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y">Redo</button></div>
         </div>
       </div>
       <div class="bar">
         <span class="info" data-info></span>
+        <button data-action="cancel" hidden>Cancel</button>
         <label class="check" title="Stores identical fonts and images once and drops unused objects. Looks exactly the same."><input type="checkbox" data-optimize data-key="o"><span><u>O</u>ptimize losslessly</span></label>
         <button class="primary" data-action="run" data-key="m"><u>M</u>erge…</button>
       </div>
       <div class="result" data-result></div>
     </section>
 
-    <!-- Sort and delete pages (SPEC-webui 6.2) -->
+    <!-- Edit pages (SPEC-webui 6.2) -->
     <section class="page" id="page-pages" hidden>
       <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
-      <h1>Sort and delete pages</h1>
-      <p class="desc">Change the page order or remove pages, then save a new PDF.</p>
+      <h1>Edit pages</h1>
+      <p class="desc">Reorder, rotate or remove pages, then save a new PDF. Bookmarks, attachments and forms stay.</p>
       <div class="body">
         <div class="main-col">
           <div class="file" data-file>
             <div class="file-name" data-file-name>No file open.</div>
             <div class="file-path" data-file-path></div>
+            <div class="file-meta" data-file-notes hidden></div>
           </div>
           <div class="card">
             <div class="table-host" data-table></div>
@@ -86,49 +90,40 @@
           <button data-action="top" data-key="t">Move to <u>t</u>op</button>
           <button data-action="bottom" data-key="b">Move to <u>b</u>ottom</button>
           <span class="gap"></span>
+          <button data-action="left" data-key="e">Rotat<u>e</u> left</button>
+          <button data-action="right" data-key="g">Rotate ri<u>g</u>ht</button>
+          <span class="gap"></span>
           <button data-action="reverse" data-key="v">Re<u>v</u>erse all</button>
           <button data-action="remove" data-key="l">De<u>l</u>ete</button>
           <span class="gap"></span>
           <button data-action="reset" data-key="r"><u>R</u>eset</button>
+          <div class="pair"><button data-action="undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z">Undo</button><button data-action="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y">Redo</button></div>
         </div>
       </div>
       <div class="bar">
         <span class="info" data-info></span>
+        <button data-action="cancel" hidden>Cancel</button>
+        <button data-action="extract" data-key="n">Save selectio<u>n</u> as…</button>
         <button class="primary" data-action="run" data-key="s"><u>S</u>ave as…</button>
       </div>
       <div class="result" data-result></div>
     </section>
 
     <!-- Compress (SPEC-webui 6.3) -->
-    <section class="page" id="page-compress" hidden>
+    <section class="page img-page" id="page-compress" hidden>
       <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
-      <h1>Compress PDF</h1>
-      <p class="desc">Make a PDF smaller. Images are only replaced when the result is smaller.</p>
-      <div class="body">
-        <div class="main-col">
-          <div class="file" data-file>
-            <div class="file-name" data-file-name>No file open.</div>
-            <div class="file-path" data-file-path></div>
-          </div>
-          <fieldset class="card levels">
-            <legend class="sr-only">Compression level</legend>
-            <label><input type="radio" name="level" value="lossless" data-key="l"> <span class="level-title"><u>L</u>ossless</span>
-              <span class="level-detail">Optimizes the file structure. Looks exactly the same.</span></label>
-            <label><input type="radio" name="level" value="medium" data-key="m" checked> <span class="level-title"><u>M</u>edium (recommended)</span>
-              <span class="level-detail">Re-encodes photos as JPEG quality 75, at most 2400 px.</span></label>
-            <label><input type="radio" name="level" value="high" data-key="h"> <span class="level-title"><u>H</u>igh</span>
-              <span class="level-detail">Smallest file: JPEG quality 55, at most 1600 px.</span></label>
-          </fieldset>
-        </div>
-        <div class="side">
-          <button data-action="open" data-key="o"><u>O</u>pen PDF…</button>
-        </div>
-      </div>
-      <div class="bar">
-        <span class="info" data-info>CMYK and non-JPEG images are kept as they are.</span>
-        <button class="primary" data-action="run" data-key="c"><u>C</u>ompress…</button>
-      </div>
-      <div class="result" data-result></div>
+      <h1>Compress PDFs</h1>
+      <p class="desc">Make PDFs smaller. Images are only replaced when the result is smaller. The originals stay as they are.</p>
+      <fieldset class="img-opts" data-options>
+        <legend class="sr-only">Compression level</legend>
+        <span class="img-opt-label">Level</span>
+        <label class="check"><input type="radio" name="level" value="lossless" data-opt="level" data-key="l" data-detail="Optimizes the file structure. Looks exactly the same."><span><u>L</u>ossless</span></label>
+        <label class="check"><input type="radio" name="level" value="medium" data-opt="level" data-key="m" checked data-detail="Re-encodes photos as JPEG quality 75, at most 2400 px. CMYK and non-JPEG images are kept as they are."><span><u>M</u>edium (recommended)</span></label>
+        <label class="check"><input type="radio" name="level" value="high" data-opt="level" data-key="i" data-detail="Smallest file: JPEG quality 55, at most 1600 px. CMYK and non-JPEG images are kept as they are."><span>H<u>i</u>gh</span></label>
+        <span class="note img-opt-note" data-level-note></span>
+      </fieldset>
+      <div data-common></div>
+      <template data-run-label>Com<u>p</u>ress</template>
     </section>
 
     <!-- Archive (PDF/A) (docs/SPEC-pdfa.md section 7); experimental -->
@@ -159,7 +154,7 @@
     </section>
 
     <!-- Images (docs/SPEC-images.md section 5); experimental. The three pages
-         share the list, output and run parts from #image-common. -->
+         share the list, output and run parts from #batch-common. -->
     <section class="page img-page" id="page-convert" hidden>
       <nav class="crumbs" aria-label="Breadcrumb" data-crumbs></nav>
       <h1>Convert pictures</h1>
@@ -173,6 +168,7 @@
         <label class="check"><input type="radio" name="cv-quality" value="90" data-opt="quality" data-key="i" checked><span>H<u>i</u>gh</span></label>
         <label class="check"><input type="radio" name="cv-quality" value="80" data-opt="quality" data-key="m"><span><u>M</u>edium</span></label>
         <label class="check"><input type="radio" name="cv-quality" value="70" data-opt="quality" data-key="s"><span><u>S</u>mall</span></label>
+        <label class="check img-gps" data-files-only title="Removes the location from EXIF and XMP. Everything else is kept."><input type="checkbox" data-gps data-key="g"><span>Remove location (<u>G</u>PS)</span></label>
       </fieldset>
       <div data-common></div>
       <template data-run-label>Con<u>v</u>ert</template>
@@ -188,6 +184,7 @@
         <span class="img-percent"><input id="rs-percent" type="number" min="1" max="99" step="1" value="50" data-opt="percent" data-key="k"> %</span>
         <span class="muted" data-preview></span>
         <span class="note img-opt-note">HEIC, WebP and other formats are saved as JPEG.</span>
+        <label class="check img-gps" data-files-only title="Removes the location from EXIF and XMP. Everything else is kept."><input type="checkbox" data-gps data-key="g"><span>Remove location (<u>G</u>PS)</span></label>
       </fieldset>
       <div data-common></div>
       <template data-run-label>Resi<u>z</u>e</template>
@@ -204,31 +201,31 @@
         <label class="check"><input type="radio" name="ic-level" value="medium" data-opt="level" data-key="m" checked><span><u>M</u>edium (75, recommended)</span></label>
         <label class="check"><input type="radio" name="ic-level" value="strong" data-opt="level" data-key="t"><span>S<u>t</u>rong (60)</span></label>
         <span class="note img-opt-note">Pictures with transparency stay PNG.</span>
+        <label class="check img-gps" data-files-only title="Removes the location from EXIF and XMP. Everything else is kept."><input type="checkbox" data-gps data-key="g"><span>Remove location (<u>G</u>PS)</span></label>
       </fieldset>
       <div data-common></div>
       <template data-run-label>Com<u>p</u>ress</template>
     </section>
 
-    <template id="image-common">
+    <template id="batch-common">
       <div class="body">
         <div class="card">
           <div class="table-host" data-table></div>
-          <p class="hint" data-hint>Drop pictures here, or click Add pictures…</p>
+          <p class="hint" data-hint>Drop <span data-noun></span> here, or click Add <span data-noun></span>…</p>
         </div>
         <div class="side">
-          <button data-action="add" data-key="a"><u>A</u>dd pictures…</button>
+          <button data-action="add" data-key="a"><u>A</u>dd <span data-noun></span>…</button>
           <span class="gap"></span>
           <button data-action="remove" data-key="r"><u>R</u>emove</button>
           <button data-action="clear" data-key="c"><u>C</u>lear</button>
         </div>
       </div>
-      <fieldset class="img-out">
+      <fieldset class="img-out" data-out-box>
         <legend class="img-opt-label">Output</legend>
         <label class="check"><input type="radio" name="out" value="beside" data-out data-key="x" checked><span>Ne<u>x</u>t to each original</span></label>
         <label class="check"><input type="radio" name="out" value="folder" data-out data-key="f"><span>In this <u>f</u>older:</span></label>
         <span class="img-folder" data-folder></span>
         <button data-action="choose" data-key="h">C<u>h</u>oose…</button>
-        <label class="check img-gps" title="Removes the location from EXIF and XMP. Everything else is kept."><input type="checkbox" data-gps data-key="g"><span>Remove location (<u>G</u>PS)</span></label>
       </fieldset>
       <div class="bar">
         <span class="info" data-info></span>
@@ -281,7 +278,7 @@
             <label class="check" title="Skips a file when its output already exists, so a second run continues where the first one stopped."><input type="checkbox" data-skip data-key="k" checked><span>S<u>k</u>ip files that are already converted</span></label>
             <label class="check" data-only="pdfa"><input type="checkbox" data-also data-key="s"><span>Al<u>s</u>o convert files already marked PDF/A</span></label>
             <label class="check" data-only="convert" title="Removes the location from EXIF and XMP. Everything else is kept."><input type="checkbox" data-gps data-key="g"><span>Remove location (<u>G</u>PS)</span></label>
-            <fieldset class="img-out">
+            <fieldset class="img-out" data-out-box>
               <legend class="img-opt-label">Output</legend>
               <label class="check"><input type="radio" data-out value="beside" data-key="x" checked><span>Ne<u>x</u>t to each original</span></label>
               <label class="check"><input type="radio" data-out value="folder" data-key="h"><span>In t<u>h</u>is folder:</span></label>

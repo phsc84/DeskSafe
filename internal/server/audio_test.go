@@ -12,7 +12,7 @@ import (
 	"github.com/phsc84/desksafe/internal/settings"
 )
 
-func audioFile(t *testing.T, dir, name string, b []byte) string {
+func writeAudio(t *testing.T, dir, name string, b []byte) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
 	os.MkdirAll(filepath.Dir(p), 0o755)
@@ -55,11 +55,11 @@ func TestAudioCleanFlow(t *testing.T) {
 	f.s.opts.SaveAudioTags = func(t settings.AudioTags) { saved = append(saved, t) }
 
 	music := filepath.Join(f.dir, "music")
-	a := audioFile(t, music, "a.mp3", messyMP3())
-	b := audioFile(t, music, "sub/b.flac", at.FLAC(at.FLACAudio(300),
+	a := writeAudio(t, music, "a.mp3", messyMP3())
+	b := writeAudio(t, music, "sub/b.flac", at.FLAC(at.FLACAudio(300),
 		at.Block{Type: audiotag.BlockVorbis, Data: at.Vorbis("v", "TITLE=Fine")}))
-	audioFile(t, music, "notes.txt", []byte("x"))
-	broken := audioFile(t, music, "broken.mp3", []byte("not audio"))
+	writeAudio(t, music, "notes.txt", []byte("x"))
+	broken := writeAudio(t, music, "broken.mp3", []byte("not audio"))
 	origA, _ := os.ReadFile(a)
 
 	items := f.addAudio(true, music)
@@ -129,6 +129,17 @@ func TestAudioCleanFlow(t *testing.T) {
 	if it := decode[struct{ Items []file }](t, w).Items[0]; !slices.Equal(it.Tags, []string{"ID3v2.4"}) {
 		t.Errorf("refreshed item %+v", it)
 	}
+
+	// A run refused because another job runs keeps the last one's Undo.
+	f.s.mu.Lock()
+	f.s.job.State = stateRunning
+	f.s.mu.Unlock()
+	if w := f.do("POST", "/api/audio/clean", map[string]any{"handles": handles, "options": clean}); w.Code != 409 {
+		t.Errorf("run during a job: %d, want 409", w.Code)
+	}
+	f.s.mu.Lock()
+	f.s.job.State = stateDone
+	f.s.mu.Unlock()
 
 	// Undo restores byte for byte.
 	w = f.do("POST", "/api/audio/undo", map[string]any{"tool": "tagclean"})

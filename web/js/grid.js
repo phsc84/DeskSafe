@@ -12,12 +12,23 @@ const AHEAD = 300; // tiles out of view that are loaded, too
 const DRAG = "application/x-desksafe-tiles";
 let ids = 0;
 
+/** Turns a picture inside its box, whose proportions (width / height) are
+ * those of the turned picture. */
+function turnPicture(img, deg, ratio) {
+  if (deg % 180) { // as wide as the box is high, and the other way round
+    img.style.width = `${100 / ratio}%`;
+    img.style.height = `${100 * ratio}%`;
+  }
+  img.style.transform = `rotate(${deg}deg)`;
+}
+
 export class Grid {
   /**
    * @param host element to render into (gets focus)
    * @param opts {name, onChange(), onReorder(sel, index) if tiles can be dragged,
-   *   tile(item, i) → {handle, page, w, h, caption, sub, badge, mark, label, tip, error}}
-   *   handle and page name the preview; w and h are the picture's proportions;
+   *   tile(item, i) → {handle, page, w, h, rotate, caption, sub, badge, mark, label, tip, error}}
+   *   handle and page name the preview; w and h are the picture's proportions,
+   *   rotate how far it is shown turned (degrees);
    *   badge is a short word, mark "ok" or "bad"; error: there is no preview
    */
   constructor(host, opts) {
@@ -102,7 +113,8 @@ export class Grid {
     frame.className = "tile-frame";
     const box = document.createElement("div");
     box.className = "tile-thumb";
-    const [w, h] = info.w > 0 && info.h > 0 ? [info.w, info.h] : [3, 4];
+    let [w, h] = info.w > 0 && info.h > 0 ? [info.w, info.h] : [3, 4];
+    if (info.rotate % 180) [w, h] = [h, w];
     box.style.width = `${(100 * Math.min(1, w / h)).toFixed(2)}%`; // VU-3: the shape is known before the picture
     box.style.height = `${(100 * Math.min(1, h / w)).toFixed(2)}%`;
     frame.append(box);
@@ -120,7 +132,7 @@ export class Grid {
     if (info.badge) line("tile-badge", info.badge);
     if (info.sub) line("tile-sub", info.sub);
     el.append(frame, cap);
-    const t = { el, box, info, key: `${info.handle}/${info.page || 0}` };
+    const t = { el, box, info, w, h, key: `${info.handle}/${info.page || 0}` };
     this.#paintThumb(t);
     return t;
   }
@@ -133,6 +145,7 @@ export class Grid {
       img.src = got.url;
       img.alt = ""; // the caption says what it is
       img.draggable = false;
+      if (t.info.rotate) turnPicture(img, t.info.rotate, t.w / t.h);
       t.box.replaceChildren(img);
       return;
     }

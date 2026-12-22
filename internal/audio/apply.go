@@ -37,7 +37,7 @@ var (
 
 // TempName is the hidden temporary file a write of path uses (AU-4).
 func TempName(path string) string {
-	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".desksafe-tmp")
+	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+fsutil.AuxSuffix)
 }
 
 // Apply changes the tags of the file at path (SPEC-audio section 4): it
@@ -74,6 +74,7 @@ func Apply(ctx context.Context, path string, change Change, keepModTime bool, un
 
 	tmp := TempName(path)
 	os.Remove(tmp) // left by a crash (AU-6)
+	fsutil.SweepTemp(filepath.Dir(path))
 	size, sum, err := writeTemp(ctx, tmp, in, f, p)
 	if err == nil {
 		err = check(tmp, size, sum, f.Format, hash, p)

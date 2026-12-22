@@ -18,8 +18,9 @@ import (
 
 	"github.com/phsc84/desksafe/internal/audio"
 	"github.com/phsc84/desksafe/internal/audiotag"
+	"github.com/phsc84/desksafe/internal/batch"
 	"github.com/phsc84/desksafe/internal/folderrun"
-	"github.com/phsc84/desksafe/internal/recycle"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/settings"
 )
 
@@ -41,7 +42,7 @@ type audioRow struct {
 // audioState is the server's state for the audio pages.
 type audioState struct {
 	mu    sync.Mutex
-	files map[string]*file       // listed files by lowercase path (AU-2)
+	files map[string]*audioFile  // listed files by lowercase path (AU-2)
 	undo  map[string]*audio.Undo // last run per tool (AU-9)
 	tags  audio.TagOptions
 }
@@ -167,26 +168,25 @@ func (s *Server) handleAudioAdd(w http.ResponseWriter, r *http.Request) {
 		}
 		found = append(found, inner...)
 	}
-	items := make([]file, len(found))
+	items := make([]audioFile, len(found))
 	parallel(len(found), func(i int) { items[i] = s.audioItem(found[i]) })
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
 // audioItem registers a listed file, or refreshes it when it was listed
 // before, reads its tags (AU-13) and returns a copy.
-func (s *Server) audioItem(e audio.Entry) file {
+func (s *Server) audioItem(e audio.Entry) audioFile {
 	k := strings.ToLower(e.Path)
 	s.audio.mu.Lock()
 	f, ok := s.audio.files[k]
 	if !ok {
-		f = &file{path: e.Path, audio: true}
-		s.register(f)
+		f = register(s, &audioFile{input: input{base: baseOf(e.Path)}})
 		s.audio.files[k] = f
 	}
 	s.audio.mu.Unlock()
 
-	item := file{Handle: f.Handle, Name: filepath.Base(e.Path), Folder: filepath.Dir(e.Path), Size: e.Info.Size(), Kind: "audio"}
-	var meta int64
+	item := audioFile{input: input{base: baseOf(e.Path), Size: e.Info.Size(), Kind: "audio"}}
+	item.Handle = f.Handle
 	if af, err := readAudio(e.Path); err != nil {
 		item.Error = describeAudio(err)
 	} else {
@@ -194,16 +194,15 @@ func (s *Server) audioItem(e audio.Entry) file {
 		item.Tags = af.Labels()
 		item.Warnings = af.Warnings
 		item.Gain, item.Peak = audio.Existing(af)
-		meta = af.Size - (af.AudioEnd - af.AudioStart)
+		item.metaSize = af.Size - (af.AudioEnd - af.AudioStart)
 	}
 	s.mu.Lock()
-	f.Name, f.Folder, f.Size, f.Kind, f.Format, f.Error = item.Name, item.Folder, item.Size, item.Kind, item.Format, item.Error
-	f.Tags, f.Warnings, f.Gain, f.Peak, f.metaSize = item.Tags, item.Warnings, item.Gain, item.Peak, meta
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	*f = item
 	return item
 }
 
-func readAudio(path string) (*audiotag.File, error) {
+func readAudio(path string) (f *audiotag.File, err error) {
 	in, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -213,7 +212,9 @@ func readAudio(path string) (*audiotag.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	return audiotag.Read(in, fi.Size())
+	// Called from the goroutines of parallel, too.
+	err = guard.Call(func() (err error) { f, err = audiotag.Read(in, fi.Size()); return err })
+	return f, err
 }
 
 // describeAudio is the text of a failed row.
@@ -237,11 +238,11 @@ func describeAudio(err error) string {
 }
 
 // audioFiles resolves the handles of a request to listed audio files.
-func (s *Server) audioFiles(handles []string) ([]*file, bool) {
-	out := make([]*file, 0, len(handles))
+func (s *Server) audioFiles(handles []string) ([]audioFile, bool) {
+	out := make([]audioFile, 0, len(handles))
 	for _, h := range handles {
-		f, ok := s.lookup(h)
-		if !ok || !f.audio {
+		f, ok := lookup[audioFile](s, h)
+		if !ok {
 			return nil, false
 		}
 		out = append(out, f)
@@ -280,7 +281,7 @@ func (s *Server) handleCleanPreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Add files first.")
 		return
 	}
-	s.audioJob(w, "tagclean-preview", files, func(ctx context.Context, f *file) audioRow {
+	s.audioJob(w, "tagclean-preview", files, nil, func(ctx context.Context, f audioFile) audioRow {
 		row := audioRow{Handle: f.Handle}
 		af, err := readAudio(f.path)
 		if err != nil {
@@ -310,8 +311,8 @@ func (s *Server) handleClean(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Add files first.")
 		return
 	}
-	undo := s.newUndo("tagclean", files)
-	s.audioJob(w, "tagclean", files, func(ctx context.Context, f *file) audioRow {
+	var undo *audio.Undo
+	s.audioJob(w, "tagclean", files, func() { undo = s.newUndo("tagclean", files) }, func(ctx context.Context, f audioFile) audioRow {
 		var changes []string
 		res, err := audio.Apply(ctx, f.path, func(_ context.Context, _ io.ReaderAt, af *audiotag.File) (audiotag.Plan, bool, error) {
 			c := audio.Clean(af, req.Options)
@@ -333,13 +334,11 @@ func (s *Server) handleClean(w http.ResponseWriter, r *http.Request) {
 
 // newUndo replaces the tool's Undo with a new one for files, or with none
 // when their metadata would exceed audio.UndoLimit (AU-9).
-func (s *Server) newUndo(tool string, files []*file) *audio.Undo {
+func (s *Server) newUndo(tool string, files []audioFile) *audio.Undo {
 	var meta int64
-	s.mu.Lock()
 	for _, f := range files {
 		meta += f.metaSize
 	}
-	s.mu.Unlock()
 	s.audio.mu.Lock()
 	defer s.audio.mu.Unlock()
 	if old := s.audio.undo[tool]; old != nil {
@@ -383,13 +382,8 @@ func (s *Server) handleAudioUndo(w http.ResponseWriter, r *http.Request) {
 		byPath[k] = f.Handle
 	}
 	s.audio.mu.Unlock()
-	var j *job
-	s.start(w, "audioundo", nil, func(started *job) { j = started }, func(ctx context.Context) (map[string]any, error) {
-		restored := u.Restore(ctx, func(done, total int) {
-			s.mu.Lock()
-			j.Progress = &folderrun.Progress{Done: done, Total: total}
-			s.mu.Unlock()
-		})
+	s.start(w, "audioundo", folderrun.Progress{}, func(ctx context.Context, rep *reporter) (map[string]any, error) {
+		restored := u.Restore(ctx, func(done, total int) { rep.progress(folderrun.Progress{Done: done, Total: total}) })
 		var rows []audioRow
 		failed := 0
 		for _, r := range restored {
@@ -402,42 +396,30 @@ func (s *Server) handleAudioUndo(w http.ResponseWriter, r *http.Request) {
 			}
 			rows = append(rows, row)
 		}
-		s.mu.Lock()
-		j.Audio = rows
-		s.mu.Unlock()
-		return map[string]any{"restored": len(restored) - failed, "failed": failed}, ctx.Err()
+		rep.set(func(j *job) { j.Audio = rows })
+		return map[string]any{"restored": len(restored) - failed, "failed": failed, "undo": u.Len()}, ctx.Err()
 	})
 }
 
 // audioJob runs one function per file with up to four files at a time
 // (AU-11), with progress and per-file rows; finish may add to the result.
-func (s *Server) audioJob(w http.ResponseWriter, tool string, files []*file, one func(context.Context, *file) audioRow, finish func(map[string]any)) {
-	var j *job
-	s.start(w, tool, nil, func(started *job) {
-		j = started
-		j.Progress = &folderrun.Progress{Total: len(files)}
-	}, func(ctx context.Context) (map[string]any, error) {
-		rows := make([]audioRow, len(files))
-		var stopKeepingAwake func()
-		if tool != "tagclean-preview" {
-			stopKeepingAwake = recycle.KeepAwake() // AU-12
+// begin, if any, runs first, once the job has really started: a refused one
+// (API-1) must not cost the last run's Undo.
+func (s *Server) audioJob(w http.ResponseWriter, tool string, files []audioFile, begin func(), one func(context.Context, audioFile) audioRow, finish func(map[string]any)) {
+	p := folderrun.Progress{Total: len(files)}
+	s.start(w, tool, p, func(ctx context.Context, rep *reporter) (map[string]any, error) {
+		if begin != nil {
+			begin()
 		}
-		p := folderrun.Progress{Total: len(files)}
-		var pmu sync.Mutex
-		update := func(f func()) {
-			pmu.Lock()
-			f()
-			s.setProgress(j, p) // a fresh copy each time: the page may be reading the last one
-			pmu.Unlock()
-		}
-		parallelCtx(ctx, len(files), func(i int) {
-			update(func() { p.Current = files[i].Name })
-			rows[i] = one(ctx, files[i])
-			update(func() { p.Done++ })
+		rows, _ := batch.Run(ctx, len(files), batch.Task[audioRow]{
+			Workers: min(runtime.NumCPU(), 4),
+			Do:      func(ctx context.Context, i int) (audioRow, bool) { return one(ctx, files[i]), true },
+			Failed: func(i int, err error) audioRow {
+				return audioRow{Handle: files[i].Handle, Error: describeAudio(err)}
+			},
+			Started:  func(i int) { p.Current = files[i].Name; rep.progress(p) },
+			Finished: func(int, audioRow) { p.Done++; rep.progress(p) },
 		})
-		if stopKeepingAwake != nil {
-			stopKeepingAwake()
-		}
 		result := map[string]any{}
 		changed, failed := 0, 0
 		var before, after int64
@@ -460,9 +442,7 @@ func (s *Server) audioJob(w http.ResponseWriter, tool string, files []*file, one
 		if finish != nil {
 			finish(result)
 		}
-		s.mu.Lock()
-		j.Audio = rows
-		s.mu.Unlock()
+		rep.set(func(j *job) { j.Audio = rows })
 		if tool != "tagclean-preview" && changed > 0 {
 			s.refreshAudio(files, rows)
 		}
@@ -471,7 +451,7 @@ func (s *Server) audioJob(w http.ResponseWriter, tool string, files []*file, one
 }
 
 // refreshAudio updates the sizes and tag types of changed files.
-func (s *Server) refreshAudio(files []*file, rows []audioRow) {
+func (s *Server) refreshAudio(files []audioFile, rows []audioRow) {
 	for i, r := range rows {
 		if !r.Changed {
 			continue
@@ -498,13 +478,7 @@ func (s *Server) handleAudioItems(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Unknown file.")
 		return
 	}
-	items := make([]file, len(files))
-	s.mu.Lock()
-	for i, f := range files {
-		items[i] = *f
-	}
-	s.mu.Unlock()
-	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	writeJSON(w, http.StatusOK, map[string]any{"items": files})
 }
 
 // parallel runs fn for 0..n-1 with up to eight at a time (reading tags is
@@ -518,27 +492,6 @@ func parallel(n int, fn func(i int)) {
 		go func() {
 			defer func() { <-sem; wg.Done() }()
 			fn(i)
-		}()
-	}
-	wg.Wait()
-}
-
-// parallelCtx runs fn for 0..n-1 with up to four at a time (AU-11) and
-// stops starting new ones when ctx ends.
-func parallelCtx(ctx context.Context, n int, fn func(i int)) {
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, min(runtime.NumCPU(), 4))
-	for i := range n {
-		if ctx.Err() != nil {
-			break
-		}
-		wg.Add(1)
-		sem <- struct{}{}
-		go func() {
-			defer func() { <-sem; wg.Done() }()
-			if ctx.Err() == nil {
-				fn(i)
-			}
 		}()
 	}
 	wg.Wait()

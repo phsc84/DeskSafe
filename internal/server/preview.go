@@ -12,8 +12,13 @@ import (
 // or a page of a PDF (docs/SPEC-preview.md section 6). It never returns the
 // file itself (PV-1), and it isn't a job (PV-3).
 func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
-	f, ok := s.lookup(r.PathValue("handle"))
-	if !ok || f.Kind == "" || f.output || f.Dir { // PP-2
+	h := r.PathValue("handle")
+	pic, isPicture := lookup[imageFile](s, h)
+	doc, ok := lookup[pdfFile](s, h)
+	in := doc.input
+	if isPicture {
+		in = pic.input
+	} else if !ok { // PP-2
 		writeError(w, http.StatusNotFound, "Unknown file.")
 		return
 	}
@@ -24,15 +29,15 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	large := size == "large"
-	if f.Error != "" { // PV-5
-		writeError(w, http.StatusUnprocessableEntity, f.Error)
+	if in.Error != "" { // PV-5
+		writeError(w, http.StatusUnprocessableEntity, in.Error)
 		return
 	}
 
 	var b []byte
 	var err error
-	if f.Kind == "image" {
-		b, err = s.preview.Picture(r.Context(), f.Handle, f.path, large)
+	if isPicture {
+		b, err = s.preview.Picture(r.Context(), h, in.path, large)
 		if err != nil {
 			err = errText(img.Message(err))
 		}
@@ -43,11 +48,11 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		page, perr := strconv.Atoi(q.Get("page"))
-		if perr != nil || page < 1 || page > f.Pages {
+		if perr != nil || page < 1 || page > doc.Pages {
 			writeError(w, http.StatusNotFound, "Unknown page.")
 			return
 		}
-		b, err = s.preview.Page(r.Context(), preview.PDF{Handle: f.Handle, Path: f.path, Bytes: f.Size, Pages: f.pages}, page, large)
+		b, err = s.preview.Page(r.Context(), preview.PDF{Handle: h, Path: in.path, Bytes: in.Size, Pages: doc.pages}, page, large)
 	}
 	if r.Context().Err() != nil {
 		return // nobody is waiting any more (PP-3)

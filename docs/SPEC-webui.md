@@ -18,7 +18,7 @@
 
 **Goal:** many small everyday tools (PDF first, later images, text, data) in one lean, offline Windows program. It should be as quick to extend as a web app, but without a hosted server, without telemetry and without downloading code at run time.
 
-**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Sort and delete pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: the category Audio with Clean up tags, ReplayGain and Edit tags ([SPEC-audio.md](SPEC-audio.md)), Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)), both Archive and Convert also for whole folders ([SPEC-folders.md](SPEC-folders.md)).
+**In scope (v1):** the application shell, the dashboard (6.0a), the security model, native file dialogs, the three PDF pages: Merge (6.1), Edit pages (6.2), Compress (6.3), and Rename (6.4) for files and folders. Behind `-experimental`: the category Audio with Clean up tags, ReplayGain and Edit tags ([SPEC-audio.md](SPEC-audio.md)), Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)) and the category Images with Convert, Resize and Compress ([SPEC-images.md](SPEC-images.md)), both Archive and Convert also for whole folders ([SPEC-folders.md](SPEC-folders.md)).
 
 **Out of scope, permanently:** network access beyond `127.0.0.1`, telemetry, analytics, external resources (fonts, CDNs), an installer, background processes after the window is closed. Local data is limited to `%LOCALAPPDATA%\DeskSafe` (AR-7).
 
@@ -44,12 +44,12 @@ Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
 - **AR-2** On start the exe binds `127.0.0.1` on a random free port, creates a random 256-bit session token, and opens the interface in an app window (`--app=<url>`), window size 1000 × 720 DIP or the saved window (AR-7):
   **Google Chrome only** (`chrome.exe`), found via `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths` (HKLM, then HKCU). Without Chrome the start ends with a message box (AR-6): "DeskSafe needs Google Chrome: install it from google.com/chrome". No fallback to Edge or the default browser (decision 3): one browser means no fallback code, less testing and no behavior differences between browsers, and a new Edge profile signs in to the Windows Microsoft account by itself and turns on sync, while the default browser is often the user's own synced Edge.
 
-  Chrome gets its own profile (`--user-data-dir=%LOCALAPPDATA%\DeskSafe\Chrome`, `--no-first-run --no-default-browser-check`). When the window appears, DeskSafe gives it an app ID of its own (`DeskSafe`) with the relaunch command, name and icon (the exe's icon), through the window's property store: Chrome builds an app window's icon from a small favicon and enlarges it, which looks blurry on the taskbar (tested with SVG, ICO and PNG page icons, 2026-12-19); with the app ID the taskbar shows DeskSafe's own icon (TidySafe C90). The own profile is required: a running browser would take the window over and ignore size and position. It also keeps the user's extensions out of the page. TidySafe's PC app (`tidysafe-pc`, TidySafe SPEC §20.7.1) uses the same browser rule (Chrome only) and own profile, with a copy of `internal/launch` without the window place (AR-7); a change here is made to that copy too (decision 13).
+  Chrome gets its own profile (`--user-data-dir=%LOCALAPPDATA%\DeskSafe\Chrome`, `--no-first-run --no-default-browser-check --disable-extensions`). When the window appears, DeskSafe (which skips windows of other instances: they have the app ID already) gives it an app ID of its own (`DeskSafe`) with the relaunch command, name and icon (the exe's icon), through the window's property store: Chrome builds an app window's icon from a small favicon and enlarges it, which looks blurry on the taskbar (tested with SVG, ICO and PNG page icons, 2026-12-19); with the app ID the taskbar shows DeskSafe's own icon (TidySafe C90). The own profile is required: a running browser would take the window over and ignore size and position. It also keeps the user's extensions out of the page. TidySafe's PC app (`tidysafe-pc`, TidySafe SPEC §20.7.1) uses the same browser rule (Chrome only) and own profile, with a copy of `internal/launch` without the window place (AR-7); a change here is made to that copy too (decision 13).
 - **AR-3** The token reaches the page only in the URL **fragment** (`/#t=<token>`), which browsers never send to servers or put in `Referer`. The page moves it to `sessionStorage` and removes it from the address bar (`history.replaceState`).
 - **AR-4** Several instances may run at the same time, each with its own port and token. No single-instance logic in v1.
 - **AR-5** Lifecycle: the exe ends when
   - the page reports closing (`pagehide` → `fetch('/api/bye', {keepalive: true})`; not `sendBeacon`, which can't send the token header) and doesn't come back within 10 s (a reload comes back), or
-  - no request has arrived for 3 minutes (the page sends `/api/ping` every 20 s; the margin covers background-tab timer throttling),
+  - no request has arrived for 3 minutes (the page sends `/api/ping` every 20 s; the margin covers background-tab timer throttling). Only running time counts: Go's clock on Windows goes on while the PC sleeps, when the page can't ping. The window report (AR-7) doesn't count as a sign of the page, since it may arrive after the goodbye,
   
   and in both cases no job is running. Before exiting, it deletes its temp folder (DND-3). There is no Quit command: closing the window is quitting.
 - **AR-6** A console window never appears (`-H windowsgui`). Start errors (e.g. Chrome not found) show in a native message box. TidySafe's PC app does the same for errors before its tray icon exists.
@@ -58,7 +58,9 @@ Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
   - The exe writes each report to `%LOCALAPPDATA%\DeskSafe\settings.json` at once (atomic write; not with `-no-browser`), not on exit: the exe outlives the window by up to 10 s (AR-5), and a start in that time would otherwise read the old place. Bounds within 2 DIP of the saved ones keep the saved ones (rounding at fractional scaling would otherwise grow the window each start).
   - On start: maximized → `--start-maximized` alone (Chrome ignores it next to size or position; un-maximizing then gives the browser's default bounds). Otherwise `--window-size`, plus `--window-position` only if a point on the title bar lies in a monitor's work area (converted to DIPs by the monitor's scale); otherwise the browser places the window.
   - A missing, unreadable or implausible file (size below 320 × 240 or above 16384, coordinates beyond ±100000) means the defaults; it never stops the start.
-- **AR-8** Transparency about local data: the sidebar foot offers **Settings file**, with the version below it. It shows `settings.json` selected in Explorer (`POST /api/settings/reveal`; the page never learns the path, SEC-6), or the `DeskSafe` folder while nothing has been saved yet. Its tooltip says what is stored: only the window's size and position, with the app window's browser profile in the same folder. Failures show in the current page's result line.
+- **AR-8** Transparency about local data: the sidebar foot offers **Settings file**, with the version below it. It shows `settings.json` selected in Explorer (`POST /api/settings/reveal`; the page never learns the path, SEC-6), or the `DeskSafe` folder while nothing has been saved yet. Its tooltip says what is stored: the window's size and position and the options last used (AR-9), with the app window's browser profile in the same folder. Failures show in the current page's result line.
+
+- **AR-9** The options last used are remembered per tool in `settings.json` (`tools`) and restored on start: Merge's Optimize, the levels of both Compress tools, Convert's format and quality, Resize's percentage. Not remembered: output folders, and options that delete or remove something (Delete originals, Remove location), which have to be chosen each time. The server accepts and restores only known values. The page gets them with `/js/features.js`, so there is no flicker.
 
 ## 3. API
 
@@ -66,16 +68,21 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 
 | Method and path | Purpose |
 |---|---|
-| `POST /api/dialog/open` | Native Open dialog. Body: `{title, multiple, kind}`; `kind: "image"` shows the picture filter with multiple selection (SPEC-images IU-1). Returns `{files: [FileInfo]}` or `{cancelled: true}`. |
+| `POST /api/dialog/open` | Native Open dialog. Body: `{title, multiple, kind}`; `kind: "image"` shows the picture filter with multiple selection (SPEC-images IU-1), `kind: "export"` the one for Proton Pass exports (SPEC-passwords PIN-1). Returns `{files: [FileInfo]}` or `{cancelled: true}`. |
 | `POST /api/dialog/folder` | Folder picker for an output folder (SPEC-images OUT-1) or, with `purpose: "input"`, for the folder of a folder run (SPEC-folders FR-1). Body: `{title, purpose}`. Returns `{folder: {handle, name, folder}}` or `{cancelled: true}`. The handle is only valid as a job's `output`, or as its `inputFolder`. |
 | `POST /api/scan`, `GET /api/jobs/{id}/results`, `POST /api/jobs/{id}/report` | Folder runs: scan, results per file, CSV report; `POST /api/jobs` takes `inputFolder` instead of `inputs` (SPEC-folders section 8). |
 | `POST /api/dialog/save` | Native Save dialog. Body: `{title, suggest: {handle, suffix} or {name, folderOf}}`. Returns `{output: OutputInfo}` or `{cancelled: true}`. |
 | `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`; `X-File-Kind: image` on the image pages). Returns `FileInfo`. |
-| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
+| `POST /api/files/reuse` | An output as the input of another tool (UI-5a). Body: `{handle}` of an output. Returns `FileInfo` with a new handle; `404` when the file is gone. |
+| `POST /api/files/open` | Opens an output in its default program. Body: `{handle}`; only outputs, only `.pdf`, `.jpg` and `.png`. |
+| `POST /api/options` | Remembers a tool's options (AR-9). Body: `{tool, options}`; `400` for anything unknown. |
+| `POST /api/files/release` | Files the page doesn't need any more (UP-4). Body: `{handles}`. `204`; `409` while a job runs. |
+| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages: [{page, rotate}]}` for `rearrange`, `{level}` for `compress` (several inputs, or a folder handle or `"beside"` as `output`: CP-5); tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
 | `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). Image batches add `progress: {done, total, current}` and per-file `results: [{name, output, before, after, width, height, note, error}]`, kept after a cancel; `output` is then the first written file (IU-5). |
 | `POST /api/jobs/{id}/cancel` | Asks a running job to stop (PDF/A PA-8); it ends as `failed` with "Cancelled.". `204`, or `404` for an unknown job. Jobs that can't be interrupted finish normally. |
 | `POST /api/pdf/analyze` | Archive (PDF/A) analysis (SPEC-pdfa section 4). Body: `{handle}`. Returns `{version, pages, size, pdfa, blocking, warnings}`; `422` when the file can't be analysed at all. |
 | `GET /api/preview/{handle}` | A small picture of an input file or page, as JPEG: `?page=N&size=thumb\|large` (SPEC-preview section 6). |
+| `POST /api/passwords/read`, `POST /api/clipboard` | Proton Pass export (only with `-experimental`): returns the encrypted message of `{handle}`, never decrypted content; clears a copied secret from the clipboard (SPEC-passwords PIN-2, PUI-4, PSEC-1). |
 | `POST /api/reveal` | Shows an output in Explorer (`explorer /select,`). Body: `{handle}`. |
 | `POST /api/ping`, `POST /api/bye` | Lifecycle (AR-5). |
 | `POST /api/window` | The window's place (AR-7). Body: `{x, y, width, height, maximized}`. `204`, or `400` for implausible values. |
@@ -97,9 +104,12 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 
 `FileInfo = {handle, name, folder, size, kind, pages, format, width, height}`, where `folder` is shown to the user, `kind` is `pdf` or `image`, `pages` is the PDF page count (0 if not a readable PDF, with `error`) and `sizes` the pages' sizes in points, and pictures have `format`, `width` and `height` as displayed (with `error` when unreadable). `OutputInfo = {handle, name, folder}`. `RenameItem = {handle, name, folder, dir, inner, created, modified}` (times in ms since 1970; `inner`: found inside an added folder). `RenameResult = {renamed, failed: [{handle, error}], items: [RenameItem], undo, ms}`, where `items` are all listed items whose name or folder changed and `undo` says whether Undo is available.
 
+- **API-5** Handles have a kind: PDF, picture, audio file, item to rename, cover, export, input folder, output folder, output. An endpoint finds only handles of the kind it works with (`lookup[T]`, `internal/server/handles.go`).
+- **UP-4** When the page removes files from a list or opens another one, it releases them: dropped files are deleted from the temp folder, cached previews go. Merge keeps files that Undo can bring back. The last 5 jobs are kept, for their results.
 - **API-1** One job at a time per instance; `POST /api/jobs` returns `409` while one runs. The page shows the busy state everywhere (UI-6).
-- **API-2** Jobs run `internal/pdf` with a context and write through `fsutil.WriteAtomic`. Overwriting was confirmed in the Save dialog.
-- **API-3** An output handle can't be an input handle of the same job, and an output path equal to an input path is refused (SPEC-pdf: originals are never modified).
+- **API-2** A job keeps the PC awake while it runs. Jobs run `internal/pdf` with a context and write through `fsutil.WriteAtomic`. Overwriting was confirmed in the Save dialog.
+- **API-4** A panic while answering a request is a `500` with `{error}`; one in a job fails the job, one in a batch the file (`internal/guard`). The page only says that DeskSafe has ended when `/api/ping` fails too (UI-10).
+- **API-3** An output handle can't be an input handle of the same job, and an output that is the same file as an input (compared by path and by file identity, so also through a mapped drive) is refused (SPEC-pdf: originals are never modified).
 
 ## 4. Security
 
@@ -109,16 +119,17 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **SEC-2** Every `/api/` request needs header `X-DeskSafe-Token` equal to the session token (constant-time comparison). Requests without it get `403`. A custom header also forces a CORS preflight, which the server never answers positively.
 - **SEC-3** DNS-rebinding guard: the `Host` header must be exactly `127.0.0.1:<port>`; otherwise `421`. Applies to every request, static files included.
 - **SEC-4** `Origin`, when present, must be `http://127.0.0.1:<port>`; otherwise `403`. No CORS headers are ever sent.
-- **SEC-5** Static responses carry `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. No inline scripts. TidySafe uses the same policy with `form-action 'self'`, because it submits forms.
+- **SEC-5** Static responses carry `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. No inline scripts. TidySafe uses the same policy with `form-action 'self'`, because it submits forms. A tool that needs another policy is a separate document with its own, never a change to this one; so far only the Proton Pass export (`/passwords.html`, SPEC-passwords PSEC-3, adds `'wasm-unsafe-eval'`).
 - **SEC-6** The page never sends file paths. The server issues random, unguessable handles for files chosen in native dialogs or uploaded by drop, and resolves them itself. There's no endpoint that reads or writes an arbitrary path. Rename (6.4) is the only endpoint that changes an existing item: it accepts handles of items added on the Rename page and plain names (no separators, RN-7), so an item can only get a new name in its own folder. Folder runs may delete originals that they found, converted and checked themselves (SPEC-folders FR-25). The audio pages ([SPEC-audio.md](SPEC-audio.md) section 4) are the other place that changes existing files: only files listed there, only their tags, written as a checked new file that replaces the original (AU-3).- **SEC-7** Upload limit 2 GB per file. Uploaded files go to a temp folder only this instance can find (`%TEMP%\desksafe-<random>`), which is deleted on exit.
 - **SEC-8** Tests cover SEC-1 to SEC-6 (wrong host, missing or wrong token, foreign origin, unknown handle).
 
 ## 5. Native dialogs and files
 
 - **DLG-1** Open and Save use `IFileOpenDialog` / `IFileSaveDialog` (COM) on a dedicated OS thread (STA, `LockOSThread`), one dialog at a time.
-- **DLG-2** The dialog's owner is the current foreground window (the browser window that triggered it), so it appears on top and is modal to it. If that fails, the dialog is shown as top-most.
+- **DLG-2** The dialog belongs to DeskSafe's window: the one branded at the start (AR-2), or else the window in front if it has DeskSafe's app ID. So it appears on top of it and blocks it, never another program the user has switched to. If neither is found, the dialog is shown top-most.
+- **DLG-2a** Leftovers of a crash or power cut (`.desksafe-<digits>.tmp`, `.<file>.desksafe-tmp`) that are older than a day are deleted when DeskSafe first writes to the same folder again; the second kind only if its file is there.
 - **DLG-3** File types: "PDF files (*.pdf)" and "All files (*.*)"; Open offers multiple selection where the page asks for it; Save proposes a name and folder (per tool, section 6) and asks before overwriting. Rename uses Open with "All files (*.*)" only and the folder picker (`FOS_PICKFOLDERS`), both with multiple selection. The image tools use their own picture filter (SPEC-images IU-1) and the folder picker for one folder. The audio pages use "Audio (*.mp3;*.flac)" (SPEC-audio AU-2); Edit tags picks a cover with "Pictures (*.jpg;*.jpeg;*.png)" and saves pictures with a JPEG or PNG Save dialog (ED-6).
-- **DND-1** Files dropped on the page are uploaded to the server (`/api/upload`) and get a handle; each page says which files it accepts (`.pdf` for the PDF tools, pictures for the image tools, SPEC-images IU-1); other files produce an error line.
+- **DND-1** Files dropped on the page are uploaded to the server (`/api/upload`) and get a handle; each page says which files it accepts (`.pdf` for the PDF tools, pictures for the image tools, SPEC-images IU-1); other files produce an error line. Exception: the Proton Pass export reads a dropped file in the page and doesn't upload it (SPEC-passwords PIN-1).
 - **DND-2** For a dropped file the "folder" is unknown (browsers don't reveal paths). The Save dialog then starts in the Documents folder, and *Show in Explorer* works for outputs as usual.
 - **DND-3** The temp folder of dropped files is removed on exit (AR-5) and on the next start of any instance (stale folders older than 24 h).
 
@@ -144,8 +155,12 @@ The threat: other web pages in the user's browser, and other local processes, tr
 
 - **UI-1** Same visual language as RestoreSafe: its light palette and spacing (values taken from `widget.Light`), Segoe UI Variable, Segoe Fluent Icons via the system font (no web fonts). High contrast follows `forced-colors: active`. TidySafe copies this palette and shell (`internal/ui/static/app.css` there). When the token block in `web/css/app.css` changes, update TidySafe's copy too. The page is marked `<html lang="en" translate="no">` with `<meta name="google" content="notranslate">`, so Chrome on a non-English Windows does not offer to translate it; TidySafe's layout does the same.
 - **UI-2** Navigation: the sidebar shows **All tools** (the dashboard) and below it every tool, grouped under its category heading. The URL hash selects the page (`#home`, `#merge`, `#pages`, `#compress`) so reloads keep it; the start page is the dashboard. Tool pages show a breadcrumb `All tools › <Category>` above the title; both parts lead to the dashboard (the category part scrolls to its section).
-- **UI-2a** One registry (`web/js/tools.js`) lists every tool: id, category, name, one-line description, glyph, search keywords and its page. Dashboard, sidebar, breadcrumbs and shortcuts are generated from it; adding a tool means one registry entry plus its page.
-- **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` the tools in sidebar order (Ctrl+digit belongs to the browser; with `-experimental`, Archive (PDF/A) is `Alt+4`, the image tools `Alt+5` to `Alt+7` and Rename `Alt+8`, Clean up tags `Alt+9`; tools after the ninth have no digit), `/` or `Ctrl+K` search (on the dashboard; from a tool page it opens the dashboard first), `Ctrl+O` open/add, `Ctrl+S` primary action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Full keyboard operation; visible focus.
+- **UI-2a** One registry (`web/js/tools.js`) lists every tool: id, category, name, one-line description, glyph, search keywords and its page. Dashboard, sidebar, breadcrumbs and shortcuts are generated from it; adding a tool means one registry entry plus its page. A tool with `href` is a document of its own (SPEC-passwords PW-2); opening it asks first when other tools have files in their lists.
+- **UI-10a** **Undo** and **Redo** (`Ctrl+Z`, `Ctrl+Y` or `Ctrl+Shift+Z`; not in text fields) on Merge and Edit pages: every change of the list, with its selection, up to 100 steps, in the page's memory. Opening another PDF on Edit pages starts anew.
+- **UI-10b** No work is lost by accident. Opening or dropping another PDF on Edit pages while the list differs from the opened or last saved one asks "Discard the changes to <name>?" with **Discard** and **Keep editing** (focused; Esc). Closing the window then asks through the browser's own question; so does Merge with two or more files that weren't merged, and Edit tags (SPEC-audio ED-7).
+- **UI-5a** After a job with one output (`.pdf`, `.jpg`, `.png`), the result line also offers **Open** (default program) and **Use in…**, a list of the tools that take the output (e.g. Merge → Compress → Archive), which opens the tool with the file.
+- **UI-5b** **Cancel** appears next to the primary button when a job of Merge, Edit pages, Compress, Archive or an image page takes longer than 1 s. "Cancelled. Nothing was written."; batches keep finished files.
+- **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` a tool (Ctrl+digit belongs to the browser). A digit belongs to its tool (`key` in the registry), so it stays the same when tools are added or released: Merge 1, Edit pages 2, Compress 3, Archive (PDF/A) 4, Convert 5, Resize 6, Compress pictures 7, Rename 8, Proton Pass export 9; the audio tools have none. Further keys: `/` or `Ctrl+K` search (on the dashboard; from a tool page it opens the dashboard first), `Ctrl+O` open/add, `Ctrl+S` primary action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Full keyboard operation; visible focus.
 
 ### 6.0a Dashboard
 
@@ -166,19 +181,19 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **DB-1** One section per category, in registry order: heading with the category name and tool count, then a grid of tool cards (as many columns as fit, cards at least 220 DIP wide).
 - **DB-2** A card shows the tool's glyph, name and one-line description. The whole card is one link: click, Enter or Space opens the tool page. Cards are reachable with Tab; arrow keys move between cards.
 - **DB-3** Search filters the cards as you type, matching name, description, category and keywords (case- and accent-insensitive, every word must match). Categories without matches are hidden; with no match at all, the page says "No tool matches "…"." `Enter` in the search box opens the first match, `Esc` clears it.
-- **DB-4** Files dropped on the dashboard aren't processed: the page asks to open a tool first ("Open a tool first, then drop the files on it.").
+- **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge and Compress, for pictures the image tools. The choice opens the tool with the files in it; nothing is uploaded before. Mixed or other files: "No tool takes these files together."
 
 ### 6.1 Merge
 
 - **MG-1** Add files… opens the Open dialog with multiple selection; files are appended in the dialog's order. The same file may be added more than once. Dropped PDFs are appended too.
-- **MG-2** Unreadable files are skipped; the result line says how many, the tooltip lists them with their errors.
+- **MG-2** Unreadable files, and files protected against changes (owner password; pdfcpu can't merge them), are skipped; the result line says how many, the tooltip lists them with their errors.
 - **MG-3** (Or as thumbnails, SPEC-preview.) Rows `# · File · Pages · Size · Folder` (dropped files: "Dropped file"). Move up / Move down move the selection by one, blocks together; Remove removes the selection; Clear empties the list.
 - **MG-4** Enabled: Move up/down and Remove with a selection; Clear with rows; **Merge…** with at least two rows.
 - **MG-5** Merge… opens the Save dialog with `merged.pdf` in the first file's folder (Documents for a dropped first file).
 - **MG-6** Info line: `N files · M pages`.
-- **MG-7** Checkbox **Optimize losslessly** (Alt+O) left of Merge…, off by default and not remembered: off, Merge only merges; on, the result is also optimized as Compress does at Lossless (identical fonts and images stored once, unused objects dropped, object streams). Off by default because the optimizing, though lossless, is extra processing that could go wrong on unusual files. Disabled while busy (UI-6).
+- **MG-7** Checkbox **Optimize losslessly** (Alt+O) left of Merge…, off by default; the choice is remembered (AR-9): off, Merge only merges; on, the result is also optimized as Compress does at Lossless (identical fonts and images stored once, unused objects dropped, object streams). Off by default because the optimizing, though lossless, is extra processing that could go wrong on unusual files. Disabled while busy (UI-6).
 
-### 6.2 Sort and delete pages
+### 6.2 Edit pages
 
 - **PG-1** Open PDF… (or a drop) loads one file and lists its pages in order. A file that can't be read leaves the current one in place; the result line says why.
 - **PG-2** (Or as thumbnails, the default with `-experimental`, SPEC-preview.) Rows `Position · Page · Change`. Change reads `moved` when the row's page differs from the page at the same position in the remaining pages sorted ascending, so deleting alone marks nothing as moved.
@@ -186,14 +201,19 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **PG-4** Deleting every page is refused ("At least one page must stay.").
 - **PG-5** Enabled: moves and Delete with a selection; Reverse all with two or more pages; Reset when the list differs from the original; **Save as…** when a file is open.
 - **PG-6** Save as… proposes `<name>-edited.pdf` next to the original and writes exactly the listed pages in list order (`pdf.Rearrange`).
-- **PG-7** Info line: `X of N pages`, then ` · k deleted` and/or ` · order changed`, or ` · unchanged`.
+- **PG-6a** The rest of the document stays (SPEC-pdf PE-1). Below the path, the page says what the new file won't have: a valid digital signature and, once pages are deleted, the tags for screen readers. If the document could only be copied page by page, the result line names what is missing (PE-4). The signature note is also on Compress, and Merge counts signed files in its info line.
+- **PG-7** Info line: `X of N pages`, then ` · k deleted`, ` · order changed` and/or ` · k rotated`, or ` · unchanged`.
+- **PG-8** **Rotate left** and **Rotate right** turn the selected pages by 90°, added to the page's own rotation. Change and the tile's badge say `rotated`; tiles turn at once, without a new preview.
+- **PG-9** **Save selection as…** writes only the selected pages (`<name>-pages.pdf`) and leaves the list as it is.
 
 ### 6.3 Compress
 
-- **CP-1** Open PDF… (or a drop) shows the file line: name, page count and size, and below it the path, shortened at the start so the name stays visible (full path as tooltip). Without a file: "No file open."
-- **CP-2** Levels Lossless / Medium (recommended, preselected) / High as radio buttons, each with a one-line explanation; the choice stays when another file is opened.
-- **CP-3** Compress… proposes `<name>-compressed.pdf` next to the original.
-- **CP-4** Result: `before → after (change %) · k of n images re-encoded · duration`; when the file didn't get smaller, the line adds " · already well optimized" (the file is still written).
+- **CP-1** **Add PDFs…** (or a drop) lists PDFs; Remove and Clear as on the image pages (SPEC-images section 5), with the same list, thumbnails, output choice and result column. Unreadable files are listed with the reason and skipped.
+- **CP-2** Levels Lossless / Medium (recommended, preselected) / High as radio buttons, with one line about the chosen one; the last choice is remembered (AR-9).
+- **CP-3** With one readable file, the output choice is hidden and Compress opens the Save dialog with `<name>-compressed.pdf` next to the original.
+- **CP-4** Its result: `before → after (change %) · k of n images re-encoded · duration`; when the file didn't get smaller, the line adds " · already well optimized" (the file is still written).
+- **CP-5** With several, each output is `<name>-compressed.pdf`, or the first free `… (n)`, next to its original or in the chosen folder (dropped files need one). One file after the other, as the pictures of one use all CPUs. The result column shows the size after or the error, the result line the sums. After a cancel, finished files stay.
+- **CP-6** While one file is compressed, the line shows `k of n pictures`.
 
 ### 6.4 Rename (category Files)
 
@@ -226,7 +246,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 - **RN-7 Preview.** Rows `Name · New name · Folder`; folders carry a folder glyph. *New name* is empty when the item stays as it is, or names the problem: an empty name, characters `\ / : * ? " < > |` or control characters, a trailing dot or space, a reserved name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with an extension), more than 255 characters, or the same name as another listed item in the same folder (case-insensitive). **Only changed** hides unchanged rows. The preview updates as you type.
 - **RN-8 Info line:** `N items · k to rename`, then ` · p problems` or the regular expression's error.
 - **RN-9 Rename** (Ctrl+S) is enabled when something would change and there are no problems. The server checks everything again before touching anything, including names already taken on disk by items not being renamed; if anything is wrong, nothing is renamed and the rows show why. Then it renames items inside folders before the folders themselves, uses temporary names for swaps (a ↔ b), never replaces an existing file, and goes on after a failure (e.g. a file in use). Result: `Renamed k items · duration`, or `Renamed k of n items; m failed` with the reasons in the tooltip. The list shows the new names afterwards.
-- **RN-10 Undo** gives the items of the last rename their previous names, with the same checks. It's available until the next rename, until Clear, and while DeskSafe runs; items renamed or removed meanwhile by others fail with a reason, the rest are restored.
+- **RN-10 Undo** gives the items of the last rename their previous names, with the same checks. It's available until the next rename, until Clear, and while DeskSafe runs; items renamed or removed meanwhile by others fail with a reason, the rest are restored. What failed can be undone again.
 - **RN-11 Access keys:** Search for (S), Replace with (W), regular e**x**pressions, match a**l**l, case sens**i**tive, **E**numerate, random **v**alues, apply **t**o, capitali**z**ation, **d**ate/time from, Add files (A), Add f**o**lder, Re**m**ove, **C**lear, **U**ndo, **R**ename. Ctrl+O is Add files…. Options keep their values while DeskSafe runs; they aren't saved.
 
 ## 7. Packages
@@ -244,6 +264,8 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `internal/pdfa`, `internal/wasmrt` | Archive (PDF/A) with Ghostscript as WebAssembly; the shared wazero runtime ([SPEC-pdfa.md](SPEC-pdfa.md), [SPEC-thirdparty.md](SPEC-thirdparty.md)) |
 | `third_party/ghostscript`, `third_party/libde265` | Embedded WebAssembly modules from DeskSafe's own forks, with version, checksum and licence (SPEC-thirdparty TP-5) |
 | `internal/preview`, `internal/ghostscript` | Previews; the shared Ghostscript module ([SPEC-preview.md](SPEC-preview.md)) |
+| `internal/protonpass`, `cmd/passview`, `internal/clipboard` | Proton Pass export: engine, its WebAssembly entry for the page, clearing the clipboard ([SPEC-passwords.md](SPEC-passwords.md)) |
+| `internal/batch` | Many files at the same time: workers, cancelling, progress, one place where a panic costs one file only; used by pictures, folder runs, audio and Compress |
 | `internal/folderrun`, `internal/recycle` | Folder runs: scan, run, report; the Recycle Bin and sleep prevention ([SPEC-folders.md](SPEC-folders.md)) |
 | `internal/audiotag`, `internal/audio` | Audio tools: tag engine for MP3 and FLAC, safe in-place writing with Undo, Clean up tags, ReplayGain ([SPEC-audio.md](SPEC-audio.md)) |
 | `internal/audiodec`, `internal/loudness` | Decoding MP3 and FLAC through the mpg123 and libFLAC modules; BS.1770 / EBU R128 loudness and sample peak (SPEC-audio RG-3 to RG-9) |
@@ -264,7 +286,7 @@ Removed: `internal/gui`, `internal/ui/widget`, `internal/ui/win32` (the RestoreS
 - Existing tests of `internal/pdf` stay.
 - JS unit tests for list editing and formats (UI-8), and for the rename logic (RN-2 to RN-7: options, variables, capitalization, problems).
 - Go unit tests of `internal/rename` (name rules, checks, swaps and chains, folders with contents, never replacing, listing with a junction) and of the rename API (adding, renaming, all-or-nothing checks, handles of other pages refused, undo).
-- End-to-end: the real server with fake dialogs, driven by Playwright in headless Chrome (dashboard, search, breadcrumb, all three tools, keyboard, drop, reload). Done during development; not part of the repository because it needs a browser.
+- End-to-end (`web/e2e`): the real server with fake dialogs, driven by Playwright in Chrome, for what only shows there: errors that must not look like the end of the server, 12,000 renames, the way from the start page through Merge and Compress, undo, remembered options, the password viewer. CI runs it; `web/e2e/package.json` is the only use of npm, and nothing of it gets into DeskSafe.
 - Manual checklist on Windows 11: start, close window → process ends, second instance, window place restored (moved and resized, maximized, after unplugging a monitor), without Chrome the message of AR-2, dialogs appear on top of the app window, drop, each tool, high contrast, 150 % scaling, keyboard-only operation.
 
 ## 10. Decisions

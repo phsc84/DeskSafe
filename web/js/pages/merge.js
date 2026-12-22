@@ -4,14 +4,16 @@ import * as api from "../api.js";
 import * as L from "../lists.js";
 import { Views } from "../views.js";
 import { experimental } from "../features.js";
-import { Page, folderOf } from "./base.js";
+import { ListPage } from "./listpage.js";
+import { folderOf } from "./base.js";
 import { S } from "../strings.js";
 import { size, plural, count, duration } from "../format.js";
 
-export class MergePage extends Page {
+export class MergePage extends ListPage {
   constructor(app) {
     super(app, "merge");
-    this.files = [];
+    this.known = []; // files the server keeps for this page
+    this.merged = null; // the list that was merged last
     this.hint = this.el.querySelector("[data-hint]");
     this.optimize = this.el.querySelector("[data-optimize]"); // MG-7
     this.table = new Views(this.el.querySelector("[data-table]"), {
@@ -38,43 +40,54 @@ export class MergePage extends Page {
       onReorder: (sel, to) => { if (!this.app.busy) this.edit((o) => L.moveTo(o, sel, to)); },
     });
     this.actions = {
-      add: this.add, up: () => this.edit(L.moveUp), down: () => this.edit(L.moveDown),
+      add: this.add, undo: () => this.step("undo"), redo: () => this.step("redo"), up: () => this.edit(L.moveUp), down: () => this.edit(L.moveDown),
       remove: () => this.edit((it, sel) => [L.remove(it, sel), []]),
       clear: () => this.edit(() => [[], []]), run: this.merge,
     };
+    this.remember({ optimize: [this.optimize] });
     this.update();
   }
 
   openAction() { return "add"; }
   primaryAction() { return "run"; }
 
-  edit(f) {
-    const [files, sel] = f(this.files, this.table.selection());
-    this.files = files;
-    this.table.set(files, sel);
-    this.update();
+  show(list, sel) {
+    super.show(list, sel);
+    // Files in no state that Undo or Redo could bring back.
+    const kept = [...new Set([list, ...this.history.states().map(([l]) => l)].flat())];
+    this.release(this.known, kept);
+    this.known = kept;
   }
 
+  /** Closing asks first while there are files that weren't merged. */
+  unsaved() { return this.list.length >= 2 && this.list !== this.merged; }
+
   update() {
-    const n = this.files.length, sel = this.table.selection().length > 0;
+    const n = this.list.length, sel = this.table.selection().length > 0;
     this.hint.hidden = n > 0;
     this.table.host.hidden = n === 0;
-    const pages = this.files.reduce((a, f) => a + f.pages, 0);
-    this.info.textContent = n ? S.infoMerge(plural(n, S.unitFile), plural(pages, S.unitPage)) : "";
+    const pages = this.list.reduce((a, f) => a + f.pages, 0);
+    const signed = this.list.filter((f) => f.signed).length;
+    this.info.textContent = n ? S.infoMerge(plural(n, S.unitFile), plural(pages, S.unitPage)) +
+      (signed ? S.mergeSigned(plural(signed, S.unitFile), signed === 1) : "") : "";
+    this.info.title = this.info.textContent;
     this.optimize.disabled = this.app.busy;
-    this.enable({ add: true, up: sel, down: sel, remove: sel, clear: n > 0, run: n >= 2 }); // MG-4
+    this.enable({ ...this.steps(), add: true, up: sel, down: sel, remove: sel, clear: n > 0, run: n >= 2 }); // MG-4
   }
 
   /** Appends readable files; names the unreadable ones (MG-2). */
   addFiles(infos, failed = []) {
-    for (const f of infos) (f.error ? failed.push({ name: f.name, error: f.error }) : this.files.push(f));
-    this.table.set(this.files, this.table.selection());
-    this.update();
+    for (const f of infos) if (f.protected) f.error = S.protectedPdf;
+    for (const f of infos) if (f.error) failed.push({ name: f.name, error: f.error });
+    this.edit((list, sel) => [[...list, ...infos.filter((f) => !f.error)], sel]);
     if (failed.length) {
       this.result.error(S.failSkipped(plural(failed.length, S.unitFile), failed.length === 1),
         failed.map((f) => `${f.name}: ${f.error}`).join("\n"));
     } else this.result.clear();
   }
+
+  /** What other pages hand over (UX-3, UX-4). */
+  take(files) { this.addFiles(files); }
 
   async add() {
     const r = await this.dialog(() => api.openDialog(S.titleAdd, true));
@@ -87,13 +100,16 @@ export class MergePage extends Page {
   }
 
   merge() {
-    const files = this.files;
+    const files = this.list;
     if (files.length < 2) return;
     this.runJob({
       saveTitle: S.titleSaveMerged, near: files[0].handle, save: { name: "merged.pdf" },
       request: { tool: "merge", inputs: files.map((f) => f.handle), options: { optimize: this.optimize.checked } },
       running: S.runMerge, failText: S.failMerge,
-      done: (j) => S.doneMerge(plural(files.length, S.unitFile), j.output.name, duration(j.ms)),
+      done: (j) => {
+        this.merged = files;
+        return S.doneMerge(plural(files.length, S.unitFile), j.output.name, duration(j.ms));
+      },
     });
   }
 }

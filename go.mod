@@ -3,6 +3,7 @@ module github.com/phsc84/desksafe
 go 1.27
 
 require (
+	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/image v0.49.0
@@ -12,6 +13,7 @@ require (
 
 require (
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
+	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/hhrutter/tiff v1.0.8 // indirect
 	github.com/mattn/go-runewidth v0.0.33 // indirect
 	github.com/xdg-go/stringprep v1.0.5 // indirect

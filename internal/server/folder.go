@@ -12,7 +12,6 @@ import (
 	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/fsutil"
 	"github.com/phsc84/desksafe/internal/img"
-	"github.com/phsc84/desksafe/internal/recycle"
 )
 
 // Folder runs (docs/SPEC-folders.md): Archive (PDF/A) and Convert over a
@@ -37,8 +36,8 @@ func (s *Server) folderSetup(req jobRequest) (o folderrun.Options, t folderrun.T
 	if !s.opts.Experimental {
 		return o, nil, "Unknown tool."
 	}
-	in, ok := s.lookup(req.InputFolder)
-	if !ok || !in.inDir {
+	in, ok := lookup[inFolder](s, req.InputFolder)
+	if !ok {
 		return o, nil, "Choose a folder first."
 	}
 	if len(req.Inputs) > 0 {
@@ -46,8 +45,8 @@ func (s *Server) folderSetup(req jobRequest) (o folderrun.Options, t folderrun.T
 	}
 	o = folderrun.Options{Root: in.path, Subfolders: req.Subfolders, SkipExisting: req.SkipExisting}
 	if req.Output != beside {
-		out, ok := s.lookup(req.Output)
-		if !ok || !out.outDir {
+		out, ok := lookup[outFolder](s, req.Output)
+		if !ok {
 			return o, nil, "Choose an output folder first."
 		}
 		o.OutDir = out.path
@@ -79,11 +78,10 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	var j *job
-	s.start(w, "scan", nil, func(started *job) { j = started }, func(ctx context.Context) (map[string]any, error) {
+	s.start(w, "scan", folderrun.Progress{}, func(ctx context.Context, rep *reporter) (map[string]any, error) {
 		files, err := folderrun.Find(ctx, o, t, func(n int) {
 			if n%50 == 0 { // often enough to watch
-				s.setProgress(j, folderrun.Progress{Done: n})
+				rep.progress(folderrun.Progress{Done: n})
 			}
 		})
 		if errors.Is(err, folderrun.ErrTooMany) { // FR-5
@@ -102,16 +100,10 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) setProgress(j *job, p folderrun.Progress) {
-	s.mu.Lock()
-	j.Progress = &p
-	s.mu.Unlock()
-}
-
 // prepareFolderJob validates a folder run and returns the function that
 // runs it. Originals are only deleted when the run was started with
 // deleteOriginals, and only files this run finds itself (FR-25).
-func (s *Server) prepareFolderJob(j func() *job, req jobRequest) (func(context.Context) (map[string]any, error), int, string) {
+func (s *Server) prepareFolderJob(req jobRequest) (runner, int, string) {
 	o, t, msg := s.folderSetup(req)
 	if msg != "" {
 		return nil, http.StatusBadRequest, msg
@@ -122,31 +114,28 @@ func (s *Server) prepareFolderJob(j func() *job, req jobRequest) (func(context.C
 	if req.DeletePermanently && !req.DeleteOriginals {
 		return nil, http.StatusBadRequest, "Invalid options."
 	}
-	return func(ctx context.Context) (map[string]any, error) {
-		defer recycle.KeepAwake()() // FR-18
+	return func(ctx context.Context, rep *reporter) (map[string]any, error) {
 		del, end := s.originals()
 		defer end()
 		target := o.OutDir
 		if target == "" {
 			target = o.Root
 		}
-		out := s.register(&file{path: target, Name: filepath.Base(target), Folder: target, Dir: true, output: true})
-		s.mu.Lock()
-		for _, other := range s.jobs { // FR-24: only the last run has a report
-			other.rows = nil
-		}
-		j().Output = out // Show in Explorer (FR-23)
-		s.mu.Unlock()
+		out := register(s, &outputFile{base{path: target, Name: filepath.Base(target), Folder: target}})
+		rep.set(func(j *job) {
+			for _, other := range s.jobs { // FR-24: only the last run has a report
+				other.rows = nil
+			}
+			j.Output = out // Show in Explorer (FR-23)
+		})
 
 		rows, p, err := folderrun.Run(ctx, folderrun.RunOptions{
 			Options: o, DeleteOriginals: req.DeleteOriginals, DeletePermanently: req.DeletePermanently,
-		}, t, del, func(p folderrun.Progress) { s.setProgress(j(), p) })
+		}, t, del, rep.progress)
 		if rows == nil {
 			rows = []folderrun.Row{}
 		}
-		s.mu.Lock()
-		j().rows, j().Progress = rows, &p
-		s.mu.Unlock()
+		rep.set(func(j *job) { j.rows, j.Progress = rows, &p })
 		return nil, err
 	}, 0, ""
 }
@@ -232,6 +221,6 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "The report couldn't be saved: "+err.Error())
 		return
 	}
-	out := s.register(&file{path: path, Name: filepath.Base(path), Folder: filepath.Dir(path), output: true})
+	out := register(s, &outputFile{baseOf(path)})
 	writeJSON(w, http.StatusOK, map[string]any{"output": out})
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/ghostscript"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/pdf"
 )
 
@@ -311,13 +312,15 @@ func render(ctx context.Context, d PDF, first, n, side int, tempDir string, page
 				path := filepath.Join(work, name)
 				b, err := os.ReadFile(path)
 				os.Remove(path)
-				var im *image.RGBA
-				if err == nil {
-					im, err = decodePPM(b)
-				}
 				var out []byte
 				if err == nil {
-					out, err = encode(im)
+					err = guard.Call(func() error {
+						im, err := decodePPM(b)
+						if err == nil {
+							out, err = encode(im)
+						}
+						return err
+					})
 				}
 				if err != nil {
 					err = errPage

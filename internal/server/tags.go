@@ -101,29 +101,28 @@ func (s *Server) handleAudioTags(w http.ResponseWriter, r *http.Request) {
 
 // pictureOf returns picture i of a listed file, or the picture of a cover
 // chosen with handleAudioCover.
-func (s *Server) pictureOf(handle, index string) (*audiotag.Picture, *file, error) {
-	f, ok := s.lookup(handle)
-	if !ok || !f.audio && !f.cover {
-		return nil, nil, fmt.Errorf("unknown file")
-	}
-	if f.cover {
-		data, err := os.ReadFile(f.path)
+func (s *Server) pictureOf(handle, index string) (*audiotag.Picture, error) {
+	if c, ok := lookup[coverFile](s, handle); ok {
+		data, err := os.ReadFile(c.path)
 		if err != nil {
-			return nil, f, err
+			return nil, err
 		}
-		c, err := audio.LoadCover(data)
-		return c, f, err
+		return audio.LoadCover(data)
+	}
+	f, ok := lookup[audioFile](s, handle)
+	if !ok {
+		return nil, fmt.Errorf("unknown file")
 	}
 	af, err := readAudio(f.path)
 	if err != nil {
-		return nil, f, err
+		return nil, err
 	}
 	m, _ := af.Merged()
 	i, err := strconv.Atoi(index)
 	if err != nil || i < 0 || i >= len(m.Pictures) {
-		return nil, f, fmt.Errorf("no such picture")
+		return nil, fmt.Errorf("no such picture")
 	}
-	return &m.Pictures[i], f, nil
+	return &m.Pictures[i], nil
 }
 
 // handleAudioPicture answers with a picture's bytes (ED-6), as an image
@@ -132,7 +131,7 @@ func (s *Server) handleAudioPicture(w http.ResponseWriter, r *http.Request) {
 	if !s.audioOn(w) {
 		return
 	}
-	p, _, err := s.pictureOf(r.PathValue("handle"), r.URL.Query().Get("i"))
+	p, err := s.pictureOf(r.PathValue("handle"), r.URL.Query().Get("i"))
 	if err != nil {
 		writeError(w, http.StatusNotFound, "The picture can't be read.")
 		return
@@ -186,7 +185,7 @@ func (s *Server) handleAudioCover(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, capitalize(err.Error())+".")
 		return
 	}
-	f := s.register(&file{path: path, Name: filepath.Base(path), Folder: filepath.Dir(path), cover: true})
+	f := register(s, &coverFile{baseOf(path)})
 	writeJSON(w, http.StatusOK, map[string]any{"cover": map[string]any{"handle": f.Handle, "name": f.Name,
 		"picture": describePicture(0, *c)}})
 }
@@ -208,8 +207,9 @@ func (s *Server) handleAudioPictureSave(w http.ResponseWriter, r *http.Request) 
 	if !readJSON(w, r, &req) {
 		return
 	}
-	p, f, err := s.pictureOf(req.Handle, strconv.Itoa(req.Index))
-	if err != nil || f.cover {
+	f, ok := lookup[audioFile](s, req.Handle)
+	p, err := s.pictureOf(req.Handle, strconv.Itoa(req.Index))
+	if !ok || err != nil {
 		writeError(w, http.StatusBadRequest, "The picture can't be read.")
 		return
 	}
@@ -243,7 +243,7 @@ func (s *Server) handleAudioPictureSave(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusInternalServerError, describeAudio(err))
 		return
 	}
-	out := s.register(&file{path: path, Name: filepath.Base(path), Folder: filepath.Dir(path), output: true})
+	out := register(s, &outputFile{baseOf(path)})
 	writeJSON(w, http.StatusOK, map[string]any{"output": out})
 }
 
@@ -301,8 +301,8 @@ func (s *Server) handleAudioSave(w http.ResponseWriter, r *http.Request) {
 		}
 		c, ok := covers[e.Cover]
 		if !ok {
-			cf, found := s.lookup(e.Cover)
-			if !found || !cf.cover {
+			cf, found := lookup[coverFile](s, e.Cover)
+			if !found {
 				writeError(w, http.StatusBadRequest, "Unknown picture.")
 				return
 			}
@@ -318,14 +318,14 @@ func (s *Server) handleAudioSave(w http.ResponseWriter, r *http.Request) {
 		}
 		edits[i].Cover = c
 	}
-	index := map[*file]int{}
+	index := map[string]int{}
 	for i, f := range files {
-		index[f] = i
+		index[f.Handle] = i
 	}
 	tags := s.tagOptions()
-	undo := s.newUndo("tags", files)
-	s.audioJob(w, "tags", files, func(ctx context.Context, f *file) audioRow {
-		res, err := audio.Apply(ctx, f.path, audio.EditTags(edits[index[f]], tags), req.KeepModTime, undo)
+	var undo *audio.Undo
+	s.audioJob(w, "tags", files, func() { undo = s.newUndo("tags", files) }, func(ctx context.Context, f audioFile) audioRow {
+		res, err := audio.Apply(ctx, f.path, audio.EditTags(edits[index[f.Handle]], tags), req.KeepModTime, undo)
 		row := audioRow{Handle: f.Handle, Changed: res.Changed, Before: res.Before, After: res.After}
 		if err != nil {
 			row.Error = describeAudio(err)

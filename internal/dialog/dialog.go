@@ -33,8 +33,13 @@ type Dialogs interface {
 	// OpenCover shows the Open dialog for one JPEG or PNG picture (SPEC-audio
 	// ED-6); "" without error when cancelled.
 	OpenCover(title string) (string, error)
+	// OpenExport shows the Open dialog for one Proton Pass export
+	// (SPEC-passwords PIN-1); "" without error when cancelled.
+	OpenExport(title string) (string, error)
 	// SavePicture is Save for a picture; ext is "jpg" or "png" (ED-6).
 	SavePicture(title, suggested, ext string) (string, error)
+	// OpenFile opens a document or picture in its default program (UX-4).
+	OpenFile(path string) error
 	// Reveal opens Explorer with path selected.
 	Reveal(path string) error
 }

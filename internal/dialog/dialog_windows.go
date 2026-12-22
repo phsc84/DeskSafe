@@ -24,7 +24,8 @@ var (
 	procCoCreateInstance            = ole32.NewProc("CoCreateInstance")
 	procCoTaskMemFree               = ole32.NewProc("CoTaskMemFree")
 	procSHCreateItemFromParsingName = shell32.NewProc("SHCreateItemFromParsingName")
-	procGetForegroundWindow         = user32.NewProc("GetForegroundWindow")
+	procCreateWindowExW             = user32.NewProc("CreateWindowExW")
+	procDestroyWindow               = user32.NewProc("DestroyWindow")
 
 	clsidFileOpenDialog = windows.GUID{Data1: 0xDC1C5A9C, Data2: 0xE88A, Data3: 0x4DDE, Data4: [8]byte{0xA5, 0xA1, 0x60, 0xF8, 0x2A, 0x20, 0xAE, 0xF7}}
 	iidIFileOpenDialog  = windows.GUID{Data1: 0xD57C7288, Data2: 0xD4AD, Data3: 0x4768, Data4: [8]byte{0xBE, 0x02, 0x9D, 0x96, 0x95, 0x32, 0xD9, 0x60}}
@@ -78,22 +79,24 @@ var (
 			"*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff"},
 		{"All files (*.*)", "*.*"},
 	}
-	audioTypes = [][2]string{{"Audio (*.mp3;*.flac)", "*.mp3;*.flac"}, {"All files (*.*)", "*.*"}}
-	csvTypes   = [][2]string{{"CSV files (*.csv)", "*.csv"}, {"All files (*.*)", "*.*"}}
-	coverTypes = [][2]string{{"Pictures (*.jpg;*.jpeg;*.png)", "*.jpg;*.jpeg;*.png"}, {"All files (*.*)", "*.*"}}
-	jpegTypes  = [][2]string{{"JPEG picture (*.jpg)", "*.jpg;*.jpeg"}}
-	pngTypes   = [][2]string{{"PNG picture (*.png)", "*.png"}}
-	anyType    = [][2]string{{"All files (*.*)", "*.*"}}
+	audioTypes  = [][2]string{{"Audio (*.mp3;*.flac)", "*.mp3;*.flac"}, {"All files (*.*)", "*.*"}}
+	csvTypes    = [][2]string{{"CSV files (*.csv)", "*.csv"}, {"All files (*.*)", "*.*"}}
+	coverTypes  = [][2]string{{"Pictures (*.jpg;*.jpeg;*.png)", "*.jpg;*.jpeg;*.png"}, {"All files (*.*)", "*.*"}}
+	exportTypes = [][2]string{{"Proton Pass export (*.zip;*.pgp)", "*.zip;*.pgp"}, {"All files (*.*)", "*.*"}}
+	jpegTypes   = [][2]string{{"JPEG picture (*.jpg)", "*.jpg;*.jpeg"}}
+	pngTypes    = [][2]string{{"PNG picture (*.png)", "*.png"}}
+	anyType     = [][2]string{{"All files (*.*)", "*.*"}}
 )
 
 // native shows the dialogs on one dedicated COM thread (DLG-1).
 type native struct {
 	requests chan func()
+	owner    func() uintptr // DeskSafe's window, 0 if not found
 }
 
-// New starts the dialog thread.
-func New() Dialogs {
-	n := &native{requests: make(chan func())}
+// New starts the dialog thread. owner finds DeskSafe's window.
+func New(owner func() uintptr) Dialogs {
+	n := &native{requests: make(chan func()), owner: owner}
 	ready := make(chan struct{})
 	go func() {
 		runtime.LockOSThread() // COM apartment and dialogs belong to this thread
@@ -120,28 +123,28 @@ func (n *native) Open(title string, multiple bool) (paths []string, err error) {
 	if multiple {
 		opts |= fosAllowMultiSelect
 	}
-	n.run(func() { paths, err = openItems(title, opts, pdfTypes) })
+	n.run(func() { paths, err = openItems(n.owner, title, opts, pdfTypes) })
 	return paths, err
 }
 
 func (n *native) OpenAny(title string) (paths []string, err error) {
-	n.run(func() { paths, err = openItems(title, fosFileMustExist|fosAllowMultiSelect, anyType) })
+	n.run(func() { paths, err = openItems(n.owner, title, fosFileMustExist|fosAllowMultiSelect, anyType) })
 	return paths, err
 }
 
 func (n *native) OpenImages(title string) (paths []string, err error) {
-	n.run(func() { paths, err = openItems(title, fosFileMustExist|fosAllowMultiSelect, imageTypes) })
+	n.run(func() { paths, err = openItems(n.owner, title, fosFileMustExist|fosAllowMultiSelect, imageTypes) })
 	return paths, err
 }
 
 func (n *native) OpenAudio(title string) (paths []string, err error) {
-	n.run(func() { paths, err = openItems(title, fosFileMustExist|fosAllowMultiSelect, audioTypes) })
+	n.run(func() { paths, err = openItems(n.owner, title, fosFileMustExist|fosAllowMultiSelect, audioTypes) })
 	return paths, err
 }
 
 func (n *native) OpenFolder(title string) (path string, err error) {
 	var paths []string
-	n.run(func() { paths, err = openItems(title, fosPickFolders, nil) })
+	n.run(func() { paths, err = openItems(n.owner, title, fosPickFolders, nil) })
 	if len(paths) > 0 {
 		path = paths[0]
 	}
@@ -149,18 +152,22 @@ func (n *native) OpenFolder(title string) (path string, err error) {
 }
 
 func (n *native) OpenFolders(title string) (paths []string, err error) {
-	n.run(func() { paths, err = openItems(title, fosPickFolders|fosAllowMultiSelect, nil) })
+	n.run(func() { paths, err = openItems(n.owner, title, fosPickFolders|fosAllowMultiSelect, nil) })
 	return paths, err
 }
 
 func (n *native) Save(title, suggested string) (path string, err error) {
-	n.run(func() { path, err = saveFile(title, suggested, pdfTypes, "pdf") })
+	n.run(func() { path, err = saveFile(n.owner, title, suggested, pdfTypes, "pdf") })
 	return path, err
 }
 
 func (n *native) SaveReport(title, suggested string) (path string, err error) {
-	n.run(func() { path, err = saveFile(title, suggested, csvTypes, "csv") })
+	n.run(func() { path, err = saveFile(n.owner, title, suggested, csvTypes, "csv") })
 	return path, err
+}
+
+func (n *native) OpenFile(path string) error {
+	return windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), windows.StringToUTF16Ptr(path), nil, nil, windows.SW_SHOWNORMAL)
 }
 
 func (n *native) Reveal(path string) error {
@@ -234,11 +241,18 @@ func prepare(d comObject, title string, options uint32, types [][2]string, folde
 	}
 }
 
-// show shows the dialog owned by the foreground window, i.e. the browser
-// window that asked for it (DLG-2). ok is false when cancelled.
-func show(d comObject) (ok bool, err error) {
-	owner, _, _ := procGetForegroundWindow.Call()
-	switch hr := uint32(d.call(vtShow, owner)); hr {
+// show shows the dialog in front of DeskSafe's window, which is blocked
+// meanwhile (DLG-2). ok is false when cancelled.
+func show(d comObject, owner func() uintptr) (ok bool, err error) {
+	var w uintptr
+	if owner != nil {
+		w = owner()
+	}
+	if w == 0 { // not found: at least in front of everything
+		w = topmostWindow()
+		defer procDestroyWindow.Call(w)
+	}
+	switch hr := uint32(d.call(vtShow, w)); hr {
 	case 0:
 		return true, nil
 	case hresultCancelled:
@@ -246,6 +260,15 @@ func show(d comObject) (ok bool, err error) {
 	default:
 		return false, fmt.Errorf("the file dialog failed: 0x%08X", hr)
 	}
+}
+
+// topmostWindow makes an invisible window whose dialogs stay on top. It
+// belongs to the calling thread; 0 if that fails.
+func topmostWindow() uintptr {
+	const wsExTopmost, wsExToolWindow, wsPopup = 0x8, 0x80, 0x80000000
+	w, _, _ := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow, uintptr(unsafe.Pointer(utf16("STATIC"))), 0, wsPopup,
+		0, 0, 0, 0, 0, 0, 0, 0)
+	return w
 }
 
 func itemPath(item comObject) (string, error) {
@@ -259,14 +282,14 @@ func itemPath(item comObject) (string, error) {
 
 // openItems shows the Open dialog (a folder picker with fosPickFolders)
 // and returns the chosen paths.
-func openItems(title string, opts uint32, types [][2]string) ([]string, error) {
+func openItems(owner func() uintptr, title string, opts uint32, types [][2]string) ([]string, error) {
 	d, err := create(&clsidFileOpenDialog, &iidIFileOpenDialog)
 	if err != nil {
 		return nil, err
 	}
 	defer d.release()
 	prepare(d, title, opts, types, "")
-	if ok, err := show(d); !ok || err != nil {
+	if ok, err := show(d, owner); !ok || err != nil {
 		return nil, err
 	}
 	var arr comObject
@@ -292,7 +315,7 @@ func openItems(title string, opts uint32, types [][2]string) ([]string, error) {
 	return paths, nil
 }
 
-func saveFile(title, suggested string, types [][2]string, ext string) (string, error) {
+func saveFile(owner func() uintptr, title, suggested string, types [][2]string, ext string) (string, error) {
 	d, err := create(&clsidFileSaveDialog, &iidIFileSaveDialog)
 	if err != nil {
 		return "", err
@@ -301,7 +324,7 @@ func saveFile(title, suggested string, types [][2]string, ext string) (string, e
 	prepare(d, title, fosOverwritePrompt|fosStrictFileTypes, types, filepath.Dir(suggested))
 	d.call(vtSetFileName, uintptr(unsafe.Pointer(utf16(filepath.Base(suggested)))))
 	d.call(vtSetDefaultExtension, uintptr(unsafe.Pointer(utf16(ext))))
-	if ok, err := show(d); !ok || err != nil {
+	if ok, err := show(d, owner); !ok || err != nil {
 		return "", err
 	}
 	var item comObject
@@ -312,9 +335,12 @@ func saveFile(title, suggested string, types [][2]string, ext string) (string, e
 	return itemPath(item)
 }
 
-func (n *native) OpenCover(title string) (path string, err error) {
+func (n *native) OpenCover(title string) (string, error)  { return n.openOne(title, coverTypes) }
+func (n *native) OpenExport(title string) (string, error) { return n.openOne(title, exportTypes) }
+
+func (n *native) openOne(title string, types [][2]string) (path string, err error) {
 	var paths []string
-	n.run(func() { paths, err = openItems(title, fosFileMustExist, coverTypes) })
+	n.run(func() { paths, err = openItems(n.owner, title, fosFileMustExist, types) })
 	if len(paths) > 0 {
 		path = paths[0]
 	}
@@ -326,6 +352,6 @@ func (n *native) SavePicture(title, suggested, ext string) (path string, err err
 	if ext == "png" {
 		types = pngTypes
 	}
-	n.run(func() { path, err = saveFile(title, suggested, types, ext) })
+	n.run(func() { path, err = saveFile(n.owner, title, suggested, types, ext) })
 	return path, err
 }

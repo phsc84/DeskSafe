@@ -13,8 +13,8 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	f, ok := s.lookup(req.Handle)
-	if !ok || f.output || f.Dir {
+	f, ok := lookup[pdfFile](s, req.Handle)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "Unknown file.")
 		return
 	}

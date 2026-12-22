@@ -9,30 +9,32 @@ import (
 
 	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/fsutil"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/img"
 	"github.com/phsc84/desksafe/internal/pdf"
 	"github.com/phsc84/desksafe/internal/pdfa"
+	"github.com/phsc84/desksafe/internal/recycle"
 )
 
 // pdfOps is the part of internal/pdf the jobs use; tests may slow it down.
 type pdfOps interface {
-	Pages(ctx context.Context, in string) ([]pdf.Size, error)
+	Open(ctx context.Context, in string) (pdf.Info, error)
 	Merge(ctx context.Context, inputs []string, out string, optimize bool) error
-	Rearrange(ctx context.Context, in, out string, pages []int) error
-	Compress(ctx context.Context, in, out string, level pdf.Level) (pdf.CompressStats, error)
+	Rearrange(ctx context.Context, in, out string, pages []pdf.PageEdit) (lost []string, err error)
+	Compress(ctx context.Context, in, out string, level pdf.Level, progress func(done, total int)) (pdf.CompressStats, error)
 }
 
 type realPDF struct{}
 
-func (realPDF) Pages(ctx context.Context, in string) ([]pdf.Size, error) { return pdf.Pages(ctx, in) }
+func (realPDF) Open(ctx context.Context, in string) (pdf.Info, error) { return pdf.Open(ctx, in) }
 func (realPDF) Merge(ctx context.Context, in []string, out string, optimize bool) error {
 	return pdf.Merge(ctx, in, out, optimize)
 }
-func (realPDF) Rearrange(ctx context.Context, in, out string, pages []int) error {
+func (realPDF) Rearrange(ctx context.Context, in, out string, pages []pdf.PageEdit) ([]string, error) {
 	return pdf.Rearrange(ctx, in, out, pages)
 }
-func (realPDF) Compress(ctx context.Context, in, out string, l pdf.Level) (pdf.CompressStats, error) {
-	return pdf.Compress(ctx, in, out, l)
+func (realPDF) Compress(ctx context.Context, in, out string, l pdf.Level, progress func(done, total int)) (pdf.CompressStats, error) {
+	return pdf.Compress(ctx, in, out, l, progress)
 }
 
 // pdfaOps is internal/pdfa as the server uses it; tests replace it, since
@@ -62,7 +64,7 @@ type job struct {
 	ID     string         `json:"id"`
 	Tool   string         `json:"tool"`
 	State  string         `json:"state"`
-	Output *file          `json:"output"`
+	Output *outputFile    `json:"output"`
 	Result map[string]any `json:"result,omitempty"`
 	Error  string         `json:"error,omitempty"`
 	Millis int64          `json:"ms"`
@@ -84,9 +86,9 @@ type jobRequest struct {
 	Output string   `json:"output"`
 	folderRequest
 	Options struct {
-		Pages    []int  `json:"pages,omitempty"`    // rearrange
-		Level    string `json:"level,omitempty"`    // compress
-		Optimize bool   `json:"optimize,omitempty"` // merge: optimize losslessly too (MG-7)
+		Pages    []pdf.PageEdit `json:"pages,omitempty"`    // rearrange
+		Level    string         `json:"level,omitempty"`    // compress
+		Optimize bool           `json:"optimize,omitempty"` // merge: optimize losslessly too (MG-7)
 		// Image tools (SPEC-images section 5); level is shared with compress.
 		Format   string `json:"format,omitempty"`
 		Quality  int    `json:"quality,omitempty"`
@@ -100,15 +102,16 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	var j *job
-	var run func(context.Context) (map[string]any, error)
+	var run runner
 	var status int
 	var msg string
 	switch {
 	case req.InputFolder != "":
-		run, status, msg = s.prepareFolderJob(func() *job { return j }, req)
+		run, status, msg = s.prepareFolderJob(req)
+	case req.Tool == "compress" && !s.isOutput(req.Output):
+		run, status, msg = s.prepareCompressAll(req)
 	case isImageTool(req.Tool):
-		run, status, msg = s.prepareImageJob(func() *job { return j }, req)
+		run, status, msg = s.prepareImageJob(req)
 	default:
 		run, status, msg = s.prepareJob(req)
 	}
@@ -116,14 +119,36 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
-	out, _ := s.lookup(req.Output)
-	s.start(w, req.Tool, out, func(started *job) { j = started }, run)
+	s.start(w, req.Tool, folderrun.Progress{}, run)
 }
 
+// runner is what a job does. Its result goes to the page; image batches and
+// audio jobs return one after a cancel, too.
+type runner func(ctx context.Context, r *reporter) (map[string]any, error)
+
+// reporter is how a running job shows what it is doing; the page may be
+// reading the job at any time.
+type reporter struct {
+	s *Server
+	j *job
+}
+
+func (r *reporter) set(f func(*job)) {
+	r.s.mu.Lock()
+	defer r.s.mu.Unlock()
+	f(r.j)
+}
+
+func (r *reporter) progress(p folderrun.Progress) { r.set(func(j *job) { j.Progress = &p }) }
+
+// maxJobs is how many finished jobs are kept, for their results.
+const maxJobs = 5
+
 // start runs a job in the background, unless one is running already
-// (API-1), and answers with its first state. created gets the job before it
-// starts.
-func (s *Server) start(w http.ResponseWriter, tool string, out *file, created func(*job), run func(context.Context) (map[string]any, error)) {
+// (API-1), and answers with its first state. The PC stays awake meanwhile
+// (FR-18, AU-12). begin shows the progress before the first report, if it
+// has a total.
+func (s *Server) start(w http.ResponseWriter, tool string, begin folderrun.Progress, run runner) {
 	s.mu.Lock()
 	if s.job != nil && s.job.State == stateRunning {
 		s.mu.Unlock()
@@ -131,20 +156,29 @@ func (s *Server) start(w http.ResponseWriter, tool string, out *file, created fu
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	j := &job{ID: randomHex(8), Tool: tool, State: stateRunning, Output: out, cancel: cancel}
-	created(j)
+	j := &job{ID: randomHex(8), Tool: tool, State: stateRunning, cancel: cancel}
+	if begin.Total > 0 {
+		j.Progress = &begin
+	}
 	s.job, s.jobs[j.ID] = j, j
+	s.jobOrder = append(s.jobOrder, j.ID)
+	for len(s.jobOrder) > maxJobs {
+		delete(s.jobs, s.jobOrder[0])
+		s.jobOrder = s.jobOrder[1:]
+	}
 	started := j.snapshot()
 	s.mu.Unlock()
 
 	go func() {
 		defer cancel()
+		defer recycle.KeepAwake()()
 		start := time.Now()
-		result, err := run(ctx)
+		var result map[string]any
+		err := guard.Call(func() (err error) { result, err = run(ctx, &reporter{s, j}); return err })
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		j.Millis = time.Since(start).Milliseconds()
-		j.Result = result // image batches keep what was done before a cancel
+		j.Result = result
 		if err != nil {
 			j.State, j.Error = stateFailed, err.Error()
 			if errors.Is(err, context.Canceled) {
@@ -152,8 +186,7 @@ func (s *Server) start(w http.ResponseWriter, tool string, out *file, created fu
 			}
 			return
 		}
-		j.State, j.Result = stateDone, result
-		s.lastSeen = time.Now() // a long job keeps the window's claim alive
+		j.State = stateDone
 	}()
 	writeJSON(w, http.StatusAccepted, started)
 }
@@ -197,9 +230,9 @@ func (s *Server) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 
 // prepareJob validates a request and returns the function that runs it,
 // or the status and message to refuse it with.
-func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]any, error), int, string) {
-	out, ok := s.lookup(req.Output)
-	if !ok || !out.output {
+func (s *Server) prepareJob(req jobRequest) (runner, int, string) {
+	out, ok := lookup[outputFile](s, req.Output)
+	if !ok {
 		return nil, http.StatusBadRequest, "Choose where to save the result first."
 	}
 	if len(req.Inputs) == 0 {
@@ -207,17 +240,20 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 	}
 	inputs := make([]string, len(req.Inputs))
 	for i, h := range req.Inputs {
-		in, ok := s.lookup(h)
-		if !ok || in.output || in.Dir {
+		in, ok := lookup[pdfFile](s, h)
+		if !ok {
 			return nil, http.StatusBadRequest, "Unknown input file."
 		}
-		if fsutil.SameFile(in.path, out.path) { // API-3
+		if sameFile(out.path, in.input) { // API-3
 			return nil, http.StatusBadRequest, "Choose another file name: the original can't be overwritten."
 		}
 		inputs[i] = in.path
 	}
 	dst := out.path
-	write := func(f func(tmp string) error) error { return fsutil.WriteAtomic(dst, f) } // API-2
+	write := func(rep *reporter, f func(tmp string) error) error { // API-2
+		rep.set(func(j *job) { j.Output = &out })
+		return fsutil.WriteAtomic(dst, f)
+	}
 
 	switch req.Tool {
 	case "merge":
@@ -225,8 +261,8 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 			return nil, http.StatusBadRequest, "Add at least two PDF files to merge."
 		}
 		optimize := req.Options.Optimize
-		return func(ctx context.Context) (map[string]any, error) {
-			err := write(func(tmp string) error { return s.pdf.Merge(ctx, inputs, tmp, optimize) })
+		return func(ctx context.Context, rep *reporter) (map[string]any, error) {
+			err := write(rep, func(tmp string) error { return s.pdf.Merge(ctx, inputs, tmp, optimize) })
 			return map[string]any{"files": len(inputs)}, err
 		}, 0, ""
 	case "rearrange":
@@ -234,9 +270,13 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 			return nil, http.StatusBadRequest, "Exactly one input file is needed."
 		}
 		pages := req.Options.Pages
-		return func(ctx context.Context) (map[string]any, error) {
-			err := write(func(tmp string) error { return s.pdf.Rearrange(ctx, inputs[0], tmp, pages) })
-			return map[string]any{"pages": len(pages)}, err
+		return func(ctx context.Context, rep *reporter) (map[string]any, error) {
+			var lost []string
+			err := write(rep, func(tmp string) (err error) {
+				lost, err = s.pdf.Rearrange(ctx, inputs[0], tmp, pages)
+				return err
+			})
+			return map[string]any{"pages": len(pages), "lost": lost}, err
 		}, 0, ""
 	case "compress":
 		if len(inputs) != 1 {
@@ -246,10 +286,12 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 		if err != nil {
 			return nil, http.StatusBadRequest, "Unknown compression level."
 		}
-		return func(ctx context.Context) (map[string]any, error) {
+		return func(ctx context.Context, rep *reporter) (map[string]any, error) {
 			var st pdf.CompressStats
-			err := write(func(tmp string) (err error) {
-				st, err = s.pdf.Compress(ctx, inputs[0], tmp, level)
+			err := write(rep, func(tmp string) (err error) {
+				st, err = s.pdf.Compress(ctx, inputs[0], tmp, level, func(done, total int) {
+					rep.progress(folderrun.Progress{Done: done, Total: total})
+				})
 				return err
 			})
 			return map[string]any{
@@ -264,9 +306,9 @@ func (s *Server) prepareJob(req jobRequest) (func(context.Context) (map[string]a
 		if len(inputs) != 1 {
 			return nil, http.StatusBadRequest, "Exactly one input file is needed."
 		}
-		return func(ctx context.Context) (map[string]any, error) {
+		return func(ctx context.Context, rep *reporter) (map[string]any, error) {
 			var r *pdfa.Result
-			err := write(func(tmp string) (err error) {
+			err := write(rep, func(tmp string) (err error) {
 				r, err = s.pdfa.Convert(ctx, inputs[0], tmp, s.tempDir)
 				return err
 			})

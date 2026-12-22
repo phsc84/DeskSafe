@@ -28,8 +28,9 @@ asks for it (`optimize`).
 
 - `Merge(inputs, out, optimize)` – ≥ 2 inputs, order preserved; with
   `optimize` also the lossless optimizing of Compress step 3 (SPEC-webui MG-7).
-- `Rearrange(in, out, pages)` – exactly the given pages in the given order;
-  each at most once, at least one (covers sorting and deleting).
+- `Rearrange(in, out, pages)` – exactly the given pages (`{page, rotate}`) in
+  the given order; each at most once, at least one. Covers sorting, deleting,
+  turning and extracting. Section "Page editing".
 - `Compress(in, out, level)`:
   1. Read + validate (relaxed mode).
   2. Medium/High: image XObjects whose filter chain ends in `DCTDecode` (preceding
@@ -40,9 +41,36 @@ asks for it (`optimize`).
   3. pdfcpu optimise (dedupe resources, drop unused objects, object/xref streams).
 - `PageCount(in)`.
 
+## Page editing
+
+- **PE-1** `Rearrange` changes the page tree of the document that was read and
+  writes that document, so bookmarks, attachments, forms, title and author stay.
+  Every page gets the attributes it inherited (`Resources`, `MediaBox`,
+  `CropBox`, `Rotate`), then a new, flat `Pages` node lists the kept pages.
+- **PE-2** Nothing of a deleted page may stay in the file. People delete pages to
+  get rid of what is on them. So these go with it:
+  - the page, its content, pictures, thumbnail and annotations;
+  - pictures, forms, patterns and property lists that a list of resources
+    shared by several pages names, but no kept page uses. A name counts as used
+    if it appears in the page's content or in that of a form it uses;
+  - bookmarks that lead to it. One with children that stay loses its target;
+  - named destinations on it, and links on other pages that lead there;
+  - form fields shown only on it, with their values, and `XFA`, which holds all
+    values once more;
+  - the structure tree (tags for screen readers, may hold the text of any page),
+    article threads, `PieceInfo`, captured web content, the metadata stream.
+- **PE-3** Attachments stay: they belong to the document, not to a page.
+- **PE-4** When a document can't be changed this way, its pages are copied into a
+  new one (`pdfcpu` CollectFile), and the result names what the file lacks.
+- **PE-5** `PageLabels` go when the order or number of pages changes. pdfcpu writes
+  no metadata stream (XMP) in any case.
+
+Tests build a document with a marker text for each page in all of these places
+and search every object of the output for it.
+
 ## Out of scope (v0.3)
 Encrypted PDFs,
-rotation, split, recompression of non-JPEG images, DPI-based downsampling,
+recompression of non-JPEG images, DPI-based downsampling,
 Explorer context-menu integration (if added: `DeskSafe.exe` accepts file paths
 and opens the matching tool page; no separate CLI), cancelling a running
 operation. A command line was dropped (2026-12-07): the audience uses the GUI,

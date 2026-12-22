@@ -12,83 +12,29 @@ import (
 	"strings"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
-	"github.com/phsc84/desksafe/internal/pdf"
 )
 
-// file is a file the page may refer to by handle (SEC-6).
-type file struct {
-	Handle string `json:"handle"`
-	Name   string `json:"name"`
-	// Folder is shown to the user; empty for dropped files (DND-2).
-	Folder string `json:"folder"`
-	Size   int64  `json:"size,omitempty"`
-	Pages  int    `json:"pages,omitempty"`
-	// Sizes are the pages' sizes in points, so their tiles have the right
-	// shape before the preview is there (SPEC-preview VU-3).
-	Sizes [][2]int `json:"sizes,omitempty"`
-	Error string   `json:"error,omitempty"`
-	// Rename items (RN-1, RN-5): a folder; found inside an added folder;
-	// times in ms since 1970.
-	Dir      bool  `json:"dir,omitempty"`
-	Inner    bool  `json:"inner,omitempty"`
-	Created  int64 `json:"created,omitempty"`
-	Modified int64 `json:"modified,omitempty"`
-	// Pictures (SPEC-images IU-2): kind "image", detected format, size in
-	// pixels as displayed. PDFs have kind "pdf".
-	Kind   string `json:"kind,omitempty"`
-	Format string `json:"format,omitempty"`
-	Width  int    `json:"width,omitempty"`
-	Height int    `json:"height,omitempty"`
-	// Audio files (SPEC-audio AU-13): kind "audio", format MP3 or FLAC, the tag
-	// types found and warnings about them.
-	Tags     []string `json:"tags,omitempty"`
-	Warnings []string `json:"warnings,omitempty"`
-	// The track gain and peak the file has, as written (SPEC-audio RG-10).
-	Gain string `json:"gain,omitempty"`
-	Peak string `json:"peak,omitempty"`
-
-	path      string // never sent to the page
-	audio     bool   // listed on an audio page: its tags may be changed (AU-3)
-	cover     bool   // a picture chosen for Edit tags (ED-6); only read
-	metaSize  int64  // bytes outside the audio region, for Undo (AU-9)
-	pages     []pdf.Size
-	output    bool // chosen in a Save dialog
-	uploaded  bool // dropped onto the page
-	renamable bool // added on the Rename page, so it may be renamed (SEC-6)
-	outDir    bool // an output folder chosen in the folder dialog (OUT-1)
-	inDir     bool // the folder of a folder run (SPEC-folders FR-1)
-}
-
-const maxUpload = 2 << 30 // SEC-7
-
-func (s *Server) register(f *file) *file {
-	f.Handle = randomHex(16)
-	s.mu.Lock()
-	s.files[f.Handle] = f
-	s.mu.Unlock()
-	return f
-}
-
-func (s *Server) lookup(handle string) (*file, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	f, ok := s.files[handle]
-	return f, ok
-}
+const (
+	maxUpload = 2 << 30 // SEC-7
+	// maxJSON has room for the largest request: 20,000 items to rename, each
+	// with a new name of 255 characters (RN-1, RN-7).
+	maxJSON = 32 << 20
+)
 
 // inspect fills size and page count of an input file.
-func (s *Server) inspect(f *file) *file {
+func (s *Server) inspect(f *pdfFile) *pdfFile {
 	f.Kind = "pdf"
 	if fi, err := os.Stat(f.path); err == nil {
 		f.Size = fi.Size()
 	}
-	pages, err := s.pdf.Pages(context.Background(), f.path)
+	info, err := s.pdf.Open(context.Background(), f.path)
 	if err != nil {
 		f.Error = err.Error()
 		return f
 	}
-	f.Pages, f.pages = len(pages), pages
-	for _, p := range pages {
+	f.Pages, f.pages = len(info.Pages), info.Pages
+	f.Protected, f.Signed, f.Tagged = info.Protected, info.Signed, info.Tagged
+	for _, p := range info.Pages {
 		f.Sizes = append(f.Sizes, [2]int{int(p.W + 0.5), int(p.H + 0.5)})
 	}
 	return f
@@ -100,16 +46,21 @@ func (s *Server) handleDialogOpen(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Title    string `json:"title"`
 		Multiple bool   `json:"multiple"`
-		Kind     string `json:"kind"` // "image" for the image tools (IU-1)
+		Kind     string `json:"kind"` // "image" for the image tools (IU-1), "export" for Proton Pass exports
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	images := req.Kind == "image"
+	images, export := req.Kind == "image", req.Kind == "export" && s.opts.Experimental
 	var paths []string
 	var err error
 	if images {
 		paths, err = s.opts.Dialogs.OpenImages(orDefault(req.Title, "Add pictures"))
+	} else if export {
+		var path string
+		if path, err = s.opts.Dialogs.OpenExport(orDefault(req.Title, "Open export")); path != "" {
+			paths = []string{path}
+		}
 	} else {
 		paths, err = s.opts.Dialogs.Open(orDefault(req.Title, "Open PDF"), req.Multiple)
 	}
@@ -121,15 +72,18 @@ func (s *Server) handleDialogOpen(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"cancelled": true})
 		return
 	}
-	files := make([]*file, 0, len(paths))
+	files := make([]item, 0, len(paths))
 	for _, p := range paths {
-		f := &file{path: p, Name: filepath.Base(p), Folder: filepath.Dir(p)}
-		if images {
-			f = inspectImage(f)
-		} else {
-			f = s.inspect(f)
+		var f item
+		switch {
+		case export:
+			f = &exportFile{baseOf(p)}
+		case images:
+			f = inspectImage(&imageFile{input: input{base: baseOf(p)}})
+		default:
+			f = s.inspect(&pdfFile{input: input{base: baseOf(p)}})
 		}
-		files = append(files, s.register(f))
+		files = append(files, register(s, f))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"files": files})
 }
@@ -146,13 +100,13 @@ func (s *Server) handleDialogSave(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	near, ok := s.lookup(req.Near)
+	near, dropped, ok := s.find(req.Near)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "Unknown file.")
 		return
 	}
 	folder := near.Folder
-	if near.uploaded || folder == "" {
+	if dropped || folder == "" {
 		folder = s.opts.DefaultFolder // DND-2
 	}
 	name := req.Name
@@ -168,7 +122,7 @@ func (s *Server) handleDialogSave(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"cancelled": true})
 		return
 	}
-	out := s.register(&file{path: path, Name: filepath.Base(path), Folder: filepath.Dir(path), output: true})
+	out := register(s, &outputFile{baseOf(path)})
 	writeJSON(w, http.StatusOK, map[string]any{"output": out})
 }
 
@@ -179,8 +133,8 @@ func (s *Server) handleReveal(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	f, ok := s.lookup(req.Handle)
-	if !ok || f.uploaded {
+	f, dropped, ok := s.find(req.Handle)
+	if !ok || dropped {
 		writeError(w, http.StatusBadRequest, "Unknown file.")
 		return
 	}
@@ -258,19 +212,18 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "The file couldn't be received.")
 		return
 	}
-	f := &file{path: path, Name: name, uploaded: true}
+	in := input{base: base{path: path, Name: name}, dropped: true}
 	if images {
-		f = inspectImage(f)
+		writeJSON(w, http.StatusOK, register(s, inspectImage(&imageFile{input: in})))
 	} else {
-		f = s.inspect(f)
+		writeJSON(w, http.StatusOK, register(s, s.inspect(&pdfFile{input: in})))
 	}
-	writeJSON(w, http.StatusOK, s.register(f))
 }
 
 // --- JSON helpers -------------------------------------------------------------------
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSON))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil && !errors.Is(err, io.EOF) {
 		writeError(w, http.StatusBadRequest, "Invalid request.")

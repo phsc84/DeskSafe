@@ -37,7 +37,7 @@ That shows the experimental tools **and** *Delete originals*. Work on
 
 ## 4. Previews
 
-- [ ] **Sort and delete pages**: the pages are recognisable, dragging one page and several feels right, `Enter` shows a page large.
+- [ ] **Edit pages**: the pages are recognisable, dragging one page and several feels right, `Enter` shows a page large.
 - [ ] Save, and check the new order in the saved file.
 - [ ] **Merge** and the image pages: *Thumbnails* (Alt+W), sizes S, M and L.
 - [ ] A PDF of 100 pages or more: scrolling stays smooth.
@@ -63,6 +63,23 @@ That shows the experimental tools **and** *Delete originals*. Work on
 - [ ] Display scaling of 150 % and a high-contrast theme look right.
 - [ ] Everything can be reached with the keyboard alone.
 - [ ] Closing the window ends DeskSafe (Task Manager), during a folder run only once the run is finished.
+
+- [ ] Click *Add files…* and switch to another program at once: the dialog stands in front of DeskSafe and doesn't block the other program.
+- [ ] Start DeskSafe twice: both windows have the sharp icon, each on its own place, and dialogs belong to the window that asked.
+- [ ] Put the PC to sleep for 10 minutes with files in a list, wake it and go on working: the list and *Save as…* still work.
+- [ ] Minimize the window, wait a few seconds, close it from the taskbar and start DeskSafe again: it opens at the old place in the old size.
+- [ ] The PC doesn't go to sleep during a long single conversion to PDF/A either.
+
+## 7a. PDFs: pages, several files, next step
+
+- [ ] **Edit pages** with a real document that has bookmarks (e.g. a manual): reorder, delete a chapter, rotate a scan, *Save as…*. In Adobe Reader or Edge the other bookmarks lead to the right pages, the rotation is right, forms can still be filled in.
+- [ ] Search the new file in Adobe Reader for a word that stood only on a deleted page: not found.
+- [ ] *Save selection as…* writes only the selected pages.
+- [ ] `Ctrl+Z` and `Ctrl+Y` in Edit pages and Merge; opening another PDF with changes asks; closing the window asks.
+- [ ] Drop a PDF, several PDFs and a photo on the start page: the offered tools make sense.
+- [ ] After Merge: *Open* starts the PDF program; *Use in…* → Compress, then → Archive.
+- [ ] **Compress** with several PDFs at once, next to the originals and into a folder; *Cancel* during a large one.
+- [ ] Compression level, format, quality and percentage are as you left them after a restart; *Remove location* and *Delete originals* are off.
 
 ## 8. Audio (copies only)
 
@@ -90,7 +107,22 @@ That shows the experimental tools **and** *Delete originals*. Work on
 - [ ] The same on the NAS copy (slower is fine).
 - [ ] *Keep modification date* keeps the date in Explorer; without it the date is now.
 
+## 9. Proton Pass export
+
+Export and passphrase stay with you: nothing of them goes to Claude or into the repository.
+
+- [ ] *Open export…* with your own export: it unlocks, in under 5 s, and the number of items fits Proton Pass (count the trash with *Show trash*).
+- [ ] Spot checks against Proton Pass: a login with 2FA (same code), a card, a note, an item with extra fields.
+- [ ] Chrome does **not** offer to save the passphrase, neither at Unlock nor at Lock.
+- [ ] Copy a password, paste it into Notepad and stay there: after 30 s Ctrl+V pastes nothing. Copy a password, then other text: that text is still there after 30 s.
+- [ ] Copy a password and close the window: the clipboard is empty.
+- [ ] With clipboard history (Win+V) on, the message after copying says so.
+- [ ] The page locks after 5 minutes without input, after 1 minute minimized, and right after waking the PC from a longer sleep.
+- [ ] No banner about extensions or the window. (With a test entry in `HKCU\Software\Policies\Google\Chrome\ExtensionInstallForcelist` there is one; remove the entry again.)
+- [ ] It works with the network unplugged.
+
 ## Afterwards
 
 If 2 and 3 pass, the tools lose their *experimental* mark. *Delete originals*
-follows when 5 and 6 pass, too. The audio tools lose theirs when 8 passes.
+follows when 5 and 6 pass, too. The audio tools lose theirs when 8 passes,
+Proton Pass export when 9 passes.

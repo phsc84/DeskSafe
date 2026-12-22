@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,11 +27,11 @@ type problem struct {
 
 // renameResult answers a rename or undo.
 type renameResult struct {
-	Renamed int       `json:"renamed"`
-	Failed  []problem `json:"failed"`
-	Items   []file    `json:"items"` // every Rename item whose name or folder changed
-	Undo    bool      `json:"undo"`  // the result can be undone (RN-10)
-	Millis  int64     `json:"ms"`
+	Renamed int          `json:"renamed"`
+	Failed  []problem    `json:"failed"`
+	Items   []renameItem `json:"items"` // every Rename item whose name or folder changed
+	Undo    bool         `json:"undo"`  // the result can be undone (RN-10)
+	Millis  int64        `json:"ms"`
 }
 
 func ms(t time.Time) int64 {
@@ -65,14 +66,14 @@ func (s *Server) handleRenameAdd(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"cancelled": true})
 		return
 	}
-	items, left := []file{}, rename.MaxItems
+	items, left := []renameItem{}, rename.MaxItems
 	for _, p := range paths {
 		e, err := rename.Stat(p)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, filepath.Base(p)+" can't be read.")
 			return
 		}
-		items = append(items, s.renameItem(e, false))
+		items = append(items, s.addRename(e, false))
 		if !e.Dir {
 			continue
 		}
@@ -83,15 +84,15 @@ func (s *Server) handleRenameAdd(w http.ResponseWriter, r *http.Request) {
 		}
 		left -= len(inner)
 		for _, ie := range inner {
-			items = append(items, s.renameItem(ie, true))
+			items = append(items, s.addRename(ie, true))
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-// renameItem registers e as a Rename item, or refreshes it when its path
+// addRename registers e as a Rename item, or refreshes it when its path
 // was added before (an item is listed once, RN-1), and returns a copy.
-func (s *Server) renameItem(e rename.Entry, inner bool) file {
+func (s *Server) addRename(e rename.Entry, inner bool) renameItem {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	k := strings.ToLower(e.Path)
@@ -99,7 +100,7 @@ func (s *Server) renameItem(e rename.Entry, inner bool) file {
 	if ok {
 		f.Inner = f.Inner && inner // added directly at least once: not inner
 	} else {
-		f = &file{Handle: randomHex(16), path: e.Path, renamable: true, Inner: inner}
+		f = &renameItem{base: base{Handle: newHandle(), path: e.Path}, Inner: inner}
 		s.files[f.Handle] = f
 		s.renaming[k] = f
 	}
@@ -129,12 +130,12 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 	var ops []rename.Op
 	var handles []string
 	for _, it := range req.Items {
-		f, ok := s.lookup(it.Handle)
-		if !ok || !f.renamable {
+		f, ok := lookup[renameItem](s, it.Handle)
+		if !ok {
 			writeError(w, http.StatusBadRequest, "Unknown item.")
 			return
 		}
-		path := s.pathOf(f)
+		path := f.path
 		if it.Name == filepath.Base(path) {
 			continue
 		}
@@ -167,8 +168,8 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleRenameUndo gives the items of the last rename their previous
-// names (RN-10). Items that fail the checks are reported, the rest are
-// restored.
+// names (RN-10). Items that fail are reported and can be tried again; the
+// rest are restored.
 func (s *Server) handleRenameUndo(w http.ResponseWriter, r *http.Request) {
 	s.renameMu.Lock()
 	defer s.renameMu.Unlock()
@@ -187,11 +188,11 @@ func (s *Server) handleRenameUndo(w http.ResponseWriter, r *http.Request) {
 	var ops []rename.Op
 	var handles []string
 	for _, u := range last {
-		f, ok := s.lookup(u.handle)
+		f, ok := lookup[renameItem](s, u.handle)
 		if !ok {
 			continue
 		}
-		path := s.pathOf(f)
+		path := f.path
 		if filepath.Base(path) != u.name {
 			ops = append(ops, rename.Op{From: path, To: filepath.Join(filepath.Dir(path), u.name)})
 			handles = append(handles, u.handle)
@@ -209,13 +210,17 @@ func (s *Server) handleRenameUndo(w http.ResponseWriter, r *http.Request) {
 	}
 	res, _ := s.apply(okHandles, okOps)
 	res.Failed = append(res.Failed, failed...)
-	writeJSON(w, http.StatusOK, res)
-}
-
-func (s *Server) pathOf(f *file) string {
+	// What failed (e.g. a file in use) can be tried again.
+	again := map[string]bool{}
+	for _, p := range res.Failed {
+		again[p.Handle] = true
+	}
+	last = slices.DeleteFunc(last, func(u undoItem) bool { return !again[u.handle] })
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return f.path
+	s.undo = last
+	s.mu.Unlock()
+	res.Undo = len(last) > 0
+	writeJSON(w, http.StatusOK, res)
 }
 
 // apply executes ops, moves the handles of renamed items and of everything
@@ -224,9 +229,9 @@ func (s *Server) pathOf(f *file) string {
 func (s *Server) apply(handles []string, ops []rename.Op) (renameResult, []undoItem) {
 	start := time.Now()
 	errs := rename.Execute(ops)
-	res := renameResult{Failed: []problem{}, Items: []file{}}
+	res := renameResult{Failed: []problem{}, Items: []renameItem{}}
 	var undo []undoItem
-	changed := map[*file]bool{}
+	changed := map[*renameItem]bool{}
 	for _, i := range rename.Order(ops) { // the order Execute used, so folders move last
 		if errs[i] != nil {
 			res.Failed = append(res.Failed, problem{handles[i], errs[i].Error()})
@@ -238,9 +243,7 @@ func (s *Server) apply(handles []string, ops []rename.Op) (renameResult, []undoI
 	}
 	s.mu.Lock()
 	for f := range changed {
-		if f.renamable {
-			res.Items = append(res.Items, *f)
-		}
+		res.Items = append(res.Items, *f)
 	}
 	s.mu.Unlock()
 	res.Millis = time.Since(start).Milliseconds()
@@ -249,11 +252,12 @@ func (s *Server) apply(handles []string, ops []rename.Op) (renameResult, []undoI
 
 // repath points every handle at from, or inside it, to the same place
 // under to.
-func (s *Server) repath(from, to string, changed map[*file]bool) {
+func (s *Server) repath(from, to string, changed map[*renameItem]bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prefix := from + string(filepath.Separator)
-	for _, f := range s.files {
+	for _, x := range s.files {
+		f := x.common()
 		var p string
 		switch {
 		case f.path == from:
@@ -263,15 +267,15 @@ func (s *Server) repath(from, to string, changed map[*file]bool) {
 		default:
 			continue
 		}
-		if f.renamable {
+		if r, ok := x.(*renameItem); ok {
 			delete(s.renaming, strings.ToLower(f.path))
-			s.renaming[strings.ToLower(p)] = f
+			s.renaming[strings.ToLower(p)] = r
+			changed[r] = true
 		}
 		f.path, f.Name = p, filepath.Base(p)
 		if f.Folder != "" { // dropped files keep their empty folder (DND-2)
 			f.Folder = filepath.Dir(p)
 		}
-		changed[f] = true
 	}
 }
 

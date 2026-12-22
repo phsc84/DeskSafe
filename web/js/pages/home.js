@@ -44,7 +44,7 @@ export class HomePage {
   #card(t) {
     const a = document.createElement("a");
     a.className = "tool-card";
-    a.href = "#" + t.id;
+    a.href = t.href || "#" + t.id;
     a.dataset.tool = t.id;
     a.innerHTML = `<span class="glyph" aria-hidden="true"></span><span class="tool-name"></span><span class="tool-desc"></span>`;
     a.querySelector(".glyph").textContent = t.glyph;
@@ -101,5 +101,4 @@ export class HomePage {
 
   focus() { this.input.focus(); }
   update() {}
-  drop() { this.result.error(S.dropOnHome); } // DB-4
 }

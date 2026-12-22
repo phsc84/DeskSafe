@@ -202,6 +202,40 @@ func TestUndo(t *testing.T) {
 	}
 }
 
+// Undo holds the only copy of the old tags: what can't be restored now, or
+// isn't reached before a cancel, must stay restorable.
+func TestUndoCanBeRepeated(t *testing.T) {
+	dir := t.TempDir()
+	u := NewUndo(t.TempDir())
+	a, b := writeFile(t, dir, "a.mp3", mp3("Old a")), writeFile(t, dir, "b.mp3", mp3("Old b"))
+	for _, p := range []string{a, b} {
+		if _, err := Apply(t.Context(), p, setTitle("New"), false, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	away := a + ".away" // as with a drive that is gone for a moment
+	if err := os.Rename(a, away); err != nil {
+		t.Fatal(err)
+	}
+	if res := u.Restore(t.Context(), nil); len(res) != 2 || res[0].Err == nil || res[1].Err != nil {
+		t.Fatalf("%+v", res)
+	}
+	if err := os.Rename(away, a); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if res := u.Restore(ctx, nil); len(res) != 0 || u.Len() != 1 {
+		t.Fatalf("cancelled: %+v, %d left", res, u.Len())
+	}
+	if res := u.Restore(t.Context(), nil); len(res) != 1 || res[0].Err != nil || u.Len() != 0 {
+		t.Fatalf("%+v, %d left", res, u.Len())
+	}
+	if got, _ := os.ReadFile(a); !bytes.Equal(got, mp3("Old a")) {
+		t.Error("a.mp3 not restored byte for byte")
+	}
+}
+
 func TestList(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "a.mp3", nil)

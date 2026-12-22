@@ -12,21 +12,26 @@ import (
 // replaced (overwriting was confirmed in the Save dialog). The input files
 // are never touched.
 func WriteAtomic(dst string, write func(tmp string) error) error {
-	f, err := os.CreateTemp(filepath.Dir(dst), TempPattern)
+	f, err := CreateTemp(filepath.Dir(dst))
 	if err != nil {
 		return err
 	}
 	tmp := f.Name()
 	f.Close()
 
+	done := false
+	defer func() { // also when write panics
+		if !done {
+			os.Remove(tmp)
+		}
+	}()
 	if err := write(tmp); err != nil {
-		os.Remove(tmp)
 		return err
 	}
 	if err := os.Rename(tmp, dst); err != nil {
-		os.Remove(tmp)
 		return err
 	}
+	done = true
 	return nil
 }
 
@@ -36,12 +41,18 @@ func SiblingName(path, suffix string) string {
 	return strings.TrimSuffix(path, ext) + "-" + suffix + ext
 }
 
-// SameFile reports whether a and b refer to the same path.
+// SameFile reports whether a and b are the same file: the same path, or two
+// ways to one file (a mapped drive and its network path, a hard link).
 func SameFile(a, b string) bool {
 	aa, err1 := filepath.Abs(a)
 	bb, err2 := filepath.Abs(b)
 	if err1 != nil || err2 != nil {
 		return a == b
 	}
-	return strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb))
+	if strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb)) {
+		return true
+	}
+	x, err1 := os.Stat(aa)
+	y, err2 := os.Stat(bb)
+	return err1 == nil && err2 == nil && os.SameFile(x, y)
 }

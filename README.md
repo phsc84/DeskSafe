@@ -20,8 +20,8 @@ one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
 | Page | What it does |
 |---|---|
 | **Merge** | Combine PDFs: add files (or drop them on the window), set the order, merge. |
-| **Sort and delete pages** | Open a PDF, move pages (up, down, top, bottom), reverse, delete, then *Save as…*. Nothing is written until you save. |
-| **Compress** | Make a PDF smaller: lossless optimization, or JPEG re-encoding (medium/high). |
+| **Edit pages** | Open a PDF, move, rotate, reverse or delete pages, then *Save as…*, or save only the selected pages. Bookmarks, attachments and forms stay; nothing of a deleted page remains in the file. Nothing is written until you save. |
+| **Compress** | Make one or several PDFs smaller: lossless optimization, or JPEG re-encoding (medium/high). |
 | **Archive (PDF/A)** *(experimental)* | Convert a PDF, or a whole folder of them, to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Hidden until its tests are done: start with `-experimental` or set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
 
 ### Images *(experimental)*
@@ -44,7 +44,7 @@ HEVC tiles decoded by libde265 as WebAssembly.
 ### Previews
 
 The image pages can show their files as thumbnails instead of a list, and
-with `-experimental` so can **Sort and delete pages** and **Merge**: drag
+with `-experimental` so can **Edit pages** and **Merge**: drag
 pages into order, press `Enter` for a large view. PDF pages are drawn by the
 embedded Ghostscript inside its sandbox. Nothing is stored on disk. Details:
 [docs/SPEC-preview.md](docs/SPEC-preview.md).
@@ -73,10 +73,29 @@ confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
 - Native Open and Save dialogs; the PDF tools never modify originals, results are
   written atomically, *Show in Explorer* after each job. Rename changes names in
   place, after the preview.
-- Drag and drop: PDFs dropped on the window go to the shown PDF page (Rename needs the dialogs: browsers don't reveal where dropped files are).
+- Drag and drop: files dropped on the start page ask for the tool; PDFs dropped on the window go to the shown PDF page (Rename needs the dialogs: browsers don't reveal where dropped files are).
 - Keyboard: `Alt+0` all tools, `Alt+1`–`Alt+9` tools, `/` search, `Ctrl+O` open/add, `Ctrl+S` primary
-  action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
+  action, `Ctrl+Z`/`Ctrl+Y` undo and redo in Merge and Edit pages, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
   `Alt` + underlined letter for every button.
+
+### Passwords *(experimental)*
+
+Hidden until tested with a real export: start with `-experimental`.
+Details: [docs/SPEC-passwords.md](docs/SPEC-passwords.md).
+
+| Page | What it does |
+|---|---|
+| **Proton Pass export** | Read an encrypted Proton Pass export offline, for when Proton can't be reached: search, details, reveal and copy single secrets, current 2FA codes. Read-only. |
+
+Make the export in Proton Pass's settings, encrypted with a passphrase;
+unencrypted exports are refused. The file is decrypted in the window; `DeskSafe.exe`
+never gets the passphrase or anything decrypted, and nothing decrypted is
+written to disk. A copied secret is cleared from the clipboard after 30 s, and
+the page locks itself after 5 minutes without input. What this can't protect
+against: malware on this PC, people or programs looking at the screen, and
+Windows clipboard history (Win+V), which keeps a copy if it is switched on.
+Memory can't be wiped reliably, so parts may reach the page file. Keep the
+passphrase somewhere that doesn't need Proton Pass.
 
 ### Audio *(experimental)*
 
@@ -86,12 +105,13 @@ Details: [docs/SPEC-audio.md](docs/SPEC-audio.md).
 | Page | What it does |
 |---|---|
 | **Clean up tags** | Tidy the tags of MP3 and FLAC files, as foobar2000 does: trim spaces, remove empty and repeated values, standard field names, split track numbers, remove chosen fields, pictures or binary frames; choose the tag types (ID3v2.3 or 2.4, APEv2, ID3v1; ID3 and APE inside FLAC are removed); smallest file without padding. A preview shows every change first. |
+| **ReplayGain** | Measure each file's loudness (EBU R 128) and write track gain and peak; or remove them. |
+| **Edit tags** | Change fields and cover of one or many files at once, number tracks. |
 
 The audio tools change the files themselves, but never the audio: each file is
 written anew next to the original, read back and checked (same audio bytes,
 the intended tags) before it replaces it, keeping its creation date and
 attributes. **Undo** puts the files of the last run back byte for byte.
-ReplayGain and a tag editor follow.
 
 
 **Compression levels**
@@ -132,6 +152,8 @@ Development on any platform (native dialogs are Windows-only):
 ```
 go test -race ./...
 node --test web/test/*.test.mjs      # optional, needs Node
+cd web/e2e; npm ci; npm test         # optional, needs Node and Chrome
+go run ./cmd/passview/build           # once: the password viewer, embedded by the next build
 go run ./cmd/desksafe -no-browser    # prints the URL to open
 go run ./cmd/desksafe -experimental  # also shows tools that aren't released yet
 go run ./cmd/desksafe -experimental-delete  # and Delete originals in folder runs
@@ -214,13 +236,18 @@ checks converted files for the most important PDF/A requirements, but it is
 not a certified validator. If you need proof of conformance, check the file
 with [veraPDF](https://verapdf.org).
 
-For reading HEIC pictures from the iPhone (coming), DeskSafe includes
+For reading HEIC pictures from the iPhone, DeskSafe includes
 libde265 (LGPL-3.0), compiled to WebAssembly from
 [phsc84/wazero-libde265](https://github.com/phsc84/wazero-libde265). HEIC
 pictures use the HEVC (H.265) codec, which may be covered by patents in some
 countries. DeskSafe is free, non-commercial software and does not grant any
 patent licence. Whether you need one depends on where you live and how you
 use the software; that is your responsibility.
+
+For measuring loudness, DeskSafe includes the decoders libFLAC (BSD) and
+mpg123 (LGPL-2.1), compiled to WebAssembly from
+[phsc84/wazero-libflac](https://github.com/phsc84/wazero-libflac) and
+[phsc84/wazero-mpg123](https://github.com/phsc84/wazero-mpg123).
 
 Security fixes in the included libraries are shipped in a new DeskSafe
 release as soon as they are available. Please use the latest release.

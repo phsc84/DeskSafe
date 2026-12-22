@@ -29,14 +29,14 @@ func TestOperations(t *testing.T) {
 		t.Errorf("merge: %d pages, want 10", n)
 	}
 
-	if err := Rearrange(ctx, fivePages, out("re.pdf"), []int{5, 1, 3}); err != nil {
+	if _, err := Rearrange(ctx, fivePages, out("re.pdf"), []PageEdit{{Page: 5}, {Page: 1}, {Page: 3}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := pages(t, out("re.pdf")); n != 3 {
 		t.Errorf("rearrange: %d pages, want 3", n)
 	}
-	for _, bad := range [][]int{{}, {1, 1}, {6}, {0}} {
-		if err := Rearrange(ctx, fivePages, out("bad.pdf"), bad); err == nil {
+	for _, bad := range [][]PageEdit{{}, {{Page: 1}, {Page: 1}}, {{Page: 6}}, {{Page: 0}}, {{Page: 1, Rotate: 45}}} {
+		if _, err := Rearrange(ctx, fivePages, out("bad.pdf"), bad); err == nil {
 			t.Errorf("rearrange %v: expected error", bad)
 		}
 	}
@@ -68,7 +68,7 @@ func TestNoHiddenCompression(t *testing.T) {
 	if err := Merge(ctx, []string{photo, photo}, optimized, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := Rearrange(ctx, fivePages, re, []int{2, 1}); err != nil {
+	if _, err := Rearrange(ctx, fivePages, re, []PageEdit{{Page: 2}, {Page: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, min := size(merged), in.Size()*19/10; got < min {
@@ -94,7 +94,7 @@ func TestNoHiddenCompression(t *testing.T) {
 func TestCompress(t *testing.T) {
 	for _, lv := range []Level{Lossless, Medium, High} {
 		o := filepath.Join(t.TempDir(), "c.pdf")
-		st, err := Compress(t.Context(), "testdata/photo.pdf", o, lv)
+		st, err := Compress(t.Context(), "testdata/photo.pdf", o, lv, nil)
 		if err != nil {
 			t.Fatalf("level %d: %v", lv, err)
 		}

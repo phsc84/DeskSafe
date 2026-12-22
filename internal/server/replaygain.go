@@ -49,12 +49,12 @@ func (s *Server) replayGain(w http.ResponseWriter, r *http.Request, remove bool)
 		return
 	}
 	tags := s.tagOptions()
-	undo := s.newUndo("replaygain", files)
+	var undo *audio.Undo
 	tool := "replaygain"
 	if remove {
 		tool = "replaygain-remove"
 	}
-	s.audioJob(w, tool, files, func(ctx context.Context, f *file) audioRow {
+	s.audioJob(w, tool, files, func() { undo = s.newUndo("replaygain", files) }, func(ctx context.Context, f audioFile) audioRow {
 		if remove {
 			return removeRow(ctx, f, tags, req.KeepModTime, undo)
 		}
@@ -64,7 +64,7 @@ func (s *Server) replayGain(w http.ResponseWriter, r *http.Request, remove bool)
 	})
 }
 
-func gainRow(ctx context.Context, f *file, tags audio.TagOptions, req replayGainRequest, undo *audio.Undo) audioRow {
+func gainRow(ctx context.Context, f audioFile, tags audio.TagOptions, req replayGainRequest, undo *audio.Undo) audioRow {
 	var gr audio.GainResult
 	res, err := audio.Apply(ctx, f.path, audio.ScanAndWrite(tags, req.Options.SkipExisting, &gr), req.KeepModTime, undo)
 	row := audioRow{Handle: f.Handle, Changed: res.Changed, Before: res.Before, After: res.After}
@@ -91,7 +91,7 @@ func gainRow(ctx context.Context, f *file, tags audio.TagOptions, req replayGain
 	return row
 }
 
-func removeRow(ctx context.Context, f *file, tags audio.TagOptions, keepModTime bool, undo *audio.Undo) audioRow {
+func removeRow(ctx context.Context, f audioFile, tags audio.TagOptions, keepModTime bool, undo *audio.Undo) audioRow {
 	var removed []string
 	res, err := audio.Apply(ctx, f.path, audio.RemoveGain(tags, &removed), keepModTime, undo)
 	row := audioRow{Handle: f.Handle, Changed: res.Changed, Before: res.Before, After: res.After}
