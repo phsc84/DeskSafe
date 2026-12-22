@@ -7,6 +7,10 @@ updates:
     allow:
       # Allow both direct and indirect updates for all packages.
       - dependency-type: "all"
+  - package-ecosystem: npm # the browser tests only
+    directory: "/web/e2e"
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

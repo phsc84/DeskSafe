@@ -27,5 +27,8 @@ Copy-Item third_party\ghostscript\LICENSE dist\licenses\Ghostscript-AGPL-3.0.txt
 Copy-Item third_party\libde265\COPYING.LESSER dist\licenses\libde265-LGPL-3.0.txt
 Copy-Item third_party\libflac\COPYING dist\licenses\libFLAC-BSD-3-Clause.txt
 Copy-Item third_party\mpg123\COPYING dist\licenses\mpg123-LGPL-2.1.txt
+# The texts of the Go modules, as built
+go run ./cmd/licences dist\licenses\Go-modules.txt
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 Get-ChildItem dist\*.exe | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}

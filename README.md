@@ -152,6 +152,7 @@ Development on any platform (native dialogs are Windows-only):
 ```
 go test -race ./...
 node --test web/test/*.test.mjs      # optional, needs Node
+cd web/e2e; npm ci; npm test         # optional, needs Node and Chrome
 go run ./cmd/passview/build           # once: the password viewer, embedded by the next build
 go run ./cmd/desksafe -no-browser    # prints the URL to open
 go run ./cmd/desksafe -experimental  # also shows tools that aren't released yet

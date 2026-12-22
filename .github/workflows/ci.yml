@@ -30,6 +30,7 @@ jobs:
       - run: go test -race -count=1 ./...
       - name: Fuzz the HEIF reader briefly (SPEC-images HS-4)
         run: go test -run '^$' -fuzz FuzzParse -fuzztime 60s ./internal/heif
+      - run: go test -run '^$' -fuzz FuzzIsHEIF -fuzztime 20s ./internal/heif
       - name: Fuzz the audio tag reader briefly (SPEC-audio section 12)
         run: go test -run '^$' -fuzz FuzzRead -fuzztime 60s ./internal/audiotag
       - name: Fuzz the Proton Pass export reader briefly (SPEC-passwords PC-1)
@@ -38,6 +39,25 @@ jobs:
         with:
           node-version: "22"
       - run: node --test web/test/*.test.mjs
+      - name: The interface in Chrome (web/e2e)
+        working-directory: web/e2e
+        run: npm ci && npm test
+
+  # On its own, so that a new entry in the database doesn't hide other results.
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Known vulnerabilities in what DeskSafe calls (SPEC-passwords PW-6)
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: The same for the password viewer
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./cmd/passview
+        env:
+          GOOS: js
+          GOARCH: wasm
 
   windows:
     runs-on: windows-latest

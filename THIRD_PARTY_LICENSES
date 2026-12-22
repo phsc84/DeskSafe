@@ -3,7 +3,8 @@ Third-party code in DeskSafe
 
 DeskSafe is licensed under the GNU General Public License v3.0 (LICENSE).
 It includes the following third-party code. Licence texts that aren't
-reproduced here are in the files named.
+reproduced here are in the files named; those of all Go modules, as built, in
+licenses/Go-modules.txt of a release (made by cmd/licences).
 
 
 Ghostscript 10.08.0 (compiled to WebAssembly)

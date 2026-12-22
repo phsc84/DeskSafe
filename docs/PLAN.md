@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | 2026-12-14: phases 0, 2 and 3 done. Next: phase 1, the tests with real files, in one go: [TEST-CHECKLIST.md](TEST-CHECKLIST.md). |
+| Status | 2026-12-22: phases 0, 2, 3 and 5 done. Next: phase 1, the tests with real files, in one go: [TEST-CHECKLIST.md](TEST-CHECKLIST.md). |
 | Covers | [SPEC-audio](SPEC-audio.md) (phase 4, specified 2026-12-20), [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
 
 ## State of the specs (2026-12-10)
@@ -67,3 +67,38 @@ Order agreed with the user (SPEC-audio decision 1); details in SPEC-audio sectio
 | 3 | FP-3 naming: the PDF/A output is written as `<name>-pdfa.pdf`, verified, the original deleted, then renamed to `<name>.pdf`. A crash in between leaves `<name>-pdfa.pdf`, which FR-7 recognises as already converted (a temporary name would be ignored by the scan, FR-2). |
 | 4 | SPEC-folders gets a package table: `internal/folderrun` (scan, run engine, report), `internal/recycle` (Recycle Bin, Windows; stub elsewhere). |
 | 5 | The FR-12 confirmation for PDF/A folders states that PDF/A converts one file at a time and can take hours for large folders. |
+
+## Phase 5: review of December 2026
+
+A review of the whole code led to fixes and to a work list, whose rules are now
+in the specs below. Comments and tests still name its IDs.
+
+| IDs | What | Now in |
+|---|---|---|
+| PE-1 to PE-8 | Edit pages keeps the document and leaves nothing of deleted pages; rotate, save selection | SPEC-pdf "Page editing", SPEC-webui 6.2 |
+| UX-1, UX-2 | Undo and redo; no changes lost | SPEC-webui UI-10a, UI-10b |
+| UX-3 | Drop on the start page | DB-4 |
+| UX-4 | Open, Use in… | UI-5a |
+| UX-5 | Options remembered | AR-9 |
+| UX-6 | Cancel, progress of Compress | UI-5b, CP-6 |
+| UX-7 | Several PDFs in Compress | CP-1 to CP-5 |
+| UX-8 | Alt+digit belongs to the tool | UI-3 |
+| WN-1, WN-2 | Dialogs and icon with several windows | DLG-2, AR-2 |
+| WN-3 | Every job keeps the PC awake | API-2 |
+| WN-4 | Leftovers of a crash | DLG-2a |
+| WN-5 | Checks on Windows | TEST-CHECKLIST 7, 7a |
+| AC-1 to AC-4 | One batch engine, jobs with a reporter, handles by kind, files released | API-2, API-5, UP-4, section 7 |
+| AC-6 | `govulncheck`, fuzzing, browser tests in CI | section 9 |
+| AC-7 | Licence texts of the Go modules in a release | THIRD_PARTY_LICENSES |
+
+Decided: remove the structure tree when pages are deleted instead of pruning it
+(SPEC-pdf PE-2); no faster drawing of very long lists, as 1.6 s for 20,000 rows
+is enough.
+
+Open:
+
+- **AC-5** The Windows code shared with TidySafe and RestoreSafe (`internal/launch`,
+  the COM dialogs, the palette) is copied. A drift check that compares the copies
+  belongs in the repository repo-tools. New since the last copy: `launch.Window`,
+  `pickWindow` skipping branded windows, the dialogs' owner.
+- **AC-8** The repository is the source of the specs; the Claude project gets copies.
