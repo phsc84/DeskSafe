@@ -283,7 +283,7 @@ func (s *Server) handleCleanPreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Add files first.")
 		return
 	}
-	s.audioJob(w, "tagclean-preview", files, func(ctx context.Context, f *file) audioRow {
+	s.audioJob(w, "tagclean-preview", files, nil, func(ctx context.Context, f *file) audioRow {
 		row := audioRow{Handle: f.Handle}
 		af, err := readAudio(f.path)
 		if err != nil {
@@ -313,8 +313,8 @@ func (s *Server) handleClean(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Add files first.")
 		return
 	}
-	undo := s.newUndo("tagclean", files)
-	s.audioJob(w, "tagclean", files, func(ctx context.Context, f *file) audioRow {
+	var undo *audio.Undo
+	s.audioJob(w, "tagclean", files, func() { undo = s.newUndo("tagclean", files) }, func(ctx context.Context, f *file) audioRow {
 		var changes []string
 		res, err := audio.Apply(ctx, f.path, func(_ context.Context, _ io.ReaderAt, af *audiotag.File) (audiotag.Plan, bool, error) {
 			c := audio.Clean(af, req.Options)
@@ -408,18 +408,23 @@ func (s *Server) handleAudioUndo(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		j.Audio = rows
 		s.mu.Unlock()
-		return map[string]any{"restored": len(restored) - failed, "failed": failed}, ctx.Err()
+		return map[string]any{"restored": len(restored) - failed, "failed": failed, "undo": u.Len()}, ctx.Err()
 	})
 }
 
 // audioJob runs one function per file with up to four files at a time
 // (AU-11), with progress and per-file rows; finish may add to the result.
-func (s *Server) audioJob(w http.ResponseWriter, tool string, files []*file, one func(context.Context, *file) audioRow, finish func(map[string]any)) {
+// begin, if any, runs first, once the job has really started: a refused one
+// (API-1) must not cost the last run's Undo.
+func (s *Server) audioJob(w http.ResponseWriter, tool string, files []*file, begin func(), one func(context.Context, *file) audioRow, finish func(map[string]any)) {
 	var j *job
 	s.start(w, tool, nil, func(started *job) {
 		j = started
 		j.Progress = &folderrun.Progress{Total: len(files)}
 	}, func(ctx context.Context) (map[string]any, error) {
+		if begin != nil {
+			begin()
+		}
 		rows := make([]audioRow, len(files))
 		var stopKeepingAwake func()
 		if tool != "tagclean-preview" {

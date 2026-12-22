@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -167,8 +168,8 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleRenameUndo gives the items of the last rename their previous
-// names (RN-10). Items that fail the checks are reported, the rest are
-// restored.
+// names (RN-10). Items that fail are reported and can be tried again; the
+// rest are restored.
 func (s *Server) handleRenameUndo(w http.ResponseWriter, r *http.Request) {
 	s.renameMu.Lock()
 	defer s.renameMu.Unlock()
@@ -209,6 +210,16 @@ func (s *Server) handleRenameUndo(w http.ResponseWriter, r *http.Request) {
 	}
 	res, _ := s.apply(okHandles, okOps)
 	res.Failed = append(res.Failed, failed...)
+	// What failed (e.g. a file in use) can be tried again.
+	again := map[string]bool{}
+	for _, p := range res.Failed {
+		again[p.Handle] = true
+	}
+	last = slices.DeleteFunc(last, func(u undoItem) bool { return !again[u.handle] })
+	s.mu.Lock()
+	s.undo = last
+	s.mu.Unlock()
+	res.Undo = len(last) > 0
 	writeJSON(w, http.StatusOK, res)
 }
 

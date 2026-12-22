@@ -255,7 +255,7 @@ export class AudioPage extends Page {
         (j) => { const p = j.progress; if (p) this.result.progress(p.done / p.total, S.runUndoAudio(p.done, p.total)); },
         { path: "audio/undo" });
       const res = job.result || {};
-      this.undoCount = 0;
+      this.undoCount = res.undo || 0; // what couldn't be restored can be tried again
       await this.refresh(this.files);
       const tip = this.failedTip((job.audio || []).filter((r) => r.error));
       if (res.failed) this.result.error(S.undoneAudio(res.restored) + S.doneAudioFailed(res.failed), tip);

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/phsc84/desksafe/internal/audiotag"
@@ -130,8 +131,10 @@ type Restored struct {
 
 // Restore writes every saved file back as it was before the run, through
 // the same steps as Apply; progress is called after each file. Files
-// changed by others since are skipped with ErrChanged. Afterwards Undo is
-// empty.
+// changed by others since are skipped and forgotten. Files that couldn't be
+// restored for another reason (in use, drive gone) and those not reached
+// before a cancel stay, so that Restore can be called again: this is the
+// only copy of their old metadata.
 func (u *Undo) Restore(ctx context.Context, progress func(done, total int)) []Restored {
 	u.mu.Lock()
 	var list []*undoEntry
@@ -146,19 +149,33 @@ func (u *Undo) Restore(ctx context.Context, progress func(done, total int)) []Re
 		if ctx.Err() != nil {
 			break
 		}
-		out = append(out, Restored{Path: e.path, Err: describe(restore(ctx, e))})
+		err := restore(ctx, e)
+		if err == nil || errors.Is(err, errChangedSince) {
+			u.forget(e)
+		}
+		out = append(out, Restored{Path: e.path, Err: describe(err)})
 		if progress != nil {
 			progress(i+1, len(list))
 		}
 	}
-	u.Clear()
 	return out
 }
+
+// forget removes one file and its saved data.
+func (u *Undo) forget(e *undoEntry) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	os.Remove(e.data)
+	delete(u.entries, e.path)
+	u.order = slices.DeleteFunc(u.order, func(p string) bool { return p == e.path })
+}
+
+var errChangedSince = errors.New("changed by another program since the run; left as it is")
 
 func restore(ctx context.Context, e *undoEntry) error {
 	if err := sameAsBefore(e.path, e.after); err != nil {
 		if errors.Is(err, ErrChanged) {
-			return errors.New("changed by another program since the run; left as it is")
+			return errChangedSince
 		}
 		return err
 	}

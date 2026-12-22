@@ -323,8 +323,8 @@ func (s *Server) handleAudioSave(w http.ResponseWriter, r *http.Request) {
 		index[f] = i
 	}
 	tags := s.tagOptions()
-	undo := s.newUndo("tags", files)
-	s.audioJob(w, "tags", files, func(ctx context.Context, f *file) audioRow {
+	var undo *audio.Undo
+	s.audioJob(w, "tags", files, func() { undo = s.newUndo("tags", files) }, func(ctx context.Context, f *file) audioRow {
 		res, err := audio.Apply(ctx, f.path, audio.EditTags(edits[index[f]], tags), req.KeepModTime, undo)
 		row := audioRow{Handle: f.Handle, Changed: res.Changed, Before: res.Before, After: res.After}
 		if err != nil {

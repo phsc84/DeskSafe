@@ -125,6 +125,31 @@ func TestRenameFlow(t *testing.T) { // RN-1, RN-9, RN-10
 	}
 }
 
+// RN-10: an item that couldn't get its old name back can be tried again.
+func TestRenameUndoAgain(t *testing.T) {
+	f := newFixture(t)
+	a := filepath.Join(f.dir, "a.txt")
+	os.WriteFile(a, []byte("a"), 0o644)
+	f.dlg.open = [][]string{{a}}
+	it := decode[struct{ Items []file }](t, f.do("POST", "/api/rename/add", map[string]any{})).Items[0]
+	if w := f.do("POST", "/api/rename", map[string]any{"items": []map[string]string{{"handle": it.Handle, "name": "b.txt"}}}); w.Code != 200 {
+		t.Fatal(w.Code, w.Body)
+	}
+	os.WriteFile(a, []byte("other"), 0o644) // the old name is in the way
+	res := decode[renameResult](t, f.do("POST", "/api/rename/undo", nil))
+	if res.Renamed != 0 || len(res.Failed) != 1 || !res.Undo {
+		t.Fatalf("%+v", res)
+	}
+	os.Remove(a)
+	res = decode[renameResult](t, f.do("POST", "/api/rename/undo", nil))
+	if res.Renamed != 1 || res.Undo {
+		t.Fatalf("again: %+v", res)
+	}
+	if b, _ := os.ReadFile(a); string(b) != "a" {
+		t.Errorf("a.txt: %q", b)
+	}
+}
+
 func TestRenameAddLimitAndCancel(t *testing.T) {
 	f := newFixture(t)
 	f.dlg.open = append(f.dlg.open, nil)

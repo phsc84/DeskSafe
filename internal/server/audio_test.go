@@ -130,6 +130,17 @@ func TestAudioCleanFlow(t *testing.T) {
 		t.Errorf("refreshed item %+v", it)
 	}
 
+	// A run refused because another job runs keeps the last one's Undo.
+	f.s.mu.Lock()
+	f.s.job.State = stateRunning
+	f.s.mu.Unlock()
+	if w := f.do("POST", "/api/audio/clean", map[string]any{"handles": handles, "options": clean}); w.Code != 409 {
+		t.Errorf("run during a job: %d, want 409", w.Code)
+	}
+	f.s.mu.Lock()
+	f.s.job.State = stateDone
+	f.s.mu.Unlock()
+
 	// Undo restores byte for byte.
 	w = f.do("POST", "/api/audio/undo", map[string]any{"tool": "tagclean"})
 	j = f.wait(decode[job](t, w).ID)

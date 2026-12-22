@@ -49,12 +49,12 @@ func (s *Server) replayGain(w http.ResponseWriter, r *http.Request, remove bool)
 		return
 	}
 	tags := s.tagOptions()
-	undo := s.newUndo("replaygain", files)
+	var undo *audio.Undo
 	tool := "replaygain"
 	if remove {
 		tool = "replaygain-remove"
 	}
-	s.audioJob(w, tool, files, func(ctx context.Context, f *file) audioRow {
+	s.audioJob(w, tool, files, func() { undo = s.newUndo("replaygain", files) }, func(ctx context.Context, f *file) audioRow {
 		if remove {
 			return removeRow(ctx, f, tags, req.KeepModTime, undo)
 		}
