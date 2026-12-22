@@ -84,8 +84,8 @@ type Server struct {
 	files    map[string]*file
 	job      *job
 	jobs     map[string]*job
-	lastSeen time.Time
-	byeAt    time.Time
+	quiet    time.Duration    // running time since the last sign of the page
+	left     bool             // the page said goodbye and hasn't come back
 	renaming map[string]*file // items added for Rename, by lowercase path (RN-1)
 	undo     []undoItem       // the last rename (RN-10)
 	renameMu sync.Mutex       // one rename or undo at a time
@@ -142,7 +142,6 @@ func New(opts Options) (*Server, error) {
 		jobs:     map[string]*job{},
 		renaming: map[string]*file{},
 		audio:    audioState{files: map[string]*file{}, undo: map[string]*audio.Undo{}, tags: tagsFromSettings(opts.AudioTags)},
-		lastSeen: time.Now(),
 		done:     make(chan struct{}),
 	}
 	s.preview = preview.New(s.busy)
@@ -190,22 +189,47 @@ func (s *Server) cleanup() { os.RemoveAll(s.tempDir) }
 func (s *Server) watch() {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
+	last, touched := time.Now(), time.Now()
 	for {
 		select {
 		case <-s.done:
 			return
-		case now := <-t.C:
-			s.mu.Lock()
-			running := s.job != nil && s.job.State == stateRunning
-			gone := !s.byeAt.IsZero() && now.Sub(s.byeAt) > s.opts.ByeGrace && !s.lastSeen.After(s.byeAt)
-			idle := now.Sub(s.lastSeen) > s.opts.IdleTimeout
-			s.mu.Unlock()
-			if !running && (gone || idle) {
+		case <-t.C:
+			now := time.Now()
+			if s.tick(now.Sub(last)) {
 				s.stop()
 				return
 			}
+			last = now
+			if now.Sub(touched) > touchEvery {
+				touched = now
+				os.Chtimes(s.tempDir, now, now) //nolint:errcheck // DND-3: still in use, not stale
+			}
 		}
 	}
+}
+
+const (
+	// maxTick is the most one tick adds to the quiet time. Go's clock on
+	// Windows goes on while the PC sleeps; the page can't send a ping then,
+	// so waking up must not look like minutes without one.
+	maxTick = 5 * time.Second
+	// touchEvery keeps the temp folder from looking stale to an instance
+	// started later (removeStaleTempDirs, 24 h).
+	touchEvery = time.Hour
+)
+
+// tick adds the time since the last tick and reports whether the page has
+// gone.
+func (s *Server) tick(since time.Duration) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.job != nil && s.job.State == stateRunning {
+		s.quiet = 0
+		return false
+	}
+	s.quiet += min(since, maxTick)
+	return s.left && s.quiet > s.opts.ByeGrace || s.quiet > s.opts.IdleTimeout
 }
 
 // --- HTTP -----------------------------------------------------------------------
@@ -268,7 +292,11 @@ func (s *Server) Handler() http.Handler {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
-			s.seen()
+			// The window's place is reported once more while the page goes, and
+			// may arrive after its goodbye.
+			if r.URL.Path != "/api/window" {
+				s.seen()
+			}
 			// net/http would catch a panic, too, but by closing the connection,
 			// which looks to the page as if DeskSafe had ended.
 			if err := guard.Call(func() error { api.ServeHTTP(w, r); return nil }); err != nil {
@@ -294,13 +322,13 @@ const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 
 func (s *Server) seen() {
 	s.mu.Lock()
-	s.lastSeen = time.Now()
+	s.quiet, s.left = 0, false
 	s.mu.Unlock()
 }
 
 func (s *Server) handleBye(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
-	s.byeAt = time.Now()
+	s.quiet, s.left = 0, true
 	s.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
 }

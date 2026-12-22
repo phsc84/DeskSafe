@@ -155,7 +155,6 @@ func (s *Server) start(w http.ResponseWriter, tool string, out *file, created fu
 			return
 		}
 		j.State, j.Result = stateDone, result
-		s.lastSeen = time.Now() // a long job keeps the window's claim alive
 	}()
 	writeJSON(w, http.StatusAccepted, started)
 }
