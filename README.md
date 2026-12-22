@@ -86,12 +86,13 @@ Details: [docs/SPEC-audio.md](docs/SPEC-audio.md).
 | Page | What it does |
 |---|---|
 | **Clean up tags** | Tidy the tags of MP3 and FLAC files, as foobar2000 does: trim spaces, remove empty and repeated values, standard field names, split track numbers, remove chosen fields, pictures or binary frames; choose the tag types (ID3v2.3 or 2.4, APEv2, ID3v1; ID3 and APE inside FLAC are removed); smallest file without padding. A preview shows every change first. |
+| **ReplayGain** | Measure each file's loudness (EBU R 128) and write track gain and peak; or remove them. |
+| **Edit tags** | Change fields and cover of one or many files at once, number tracks. |
 
 The audio tools change the files themselves, but never the audio: each file is
 written anew next to the original, read back and checked (same audio bytes,
 the intended tags) before it replaces it, keeping its creation date and
 attributes. **Undo** puts the files of the last run back byte for byte.
-ReplayGain and a tag editor follow.
 
 
 **Compression levels**
@@ -214,13 +215,18 @@ checks converted files for the most important PDF/A requirements, but it is
 not a certified validator. If you need proof of conformance, check the file
 with [veraPDF](https://verapdf.org).
 
-For reading HEIC pictures from the iPhone (coming), DeskSafe includes
+For reading HEIC pictures from the iPhone, DeskSafe includes
 libde265 (LGPL-3.0), compiled to WebAssembly from
 [phsc84/wazero-libde265](https://github.com/phsc84/wazero-libde265). HEIC
 pictures use the HEVC (H.265) codec, which may be covered by patents in some
 countries. DeskSafe is free, non-commercial software and does not grant any
 patent licence. Whether you need one depends on where you live and how you
 use the software; that is your responsibility.
+
+For measuring loudness, DeskSafe includes the decoders libFLAC (BSD) and
+mpg123 (LGPL-2.1), compiled to WebAssembly from
+[phsc84/wazero-libflac](https://github.com/phsc84/wazero-libflac) and
+[phsc84/wazero-mpg123](https://github.com/phsc84/wazero-mpg123).
 
 Security fixes in the included libraries are shipped in a new DeskSafe
 release as soon as they are available. Please use the latest release.
