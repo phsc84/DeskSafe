@@ -12,6 +12,8 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+
+	"github.com/phsc84/desksafe/internal/guard"
 )
 
 // Level controls how aggressively Compress works.
@@ -50,6 +52,9 @@ func ParseLevel(s string) (Level, error) {
 	}
 	return 0, fmt.Errorf("unknown level %q (lossless|medium|high)", s)
 }
+
+// maxPixels is the largest picture that is re-encoded (as SPEC-images IM-9).
+const maxPixels = 100_000_000
 
 // CompressStats reports what Compress did.
 type CompressStats struct {
@@ -107,7 +112,8 @@ func recompressJPEGs(ctx *model.Context, quality, maxDim int) CompressStats {
 		go func() {
 			defer wg.Done()
 			for j := range queue {
-				j.done = recompressOne(&j.sd, quality, maxDim)
+				// A picture that can't be processed stays as it is.
+				guard.Call(func() error { j.done = recompressOne(&j.sd, quality, maxDim); return nil }) //nolint:errcheck
 			}
 		}()
 	}
@@ -163,6 +169,11 @@ func eligible(sd types.StreamDict) bool {
 func recompressOne(sd *types.StreamDict, quality, maxDim int) bool {
 	jpg, err := jpegBytes(sd)
 	if err != nil {
+		return false
+	}
+	// The decoder allocates what the header says, so a few damaged bytes could
+	// ask for gigabytes, once per CPU.
+	if c, err := jpeg.DecodeConfig(bytes.NewReader(jpg)); err != nil || int64(c.Width)*int64(c.Height) > maxPixels {
 		return false
 	}
 	img, err := jpeg.Decode(bytes.NewReader(jpg))

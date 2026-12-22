@@ -19,14 +19,19 @@ func WriteAtomic(dst string, write func(tmp string) error) error {
 	tmp := f.Name()
 	f.Close()
 
+	done := false
+	defer func() { // also when write panics
+		if !done {
+			os.Remove(tmp)
+		}
+	}()
 	if err := write(tmp); err != nil {
-		os.Remove(tmp)
 		return err
 	}
 	if err := os.Rename(tmp, dst); err != nil {
-		os.Remove(tmp)
 		return err
 	}
+	done = true
 	return nil
 }
 

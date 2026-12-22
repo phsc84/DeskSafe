@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -22,6 +23,7 @@ import (
 	"github.com/phsc84/desksafe/internal/audio"
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/folderrun"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/preview"
 	"github.com/phsc84/desksafe/internal/recycle"
 	"github.com/phsc84/desksafe/internal/settings"
@@ -267,7 +269,12 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			s.seen()
-			api.ServeHTTP(w, r)
+			// net/http would catch a panic, too, but by closing the connection,
+			// which looks to the page as if DeskSafe had ended.
+			if err := guard.Call(func() error { api.ServeHTTP(w, r); return nil }); err != nil {
+				log.Printf("%s %s: %v\n%s", r.Method, r.URL.Path, err, guard.Stack(err))
+				writeError(w, http.StatusInternalServerError, err.Error())
+			}
 			return
 		}
 		w.Header().Set("Content-Security-Policy", csp) // SEC-5

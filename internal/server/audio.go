@@ -19,6 +19,7 @@ import (
 	"github.com/phsc84/desksafe/internal/audio"
 	"github.com/phsc84/desksafe/internal/audiotag"
 	"github.com/phsc84/desksafe/internal/folderrun"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/recycle"
 	"github.com/phsc84/desksafe/internal/settings"
 )
@@ -203,7 +204,7 @@ func (s *Server) audioItem(e audio.Entry) file {
 	return item
 }
 
-func readAudio(path string) (*audiotag.File, error) {
+func readAudio(path string) (f *audiotag.File, err error) {
 	in, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -213,7 +214,9 @@ func readAudio(path string) (*audiotag.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	return audiotag.Read(in, fi.Size())
+	// Called from the goroutines of parallel, too.
+	err = guard.Call(func() (err error) { f, err = audiotag.Read(in, fi.Size()); return err })
+	return f, err
 }
 
 // describeAudio is the text of a failed row.
@@ -432,7 +435,9 @@ func (s *Server) audioJob(w http.ResponseWriter, tool string, files []*file, one
 		}
 		parallelCtx(ctx, len(files), func(i int) {
 			update(func() { p.Current = files[i].Name })
-			rows[i] = one(ctx, files[i])
+			if err := guard.Call(func() error { rows[i] = one(ctx, files[i]); return nil }); err != nil {
+				rows[i] = audioRow{Handle: files[i].Handle, Error: describeAudio(err)}
+			}
 			update(func() { p.Done++ })
 		})
 		if stopKeepingAwake != nil {

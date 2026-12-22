@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/heif"
 )
 
@@ -132,15 +133,17 @@ func processOne(ctx context.Context, it Item, o Options, names *fsutil.Names) (r
 		}
 		return r
 	}
-	p, err := Load(ctx, it.Path)
+	var out *Output // the decoded picture is gone before writing (IPERF-2)
+	err := guard.Call(func() error {
+		p, err := Load(ctx, it.Path)
+		if err == nil {
+			out, err = Process(p, o)
+		}
+		return err
+	})
 	if err != nil {
 		return fail(err)
 	}
-	out, err := Process(p, o)
-	if err != nil {
-		return fail(err)
-	}
-	p = nil // let the decoded picture go before writing (IPERF-2)
 	if err := ctx.Err(); err != nil {
 		return fail(err)
 	}

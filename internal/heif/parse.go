@@ -89,7 +89,14 @@ func IsHEIF(b []byte) bool {
 	if len(b) < 12 || string(b[4:8]) != "ftyp" {
 		return false
 	}
-	return hasHEICBrand(b[8:min(len(b), int(be32(b)))])
+	// Sizes 0 (to the end of the file) and 1 (a 64-bit size follows) and
+	// damaged ones below the header's 8 bytes: Parse decides, this only looks
+	// at the brands that are there.
+	end := len(b)
+	if size := be32(b); size >= 8 && uint64(size) < uint64(end) {
+		end = int(size)
+	}
+	return hasHEICBrand(b[8:end])
 }
 
 func hasHEICBrand(ftyp []byte) bool {

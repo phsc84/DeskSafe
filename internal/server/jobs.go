@@ -9,6 +9,7 @@ import (
 
 	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/fsutil"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/img"
 	"github.com/phsc84/desksafe/internal/pdf"
 	"github.com/phsc84/desksafe/internal/pdfa"
@@ -140,7 +141,8 @@ func (s *Server) start(w http.ResponseWriter, tool string, out *file, created fu
 	go func() {
 		defer cancel()
 		start := time.Now()
-		result, err := run(ctx)
+		var result map[string]any
+		err := guard.Call(func() (err error) { result, err = run(ctx); return err })
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		j.Millis = time.Since(start).Milliseconds()

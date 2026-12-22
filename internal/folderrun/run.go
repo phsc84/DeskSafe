@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
+	"github.com/phsc84/desksafe/internal/guard"
 )
 
 // Outcomes of a file.
@@ -205,7 +206,8 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	tmp := tf.Name()
 	tf.Close()
 
-	res, err := r.t.Convert(ctx, in, tmp, r.o.DeleteOriginals)
+	var res Outcome
+	err = guard.Call(func() (err error) { res, err = r.t.Convert(ctx, in, tmp, r.o.DeleteOriginals); return err })
 	if err == nil && res.Skip == "" {
 		err = r.complete(tmp, before)
 	}
