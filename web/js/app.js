@@ -2,7 +2,7 @@
 // navigation, shortcuts, drag and drop, busy state, lifecycle.
 
 import * as api from "./api.js";
-import { categories, tools, toolsIn, categoryOf } from "./tools.js";
+import { tools, categoryOf } from "./tools.js";
 import { HomePage } from "./pages/home.js";
 import { MergePage } from "./pages/merge.js";
 import { PagesPage } from "./pages/pages.js";
@@ -14,6 +14,7 @@ import { TagCleanPage } from "./pages/tagclean.js";
 import { ReplayGainPage } from "./pages/replaygain.js";
 import { TagsPage } from "./pages/tags.js";
 import { FolderPanel } from "./pages/folder.js";
+import { buildNav } from "./nav.js";
 import { S } from "./strings.js";
 
 // Page classes of the registry's tools (UI-2a).
@@ -28,7 +29,7 @@ class App {
     api.takeToken();
     this.busy = false;
     this.pages = { home: new HomePage(this) };
-    for (const t of tools) this.pages[t.id] = new pageClasses[t.id](this);
+    for (const t of tools) if (!t.href) this.pages[t.id] = new pageClasses[t.id](this);
     for (const id of ["pdfa", "convert"]) if (this.pages[id]) new FolderPanel(this.pages[id], id);
     this.buildNav();
     this.buildCrumbs();
@@ -57,37 +58,12 @@ class App {
 
   /** Sidebar: All tools, then the tools under their category (UI-2). */
   buildNav() {
-    const nav = document.getElementById("nav");
-    const item = (id, glyph, text, key) => {
-      const b = document.createElement("button");
-      b.className = "nav-item";
-      b.dataset.page = id;
-      if (key) b.setAttribute("aria-keyshortcuts", key);
-      b.innerHTML = `<span class="glyph" aria-hidden="true"></span><span></span>`;
-      b.firstChild.textContent = glyph;
-      b.lastChild.textContent = text;
-      b.addEventListener("click", () => this.open(id));
-      return b;
-    };
-    nav.append(item("home", "", S.home, "Alt+0"));
-    let n = 0;
-    for (const c of categories) {
-      const h = document.createElement("div");
-      h.className = "nav-group";
-      h.textContent = c.name;
-      nav.append(h);
-      for (const t of toolsIn(c)) {
-        n++;
-        nav.append(item(t.id, t.glyph, t.name, n <= 9 ? `Alt+${n}` : ""));
-      }
-    }
-    this.navButtons = [...nav.querySelectorAll(".nav-item")];
-    this.order = this.navButtons.slice(1).map((b) => b.dataset.page); // Alt+1…9
+    ({ buttons: this.navButtons, order: this.order } = buildNav((id) => this.open(id)));
   }
 
   /** Breadcrumb "All tools › Category" on every tool page (UI-2). */
   buildCrumbs() {
-    for (const t of tools) {
+    for (const t of tools.filter((x) => !x.href)) {
       const nav = this.pages[t.id].el.querySelector("[data-crumbs]");
       const link = (text, f) => {
         const b = document.createElement("button");
@@ -111,6 +87,8 @@ class App {
 
   /** Shows a page; the URL hash keeps it across reloads (UI-2). */
   show(id, focus = false) {
+    const own = tools.find((t) => t.id === id)?.href;
+    if (own && this.leave(own)) return;
     if (!this.pages[id]) id = "home";
     // A page with unsaved changes may keep the user (SPEC-audio ED-7).
     if (id !== this.currentId && this.current?.confirmLeave && !this.current.confirmLeave()) {
@@ -129,6 +107,19 @@ class App {
     document.title = t ? `${t.name} – DeskSafe` : "DeskSafe";
     this.current.source?.shown();
     if (focus) this.current.focus();
+  }
+
+  /** Leads to a tool with a document of its own (SPEC-passwords PW-2). That
+   * discards what the pages here hold, so it asks first. Returns false to
+   * show the dashboard instead: at the start, nothing is shown yet. */
+  leave(href) {
+    const work = Object.values(this.pages).some((p) =>
+      [p, p.source].some((x) => x && (x.file || x.files?.length || x.items?.length)) || p.source?.folder);
+    const stay = this.busy || (this.current?.confirmLeave && !this.current.confirmLeave()) || (work && !confirm(S.leaveLists));
+    if (!stay) location.assign(href);
+    else if (this.currentId) history.replaceState(null, "", "#" + this.currentId);
+    else return false;
+    return true;
   }
 
   /** Busy disables every page's buttons (UI-6). */

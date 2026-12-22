@@ -6,5 +6,8 @@ import "embed"
 
 // Assets is the interface served by internal/server.
 //
-//go:embed index.html css js
+// passwords holds two files made by cmd/passview/build; without them the
+// viewer says that it isn't included (SPEC-passwords PW-5).
+//
+//go:embed index.html css js passwords.html passwords
 var Assets embed.FS

@@ -1,7 +1,7 @@
 // The tool registry (SPEC-webui UI-2a): dashboard, sidebar, breadcrumbs and
 // Alt+digit shortcuts are generated from it. To add a tool: add an entry
 // here, its <section id="page-<id>"> to index.html, and its page class in
-// app.js.
+// app.js. A tool with href has its own document instead.
 //
 // Tools marked experimental are shown only when DeskSafe runs with
 // -experimental (or DESKSAFE_EXPERIMENTAL=1): they wait for tests.
@@ -12,6 +12,7 @@ const allCategories = [
   { id: "pdf", name: "PDF" },
   { id: "images", name: "Images" },
   { id: "files", name: "Files" },
+  { id: "passwords", name: "Passwords" },
   { id: "audio", name: "Audio" },
 ];
 
@@ -55,6 +56,12 @@ const allTools = [
     id: "rename", category: "files", glyph: "", name: "Rename",
     desc: "Rename many files and folders at once, with a live preview.",
     keywords: "bulk batch mass rename powerrename regex replace counter enumerate folder",
+  },
+  {
+    id: "passwords", category: "passwords", glyph: "\uE8D7", name: "Proton Pass export", experimental: true,
+    href: "/passwords.html", // a document of its own (docs/SPEC-passwords.md PW-2)
+    desc: "Read an encrypted Proton Pass export offline.",
+    keywords: "password passwords proton pass login secret totp 2fa otp vault emergency offline pgp zip viewer",
   },
   {
     id: "tagclean", category: "audio", glyph: "\uE8D6", name: "Clean up tags", experimental: true,

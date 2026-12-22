@@ -101,6 +101,7 @@ export const S = {
   unitFolder: "folder", unitOriginal: "original",
 
   back: "Back", goOn: "Continue", cancel: "Cancel", close: "Close", cancelling: "Cancelling…",
+  leaveLists: "Opening this tool clears the files you have added in the other tools. Continue?",
   confirmTitle: "Delete originals after the conversion?",
   confirmBin: (n) => `${n} will be moved to the Recycle Bin, each after its conversion has been checked.`,
   confirmNoBin: (n) => `${n} will be deleted, each after its conversion has been checked. The drive has no Recycle Bin, so you are asked once more.`,

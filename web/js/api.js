@@ -64,6 +64,23 @@ export const saveDialog = (title, near, opts) => call("dialog/save", { title, ne
 export const reveal = (handle) => call("reveal", { handle });
 export const revealSettings = () => call("settings/reveal");
 
+/** Proton Pass exports (SPEC-passwords): the Open dialog, and the encrypted
+ * message in the chosen file with the time it was made. */
+export const openExport = (title) => call("dialog/open", { title, kind: "export" });
+export async function readExport(handle) {
+  const res = await fetch("/api/passwords/read", {
+    method: "POST", body: JSON.stringify({ handle }),
+    headers: { "X-DeskSafe-Token": sessionStorage.getItem(TOKEN_KEY) || "", "Content-Type": "application/json" },
+  }).catch(() => { throw new ApiError("gone", 0); });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data.error || `HTTP ${res.status}`, res.status, data);
+  }
+  return { bytes: new Uint8Array(await res.arrayBuffer()), made: Number(res.headers.get("X-File-Modified")) };
+}
+/** step: "expect", "copied" or "clear" (PUI-4). */
+export const clipboard = (step, keepalive = false) => call("clipboard", { step }, { keepalive });
+
 /** Rename (SPEC-webui 6.4). */
 export const renameAdd = (folders, title) => call("rename/add", { folders, title });
 export const rename = (items) => call("rename", { items });
