@@ -14,7 +14,7 @@ import (
 // brokenPDF has a bug in reading and in merging.
 type brokenPDF struct{ realPDF }
 
-func (brokenPDF) Pages(context.Context, string) ([]pdf.Size, error) { panic("bug in reading") }
+func (brokenPDF) Open(context.Context, string) (pdf.Info, error) { panic("bug in reading") }
 func (brokenPDF) Merge(context.Context, []string, string, bool) error {
 	panic("bug in merging")
 }

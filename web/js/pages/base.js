@@ -97,6 +97,15 @@ export class Page {
 /** Displayed folder of a file; dropped files have none (DND-2). */
 export const folderOf = (f) => f.folder || S.folderDropped;
 
+/** Shows in el what a new file made from f will lack; list: what the tool
+ * leaves out. */
+export function showNotes(el, f, list = []) {
+  const and = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0]);
+  const text = [list.length && S.notKept(and(list)), f?.signed && S.signed].filter(Boolean).join(" ");
+  el.textContent = text;
+  el.hidden = !text;
+}
+
 /** Shows a file's full path (or "Dropped file") in el, with a tooltip. */
 export function showPath(el, f) {
   const text = f ? (f.folder ? `${f.folder}\\${f.name}` : S.folderDropped) : "";

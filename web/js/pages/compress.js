@@ -1,7 +1,7 @@
 // Compress page (SPEC-webui 6.3; behavior as SPEC-gui CP-1 to CP-4).
 
 import * as api from "../api.js";
-import { Page, showPath } from "./base.js";
+import { Page, showNotes, showPath } from "./base.js";
 import { S } from "../strings.js";
 import { size, plural, change, duration } from "../format.js";
 
@@ -23,6 +23,7 @@ export class CompressPage extends Page {
     if (this.file) {
       this.fileName.textContent = S.fileLine(this.file.name, plural(this.file.pages, S.unitPage), size(this.file.size));
       showPath(this.filePath, this.file);
+      showNotes(this.el.querySelector("[data-file-notes]"), this.file);
     }
     for (const r of this.radios) r.disabled = this.app.busy;
     this.enable({ open: true, run: !!this.file });

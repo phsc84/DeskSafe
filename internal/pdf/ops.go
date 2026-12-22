@@ -56,10 +56,11 @@ type Size struct{ W, H float64 }
 // Pages returns the size of every page of a PDF, in order. A page whose size
 // can't be determined has the zero Size.
 func Pages(ctx context.Context, in string) ([]Size, error) {
-	pc, err := api.ReadContextFile(ctx, in)
-	if err != nil {
-		return nil, err
-	}
+	info, err := Open(ctx, in)
+	return info.Pages, err
+}
+
+func pageSizes(ctx context.Context, pc *model.Context) ([]Size, error) {
 	sizes := make([]Size, pc.PageCount)
 	boxes, err := pc.PageBoundaries(ctx, nil)
 	if err != nil { // the pages are there, only their sizes are unknown

@@ -60,13 +60,17 @@ export class MergePage extends Page {
     this.hint.hidden = n > 0;
     this.table.host.hidden = n === 0;
     const pages = this.files.reduce((a, f) => a + f.pages, 0);
-    this.info.textContent = n ? S.infoMerge(plural(n, S.unitFile), plural(pages, S.unitPage)) : "";
+    const signed = this.files.filter((f) => f.signed).length;
+    this.info.textContent = n ? S.infoMerge(plural(n, S.unitFile), plural(pages, S.unitPage)) +
+      (signed ? S.mergeSigned(plural(signed, S.unitFile), signed === 1) : "") : "";
+    this.info.title = this.info.textContent;
     this.optimize.disabled = this.app.busy;
     this.enable({ add: true, up: sel, down: sel, remove: sel, clear: n > 0, run: n >= 2 }); // MG-4
   }
 
   /** Appends readable files; names the unreadable ones (MG-2). */
   addFiles(infos, failed = []) {
+    for (const f of infos) if (f.protected) f.error = S.protectedPdf;
     for (const f of infos) (f.error ? failed.push({ name: f.name, error: f.error }) : this.files.push(f));
     this.table.set(this.files, this.table.selection());
     this.update();

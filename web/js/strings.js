@@ -8,6 +8,11 @@ export const S = {
   noFile: "No file open.",
   fileLine: (name, pages, size) => `${name} · ${pages} · ${size}`,
 
+  protectedPdf: "Protected against changes, so it can't be merged.",
+  notKept: (list) => `The new file won't have this PDF's ${list}.`,
+  signed: "Digitally signed: the signature won't be valid in the new file.",
+  mergeSigned: (files, one) => ` · ${files} digitally signed: ${one ? "the signature is" : "signatures are"} lost`,
+
   infoMerge: (files, pages) => `${files} · ${pages}`,
   infoPages: (n, total) => `${n} of ${total} pages`,
   infoDeleted: (k) => ` · ${k} deleted`,

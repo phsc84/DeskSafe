@@ -27,6 +27,10 @@ type file struct {
 	// shape before the preview is there (SPEC-preview VU-3).
 	Sizes [][2]int `json:"sizes,omitempty"`
 	Error string   `json:"error,omitempty"`
+	// PDFs: what a new file made from it lacks (pdf.Info).
+	Protected bool     `json:"protected,omitempty"`
+	Signed    bool     `json:"signed,omitempty"`
+	NotKept   []string `json:"notKept,omitempty"`
 	// Rename items (RN-1, RN-5): a folder; found inside an added folder;
 	// times in ms since 1970.
 	Dir      bool  `json:"dir,omitempty"`
@@ -87,13 +91,14 @@ func (s *Server) inspect(f *file) *file {
 	if fi, err := os.Stat(f.path); err == nil {
 		f.Size = fi.Size()
 	}
-	pages, err := s.pdf.Pages(context.Background(), f.path)
+	info, err := s.pdf.Open(context.Background(), f.path)
 	if err != nil {
 		f.Error = err.Error()
 		return f
 	}
-	f.Pages, f.pages = len(pages), pages
-	for _, p := range pages {
+	f.Pages, f.pages = len(info.Pages), info.Pages
+	f.Protected, f.Signed, f.NotKept = info.Protected, info.Signed, info.NotKept
+	for _, p := range info.Pages {
 		f.Sizes = append(f.Sizes, [2]int{int(p.W + 0.5), int(p.H + 0.5)})
 	}
 	return f

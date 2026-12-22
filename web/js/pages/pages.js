@@ -4,7 +4,7 @@ import * as api from "../api.js";
 import * as L from "../lists.js";
 import { Views } from "../views.js";
 import { experimental } from "../features.js";
-import { Page, showPath } from "./base.js";
+import { Page, showNotes, showPath } from "./base.js";
 import { S } from "../strings.js";
 import { size, plural, duration } from "../format.js";
 
@@ -66,6 +66,7 @@ export class PagesPage extends Page {
     if (open) {
       this.fileName.textContent = S.fileLine(this.file.name, plural(this.file.pages, S.unitPage), size(this.file.size));
       showPath(this.filePath, this.file);
+      showNotes(this.el.querySelector("[data-file-notes]"), this.file, this.file.notKept);
       const deleted = this.file.pages - n;
       const reordered = this.marks.some(Boolean);
       this.info.textContent = S.infoPages(n, this.file.pages) + (deleted ? S.infoDeleted(deleted) : "") +
