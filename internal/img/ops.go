@@ -87,6 +87,12 @@ func Process(p *Picture, o Options) (*Output, error) {
 	}
 
 	meta := Meta{ICC: p.Meta.ICC} // IM-6: unchanged
+	if !fitsRGB(meta.ICC) {
+		meta.ICC = nil
+		if note == "" {
+			note = "colour profile not kept"
+		}
+	}
 	if len(p.Meta.Exif) > 0 {
 		meta.Exif = p.Meta.Exif.Patch(src.Rect.Dx(), src.Rect.Dy(), o.StripGPS) // IM-7b, IM-7d
 	}
@@ -115,6 +121,17 @@ func Process(p *Picture, o Options) (*Output, error) {
 	}
 	out.Data, out.Ext = data, ".jpg"
 	return out, nil
+}
+
+// fitsRGB reports whether a colour profile describes RGB pixels, which is
+// what every output has. The one of a CMYK or greyscale picture doesn't: with
+// it, programs that manage colours show wrong ones or refuse the file. Data
+// without the profile signature is left for others to judge (IM-6).
+func fitsRGB(icc []byte) bool {
+	if len(icc) < 128 || string(icc[36:40]) != "acsp" {
+		return true
+	}
+	return string(icc[16:20]) == "RGB "
 }
 
 // ResizedSize scales both sides by the same factor so the longer side
