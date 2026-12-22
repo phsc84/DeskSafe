@@ -17,6 +17,9 @@ type Settings struct {
 	Window *Window `json:"window,omitempty"`
 	// AudioTags are the Tag options of the audio tools (SPEC-audio AU-8).
 	AudioTags *AudioTags `json:"audioTags,omitempty"`
+	// Tools are the options of the other tools as last used (SPEC-webui AR-9),
+	// checked by the server.
+	Tools map[string]map[string]string `json:"tools,omitempty"`
 }
 
 // AudioTags mirrors audio.TagOptions; settings stays free of the tools.

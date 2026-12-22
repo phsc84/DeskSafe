@@ -12,7 +12,7 @@ import (
 // replaced (overwriting was confirmed in the Save dialog). The input files
 // are never touched.
 func WriteAtomic(dst string, write func(tmp string) error) error {
-	f, err := os.CreateTemp(filepath.Dir(dst), TempPattern)
+	f, err := CreateTemp(filepath.Dir(dst))
 	if err != nil {
 		return err
 	}

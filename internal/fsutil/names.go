@@ -11,9 +11,7 @@ import (
 	"sync"
 )
 
-// TempPattern names the temporary files outputs are written to before they
-// are renamed into place (for os.CreateTemp).
-const TempPattern = ".desksafe-*.tmp"
+const tempPattern = ".desksafe-*.tmp"
 
 // Names gives outputs their names within one run: never an existing file,
 // and never the same name twice (SPEC-images IM-11). The zero value is

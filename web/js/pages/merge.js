@@ -44,6 +44,7 @@ export class MergePage extends ListPage {
       remove: () => this.edit((it, sel) => [L.remove(it, sel), []]),
       clear: () => this.edit(() => [[], []]), run: this.merge,
     };
+    this.remember({ optimize: [this.optimize] });
     this.update();
   }
 
@@ -84,6 +85,9 @@ export class MergePage extends ListPage {
         failed.map((f) => `${f.name}: ${f.error}`).join("\n"));
     } else this.result.clear();
   }
+
+  /** What other pages hand over (UX-3, UX-4). */
+  take(files) { this.addFiles(files); }
 
   async add() {
     const r = await this.dialog(() => api.openDialog(S.titleAdd, true));

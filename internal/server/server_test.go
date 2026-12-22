@@ -27,6 +27,7 @@ type fakeDialogs struct {
 	open     [][]string
 	save     []string
 	revealed []string
+	opened   []string
 	saved    []string // suggestions Save was called with
 	kinds    []string // which Open dialog was shown: pdf, any, folders
 }
@@ -67,6 +68,11 @@ func (f *fakeDialogs) Save(_, suggested string) (string, error) {
 
 func (f *fakeDialogs) SaveReport(title, suggested string) (string, error) {
 	return f.Save(title, suggested)
+}
+
+func (f *fakeDialogs) OpenFile(p string) error {
+	f.opened = append(f.opened, p)
+	return nil
 }
 
 func (f *fakeDialogs) Reveal(p string) error { f.revealed = append(f.revealed, p); return nil }

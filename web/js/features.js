@@ -4,3 +4,4 @@
 // originals in folder runs (SPEC-folders FR-8a).
 export const experimental = false;
 export const deleteOriginals = false;
+export const options = {}; // per tool, as last used (AR-9)

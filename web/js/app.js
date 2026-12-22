@@ -2,7 +2,7 @@
 // navigation, shortcuts, drag and drop, busy state, lifecycle.
 
 import * as api from "./api.js";
-import { tools, categoryOf } from "./tools.js";
+import { tools, categoryOf, toolsFor } from "./tools.js";
 import { HomePage } from "./pages/home.js";
 import { MergePage } from "./pages/merge.js";
 import { PagesPage } from "./pages/pages.js";
@@ -14,7 +14,9 @@ import { TagCleanPage } from "./pages/tagclean.js";
 import { ReplayGainPage } from "./pages/replaygain.js";
 import { TagsPage } from "./pages/tags.js";
 import { FolderPanel } from "./pages/folder.js";
-import { buildNav } from "./nav.js";
+import { buildNav, pageOf } from "./nav.js";
+import { ResultLine } from "./result.js";
+import { choose } from "./ask.js";
 import { S } from "./strings.js";
 
 // Page classes of the registry's tools (UI-2a).
@@ -28,6 +30,7 @@ class App {
   constructor() {
     api.takeToken();
     this.busy = false;
+    ResultLine.useIn = (id, output) => this.useIn(id, output);
     this.pages = { home: new HomePage(this) };
     for (const t of tools) if (!t.href) this.pages[t.id] = new pageClasses[t.id](this);
     for (const id of ["pdfa", "convert"]) if (this.pages[id]) new FolderPanel(this.pages[id], id);
@@ -61,7 +64,7 @@ class App {
 
   /** Sidebar: All tools, then the tools under their category (UI-2). */
   buildNav() {
-    ({ buttons: this.navButtons, order: this.order } = buildNav((id) => this.open(id)));
+    this.navButtons = buildNav((id) => this.open(id));
   }
 
   /** Breadcrumb "All tools › Category" on every tool page (UI-2). */
@@ -141,7 +144,7 @@ class App {
     }
     const typing = e.target.matches?.("input[type=search], input[type=text], textarea");
     if (e.altKey && !ctrl && /^[0-9]$/.test(e.key)) {
-      const id = e.key === "0" ? "home" : this.order[Number(e.key) - 1];
+      const id = pageOf(e.key);
       if (id) { e.preventDefault(); this.open(id); }
       return;
     }
@@ -183,6 +186,34 @@ class App {
     }
   }
 
+  /** Hands an output to another tool (UX-4). */
+  async useIn(id, output) {
+    if (this.busy) return;
+    try {
+      const file = await api.reuse(output.handle);
+      this.open(id);
+      if (this.currentId !== id) return;
+      this.current.source?.toFiles();
+      await this.current.take([file]);
+    } catch (e) {
+      this.current.result?.error(S.failUse, e.message);
+    }
+  }
+
+  /** Files dropped on the dashboard: asks for the tool (UX-3). Nothing is
+   * uploaded before. */
+  async dropOnHome(files) {
+    const list = toolsFor(files.map((f) => f.name));
+    if (!list.length) return this.pages.home.result.error(S.noToolForAll);
+    const id = await choose(S.whichTool(files.length === 1 ? files[0].name : S.droppedFiles(files.length)),
+      list.map((t) => ({ id: t.id, text: t.category === "images" ? `${t.name} pictures` : t.name, desc: t.desc })), S.cancel);
+    if (!id) return;
+    this.open(id);
+    if (this.currentId !== id) return;
+    this.current.source?.toFiles();
+    this.current.drop(files);
+  }
+
   /** Files dropped anywhere on the window go to the shown page (DND-1). */
   setupDrop() {
     const overlay = document.getElementById("drop-overlay");
@@ -192,8 +223,9 @@ class App {
     addEventListener("dragenter", (e) => {
       if (!hasFiles(e)) return;
       depth++;
-      overlay.hidden = this.busy || !this.current.actions || this.target.noDrop;
-      overlay.querySelector("[data-drop-text]").textContent = this.current.dropText || S.dropPdfs;
+      const home = this.currentId === "home";
+      overlay.hidden = this.busy || !home && !this.current.actions || this.target.noDrop;
+      overlay.querySelector("[data-drop-text]").textContent = home ? S.dropAny : this.current.dropText || S.dropPdfs;
     });
     addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; overlay.hidden = true; } });
     addEventListener("dragover", (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = this.busy ? "none" : "copy"; } });
@@ -203,6 +235,8 @@ class App {
       if (this.busy) return;
       const files = [...e.dataTransfer.files];
       const p = this.target;
+      if (document.querySelector("dialog[open]")) return;
+      if (this.currentId === "home") { if (files.length) this.dropOnHome(files); return; } // UX-3
       if (!p.actions || p.noDrop) { if (files.length) p.drop(files); return; } // DB-4, RN-1, FR-1
       if (p.source && [...e.dataTransfer.items].some((i) => i.webkitGetAsEntry?.()?.isDirectory)) {
         p.result.error(S.failDropFolder); // FR-1

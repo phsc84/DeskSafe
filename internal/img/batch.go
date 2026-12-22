@@ -149,7 +149,7 @@ func OutputName(input, tool, ext string) string {
 // writeNew writes data under name in dir, or under the first free
 // "name (n).ext" (IM-11).
 func writeNew(ctx context.Context, dir, name string, data []byte, names *fsutil.Names) (string, error) {
-	f, err := os.CreateTemp(dir, fsutil.TempPattern)
+	f, err := fsutil.CreateTemp(dir)
 	if err != nil {
 		return "", err
 	}

@@ -25,3 +25,28 @@ export function ask(text, yes, no) {
     el.addEventListener("close", () => resolve(el.returnValue === "yes"), { once: true });
   });
 }
+
+/** Lets the user choose one of items ({id, text, desc}); resolves with its id,
+ * or "" when cancelled. */
+export function choose(text, items, cancel) {
+  const el = document.createElement("dialog");
+  el.className = "run-dialog choose";
+  el.setAttribute("aria-label", text);
+  el.innerHTML = `<form method="dialog"><h2></h2><div class="choices"></div><div class="rd-buttons"><span class="spacer"></span>
+    <button value=""></button></div></form>`;
+  el.querySelector("h2").textContent = text;
+  el.querySelector(".rd-buttons button").textContent = cancel;
+  el.querySelector(".choices").append(...items.map((it) => {
+    const b = document.createElement("button");
+    b.value = it.id;
+    b.className = "choice";
+    const line = (cls, t) => { const s = document.createElement("span"); s.className = cls; s.textContent = t; return s; };
+    b.append(line("tool-name", it.text), line("tool-desc", it.desc));
+    return b;
+  }));
+  document.body.append(el);
+  el.showModal();
+  return new Promise((resolve) => {
+    el.addEventListener("close", () => { el.remove(); resolve(el.returnValue); }, { once: true });
+  });
+}

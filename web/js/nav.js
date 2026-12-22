@@ -1,12 +1,14 @@
 // The sidebar (SPEC-webui UI-2), for index.html and for the documents of
 // their own (docs/SPEC-passwords.md PUI-1).
 
-import { categories, toolsIn } from "./tools.js";
+import { categories, tools, toolsIn } from "./tools.js";
 import { S } from "./strings.js";
 
+/** The page Alt+digit opens, if any. */
+export const pageOf = (digit) => (digit === "0" ? "home" : tools.find((t) => t.key === Number(digit))?.id);
+
 /** Fills #nav: All tools, then the tools under their category. open(id) is
- * called on a click. Returns the buttons, and the tools' ids in order (for
- * Alt+1…9). */
+ * called on a click. Returns the buttons. */
 export function buildNav(open) {
   const nav = document.getElementById("nav");
   const item = (id, glyph, text, key) => {
@@ -21,17 +23,14 @@ export function buildNav(open) {
     return b;
   };
   nav.append(item("home", "\uE80F", S.home, "Alt+0"));
-  let n = 0;
   for (const c of categories) {
     const h = document.createElement("div");
     h.className = "nav-group";
     h.textContent = c.name;
     nav.append(h);
     for (const t of toolsIn(c)) {
-      n++;
-      nav.append(item(t.id, t.glyph, t.name, n <= 9 ? `Alt+${n}` : ""));
+      nav.append(item(t.id, t.glyph, t.name, t.key ? `Alt+${t.key}` : ""));
     }
   }
-  const buttons = [...nav.querySelectorAll(".nav-item")];
-  return { buttons, order: buttons.slice(1).map((b) => b.dataset.page) };
+  return [...nav.querySelectorAll(".nav-item")];
 }

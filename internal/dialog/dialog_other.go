@@ -24,6 +24,7 @@ func (unsupported) SaveReport(string, string) (string, error)          { return 
 func (unsupported) OpenCover(string) (string, error)                   { return "", ErrUnsupported }
 func (unsupported) OpenExport(string) (string, error)                  { return "", ErrUnsupported }
 func (unsupported) SavePicture(string, string, string) (string, error) { return "", ErrUnsupported }
+func (unsupported) OpenFile(string) error                              { return ErrUnsupported }
 func (unsupported) Reveal(string) error                                { return ErrUnsupported }
 
 // ShowError prints the error (no message box outside Windows).

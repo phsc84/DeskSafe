@@ -4,6 +4,7 @@
 import * as api from "../api.js";
 import { ResultLine, short } from "../result.js";
 import { S } from "../strings.js";
+import { options as remembered } from "../features.js";
 
 export class Page {
   constructor(app, id) {
@@ -11,6 +12,7 @@ export class Page {
     this.el = document.getElementById("page-" + id);
     this.result = new ResultLine(this.el.querySelector("[data-result]"));
     this.info = this.el.querySelector("[data-info]");
+    this.jobId = null; // a job that Cancel can end
     this.buttons = {};
     for (const b of this.el.querySelectorAll("button[data-action]")) {
       this.buttons[b.dataset.action] = b;
@@ -20,6 +22,7 @@ export class Page {
 
   /** Runs an action unless the app is busy. */
   do(action) {
+    if (action === "cancel") return this.cancel(); // the only one that works while busy
     if (this.app.busy) return;
     const f = this.actions?.[action];
     if (f) f.call(this);
@@ -28,6 +31,56 @@ export class Page {
   /** Enables buttons: enabled[action] = bool, everything off while busy. */
   enable(enabled) {
     for (const [action, b] of Object.entries(this.buttons)) b.disabled = this.app.busy || !enabled[action];
+    const c = this.buttons.cancel;
+    if (c) c.hidden = c.disabled = !this.jobId;
+  }
+
+  cancel() {
+    if (this.jobId) api.cancelJob(this.jobId).catch(() => {});
+  }
+
+  /** Runs a job; resolves with it, or null when it couldn't be asked for.
+   * Cancel appears after a moment: most jobs are over before that. */
+  async job(request, failText, onPoll) {
+    let timer;
+    this.app.setBusy(true);
+    try {
+      return await api.runJob(request, (id) => {
+        timer = setTimeout(() => { this.jobId = id; this.update(); }, 1000);
+      }, onPoll);
+    } catch (e) {
+      this.fail(failText, e);
+      return null;
+    } finally {
+      clearTimeout(timer);
+      this.jobId = null;
+      this.app.setBusy(false);
+    }
+  }
+
+  // --- options that are remembered (AR-9) -----------------------------------------
+
+  /** Restores the options of the last run of DeskSafe and keeps them up to
+   * date. controls: {name: inputs}, radio buttons or single fields. */
+  remember(controls) {
+    const id = this.el.id.replace("page-", "");
+    const saved = remembered?.[id] || {};
+    const read = (els) => (els[0].type === "radio" ? els.find((x) => x.checked)?.value
+      : els[0].type === "checkbox" ? String(els[0].checked) : els[0].value);
+    for (const [name, els] of Object.entries(controls)) {
+      const v = saved[name];
+      if (v !== undefined) {
+        if (els[0].type === "radio") for (const x of els) x.checked = x.value === v;
+        else if (els[0].type === "checkbox") els[0].checked = v === "true";
+        else els[0].value = v;
+      }
+      for (const x of els) {
+        x.addEventListener("change", () => {
+          const now = Object.fromEntries(Object.entries(controls).map(([n, e]) => [n, read(e)]));
+          api.saveOptions(id, now).catch(() => {}); // an invalid number, or no settings: not kept
+        });
+      }
+    }
   }
 
   /** Shows a native dialog while the app counts as busy, so nothing else
@@ -47,20 +100,15 @@ export class Page {
   }
 
   /** Save dialog → job → result line. */
-  async runJob({ saveTitle, near, save, request, running, failText, done }) {
+  async runJob({ saveTitle, near, save, request, running, failText, done, onPoll }) {
     const r = await this.dialog(() => api.saveDialog(saveTitle, near, save));
     if (!r) return;
     this.result.running(running);
-    this.app.setBusy(true);
-    try {
-      const job = await api.runJob({ ...request, output: r.output.handle });
-      if (job.state === "done") this.result.ok(done(job), job.output);
-      else this.result.error(`${failText} ${short(job.error)}`, job.error);
-    } catch (e) {
-      this.fail(failText, e);
-    } finally {
-      this.app.setBusy(false);
-    }
+    const job = await this.job({ ...request, output: r.output.handle }, failText, onPoll);
+    if (!job) return;
+    if (job.state === "done") this.result.ok(done(job), job.output);
+    else if (job.error === "Cancelled.") this.result.error(S.cancelled);
+    else this.result.error(`${failText} ${short(job.error)}`, job.error);
   }
 
   fail(text, e) {

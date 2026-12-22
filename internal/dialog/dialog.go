@@ -38,6 +38,8 @@ type Dialogs interface {
 	OpenExport(title string) (string, error)
 	// SavePicture is Save for a picture; ext is "jpg" or "png" (ED-6).
 	SavePicture(title, suggested, ext string) (string, error)
+	// OpenFile opens a document or picture in its default program (UX-4).
+	OpenFile(path string) error
 	// Reveal opens Explorer with path selected.
 	Reveal(path string) error
 }

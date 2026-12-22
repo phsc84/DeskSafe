@@ -23,7 +23,7 @@ export const S = {
 
   colNumber: "#", colFile: "File", colPages: "Pages", colSize: "Size", colFolder: "Folder",
   colPosition: "Position", colPage: "Page", colChange: "Change",
-  tableFiles: "Files to merge", tablePages: "Pages",
+  tableFiles: "Files to merge", tableCompress: "Files to compress", tablePages: "Pages",
 
   titleAdd: "Add PDF files", titleOpen: "Open PDF",
   titleSaveMerged: "Save merged PDF", titleSaveEdited: "Save edited PDF", titleSaveSelection: "Save selected pages", titleSaveCompressed: "Save compressed PDF",
@@ -33,6 +33,10 @@ export const S = {
   doneSave: (name, pages, dur) => `Saved ${name} (${pages}) · ${dur}`,
   doneCompress: (b, a, ch, k, n, dur) => `${b} → ${a} (${ch}) · ${k} of ${n} images re-encoded · ${dur}`,
   doneNoGain: " · already well optimized",
+  runPictures: (done, total) => `${done} of ${total} pictures`,
+  openFile: "Open", useIn: "Use in…", failOpenFile: "The file couldn't be opened.", failUse: "The file couldn't be used.",
+  whichTool: (what) => `What do you want to do with ${what}?`, droppedFiles: (n) => `these ${n} files`,
+  noToolForAll: "No tool takes these files together.", dropAny: "Drop files to choose a tool",
   showInExplorer: "Show in Explorer",
 
   failMerge: "The PDFs couldn't be merged.",
@@ -67,14 +71,15 @@ export const S = {
   infoImages: (pics, size) => `${pics} · ${size}`,
   infoUnreadable: (k) => ` · ${k} can't be read`,
   noFolder: "No folder chosen",
+  droppedPdfsNeedFolder: "Dropped PDFs have no folder: choose one.",
   droppedNeedFolder: "Dropped pictures have no folder: choose one.",
   preview: (w, h, nw, nh) => `${w}×${h} → ${nw}×${nh}`,
   runImages: (done, total, name) => `${done} of ${total}${name ? " · " + name : ""}`,
-  verb: { convert: "converted", resize: "resized", imgcompress: "compressed" },
+  verb: { compress: "compressed", convert: "converted", resize: "resized", imgcompress: "compressed" },
   doneImages: (k, verb, b, a, dur) => `${k} ${verb} · ${b} → ${a} · ${dur}`,
   doneImagesFailed: (m) => ` · ${m} failed`,
-  failImages: "The pictures couldn't be processed.",
-  cancelledImages: (k) => (k ? `Cancelled. ${k} finished ${k === 1 ? "picture was" : "pictures were"} kept.` : "Cancelled. Nothing was written."),
+  failImages: (noun) => `The ${noun} couldn't be processed.`,
+  cancelledImages: (k, unit) => (k ? `Cancelled. ${k} finished ${k === 1 ? `${unit} was` : `${unit}s were`} kept.` : "Cancelled. Nothing was written."),
   failDropImages: "Only pictures can be dropped here.",
   dropImages: "Drop pictures to add them",
   dropPdfs: "Drop PDF files to add them",
@@ -162,7 +167,6 @@ export const S = {
 
   home: "All tools",
   noMatch: (q) => `No tool matches "${q}".`,
-  dropOnHome: "Open a tool first, then drop the files on it.",
 
   // Audio (docs/SPEC-audio.md section 5)
   tableAudio: "Audio files", colTags: "Tags", noTags: "no tags",

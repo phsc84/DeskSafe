@@ -48,6 +48,16 @@ func main() {
 	if pathErr == nil {
 		opts.SettingsPath = settingsPath // AR-8
 		opts.AudioTags = st.AudioTags
+		opts.ToolOptions = st.Tools
+		opts.SaveToolOptions = func(tool string, o map[string]string) { // AR-9
+			settings.Update(settingsPath, func(st *settings.Settings) bool { //nolint:errcheck // a convenience, as the window place
+				if st.Tools == nil {
+					st.Tools = map[string]map[string]string{}
+				}
+				st.Tools[tool] = o
+				return true
+			})
+		}
 		opts.SaveAudioTags = func(t settings.AudioTags) { // SPEC-audio AU-8
 			settings.Update(settingsPath, func(st *settings.Settings) bool { //nolint:errcheck // a convenience, as the window place
 				st.AudioTags = &t

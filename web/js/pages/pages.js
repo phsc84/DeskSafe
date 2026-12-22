@@ -110,6 +110,9 @@ export class PagesPage extends ListPage {
     this.result.clear();
   }
 
+  /** What other pages hand over (UX-3, UX-4). */
+  async take(files) { if (await this.mayDiscard()) this.load(files[0]); }
+
   async open() {
     if (!(await this.mayDiscard())) return;
     const r = await this.dialog(() => api.openDialog(S.titleOpen, false));

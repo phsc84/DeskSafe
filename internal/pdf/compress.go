@@ -7,13 +7,12 @@ import (
 	"image"
 	"image/jpeg"
 	"runtime"
-	"sync"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 
-	"github.com/phsc84/desksafe/internal/guard"
+	"github.com/phsc84/desksafe/internal/batch"
 )
 
 // Level controls how aggressively Compress works.
@@ -62,8 +61,9 @@ type CompressStats struct {
 	ImagesRewritten int
 }
 
-// Compress optimizes in and writes the result to out.
-func Compress(ctx context.Context, in, out string, level Level) (CompressStats, error) {
+// Compress optimizes in and writes the result to out. progress, if any, gets
+// the number of pictures done and to do.
+func Compress(ctx context.Context, in, out string, level Level, progress func(done, total int)) (CompressStats, error) {
 	var st CompressStats
 	conf := newConf()
 
@@ -77,7 +77,10 @@ func Compress(ctx context.Context, in, out string, level Level) (CompressStats, 
 	}
 
 	if q, maxDim := level.params(); q > 0 {
-		st = recompressJPEGs(pc, q, maxDim)
+		st = recompressJPEGs(ctx, pc, q, maxDim, progress)
+		if err := ctx.Err(); err != nil {
+			return st, err
+		}
 	}
 
 	if err := api.OptimizeContext(ctx, pc); err != nil {
@@ -88,45 +91,39 @@ func Compress(ctx context.Context, in, out string, level Level) (CompressStats, 
 
 // recompressJPEGs re-encodes every eligible DCT image in parallel and keeps
 // the new version only if it is smaller.
-func recompressJPEGs(ctx *model.Context, quality, maxDim int) CompressStats {
-	type job struct {
-		entry *model.XRefTableEntry
-		sd    types.StreamDict
-		done  bool
-	}
-
-	var jobs []*job
-	for _, e := range ctx.XRefTable.Table {
+func recompressJPEGs(ctx context.Context, pc *model.Context, quality, maxDim int, progress func(done, total int)) CompressStats {
+	var entries []*model.XRefTableEntry
+	for _, e := range pc.Table {
 		if e == nil || e.Free || e.Object == nil {
 			continue
 		}
 		if sd, ok := e.Object.(types.StreamDict); ok && eligible(sd) {
-			jobs = append(jobs, &job{entry: e, sd: sd})
+			entries = append(entries, e)
 		}
 	}
-
-	var wg sync.WaitGroup
-	queue := make(chan *job)
-	for range min(runtime.NumCPU(), max(len(jobs), 1)) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := range queue {
-				// A picture that can't be processed stays as it is.
-				guard.Call(func() error { j.done = recompressOne(&j.sd, quality, maxDim); return nil }) //nolint:errcheck
+	count := 0
+	finished := func(int, *types.StreamDict) {
+		if count++; progress != nil {
+			progress(count, len(entries))
+		}
+	}
+	// A picture that can't be processed stays as it is.
+	news, _ := batch.Run(ctx, len(entries), batch.Task[*types.StreamDict]{
+		Workers: runtime.NumCPU(),
+		Do: func(_ context.Context, i int) (*types.StreamDict, bool) {
+			sd := entries[i].Object.(types.StreamDict)
+			if !recompressOne(&sd, quality, maxDim) {
+				return nil, true
 			}
-		}()
-	}
-	for _, j := range jobs {
-		queue <- j
-	}
-	close(queue)
-	wg.Wait()
-
-	st := CompressStats{ImagesSeen: len(jobs)}
-	for _, j := range jobs {
-		if j.done {
-			j.entry.Object = j.sd
+			return &sd, true
+		},
+		Failed:   func(int, error) *types.StreamDict { return nil },
+		Finished: finished,
+	})
+	st := CompressStats{ImagesSeen: len(entries)}
+	for i, sd := range news {
+		if sd != nil {
+			entries[i].Object = *sd
 			st.ImagesRewritten++
 		}
 	}

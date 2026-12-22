@@ -101,5 +101,4 @@ export class HomePage {
 
   focus() { this.input.focus(); }
   update() {}
-  drop() { this.result.error(S.dropOnHome); } // DB-4
 }

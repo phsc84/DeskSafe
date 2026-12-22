@@ -52,7 +52,26 @@ test("formats", () => {
   assert.equal(change(0, 5), "0.0 %");
 });
 
-import { search, tools } from "../js/tools.js";
+import { search, tools, toolsFor } from "../js/tools.js";
+import { pageOf } from "../js/nav.js";
+
+test("files for tools (UX-3, UX-4)", () => {
+  const ids = (...a) => toolsFor(...a).map((t) => t.id).join();
+  assert.equal(ids(["a.PDF"]), "pages,compress"); // without -experimental
+  assert.equal(ids(["a.pdf"], true), "merge,pages,compress");
+  assert.equal(ids(["a.pdf", "b.pdf"]), "merge,compress");
+  assert.equal(ids(["a.pdf", "b.jpg"]), "");
+  assert.equal(ids(["a.csv"], true), "");
+  assert.equal(ids([]), "");
+});
+
+test("Alt+digit belongs to the tool (UI-3)", () => {
+  assert.equal(pageOf("0"), "home");
+  assert.equal(pageOf("8"), "rename"); // the same with and without -experimental
+  assert.equal(pageOf("4"), undefined);
+  const keys = tools.map((t) => t.key).filter(Boolean);
+  assert.equal(new Set(keys).size, keys.length);
+});
 
 test("tool search (DB-3)", () => {
   assert.deepEqual(search("").map((t) => t.id), tools.map((t) => t.id));

@@ -181,7 +181,7 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	if !r.o.beside() { // subfolders are only made for files that are written
 		tmpDir = r.o.OutDir
 	}
-	tf, err := os.CreateTemp(tmpDir, fsutil.TempPattern)
+	tf, err := fsutil.CreateTemp(tmpDir)
 	if err != nil {
 		return fail(err)
 	}

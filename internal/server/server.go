@@ -64,6 +64,10 @@ type Options struct {
 	// AU-8); SaveAudioTags saves new ones. Both optional.
 	AudioTags     *settings.AudioTags
 	SaveAudioTags func(settings.AudioTags)
+	// ToolOptions are the options of the tools as last used (UX-5);
+	// SaveToolOptions saves those of one tool. Both optional.
+	ToolOptions     map[string]map[string]string
+	SaveToolOptions func(tool string, options map[string]string)
 	// PasswordsEnv is asked when the Proton Pass export viewer opens; Clipboard
 	// clears what it copied (SPEC-passwords PUI-4). Both optional.
 	PasswordsEnv func() PasswordsEnv
@@ -89,14 +93,15 @@ type Server struct {
 	files    map[string]item // by handle
 	job      *job
 	jobs     map[string]*job
-	jobOrder []string               // ids in jobs, the oldest first
-	quiet    time.Duration          // running time since the last sign of the page
-	left     bool                   // the page said goodbye and hasn't come back
-	renaming map[string]*renameItem // items added for Rename, by lowercase path (RN-1)
-	undo     []undoItem             // the last rename (RN-10)
-	renameMu sync.Mutex             // one rename or undo at a time
-	audio    audioState             // the audio pages (SPEC-audio)
-	clip     *clipboard.Guard       // nil where the clipboard can't be cleared
+	jobOrder []string                     // ids in jobs, the oldest first
+	quiet    time.Duration                // running time since the last sign of the page
+	left     bool                         // the page said goodbye and hasn't come back
+	renaming map[string]*renameItem       // items added for Rename, by lowercase path (RN-1)
+	undo     []undoItem                   // the last rename (RN-10)
+	renameMu sync.Mutex                   // one rename or undo at a time
+	audio    audioState                   // the audio pages (SPEC-audio)
+	options  map[string]map[string]string // per tool, as last used (UX-5)
+	clip     *clipboard.Guard             // nil where the clipboard can't be cleared
 
 	done     chan struct{}
 	doneOnce sync.Once
@@ -150,6 +155,7 @@ func New(opts Options) (*Server, error) {
 		renaming: map[string]*renameItem{},
 		audio:    audioState{files: map[string]*audioFile{}, undo: map[string]*audio.Undo{}, tags: tagsFromSettings(opts.AudioTags)},
 		done:     make(chan struct{}),
+		options:  checkOptions(opts.ToolOptions),
 		clip:     clipboard.NewGuard(opts.Clipboard),
 	}
 	s.preview = preview.New(s.busy)
@@ -256,6 +262,9 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/dialog/folder", s.handleDialogFolder)
 	api.HandleFunc("POST /api/upload", s.handleUpload)
 	api.HandleFunc("POST /api/files/release", s.handleRelease)
+	api.HandleFunc("POST /api/files/reuse", s.handleReuse)
+	api.HandleFunc("POST /api/files/open", s.handleOpenFile)
+	api.HandleFunc("POST /api/options", s.handleOptions)
 	api.HandleFunc("POST /api/jobs", s.handleStartJob)
 	api.HandleFunc("GET /api/jobs/{id}", s.handleJob)
 	api.HandleFunc("POST /api/jobs/{id}/cancel", s.handleCancelJob)
@@ -332,8 +341,8 @@ func (s *Server) Handler() http.Handler {
 		}
 		if r.URL.Path == "/js/features.js" { // which tools the page shows
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-			fmt.Fprintf(w, "export const experimental = %t;\nexport const deleteOriginals = %t;\n",
-				s.opts.Experimental, s.opts.Experimental && s.opts.ExperimentalDelete)
+			fmt.Fprintf(w, "export const experimental = %t;\nexport const deleteOriginals = %t;\nexport const options = %s;\n",
+				s.opts.Experimental, s.opts.Experimental && s.opts.ExperimentalDelete, s.optionsJSON())
 			return
 		}
 		static.ServeHTTP(w, r)

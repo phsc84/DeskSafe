@@ -82,6 +82,12 @@ export async function readExport(handle) {
 export const clipboard = (step, keepalive = false) => call("clipboard", { step }, { keepalive });
 
 /** Files the page doesn't need any more: dropped ones are deleted (UP-4). */
+/** An output as the input of another tool, and opened in its default program
+ * (UX-4). */
+export const reuse = (handle) => call("files/reuse", { handle });
+export const openFile = (handle) => call("files/open", { handle });
+/** The options of a tool, for the next start (AR-9). */
+export const saveOptions = (tool, options) => call("options", { tool, options });
 export const release = (handles) => call("files/release", { handles });
 
 /** Rename (SPEC-webui 6.4). */

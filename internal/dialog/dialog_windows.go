@@ -164,6 +164,10 @@ func (n *native) SaveReport(title, suggested string) (path string, err error) {
 	return path, err
 }
 
+func (n *native) OpenFile(path string) error {
+	return windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), windows.StringToUTF16Ptr(path), nil, nil, windows.SW_SHOWNORMAL)
+}
+
 func (n *native) Reveal(path string) error {
 	return windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), windows.StringToUTF16Ptr("explorer.exe"),
 		windows.StringToUTF16Ptr(`/select,"`+path+`"`), nil, windows.SW_SHOWNORMAL)

@@ -2,10 +2,14 @@
 
 import { S } from "./strings.js";
 import * as api from "./api.js";
+import { toolsFor } from "./tools.js";
 
 const CHECK = "", ERROR = "";
 
 export class ResultLine {
+  /** (tool, output) → hands an output to another tool; set by the app. */
+  static useIn = null;
+
   constructor(el) { this.el = el; this.clear(); }
 
   clear() { this.el.className = "result"; this.el.replaceChildren(); }
@@ -39,17 +43,17 @@ export class ResultLine {
     this.el.querySelector(".text").textContent = text;
   }
 
-  /** Success; output is the written file ({handle}) for Show in Explorer. */
-  ok(text, output) {
+  /** Success; output is the written file ({handle, name}), for Show in
+   * Explorer and, if it is the only one, Open and Use in (UX-4). */
+  ok(text, output, { several = false } = {}) {
     this.el.className = "result ok";
     this.el.removeAttribute("aria-busy");
     const parts = [this.#glyph(CHECK), this.#text(text)];
     if (output?.handle) {
-      const link = document.createElement("button");
-      link.className = "link";
-      link.textContent = S.showInExplorer;
-      link.addEventListener("click", () => api.reveal(output.handle).catch(() => {}));
-      parts.push(link);
+      const tools = !several && ResultLine.useIn ? toolsFor([output.name || ""], true) : [];
+      if (tools.length) parts.push(this.#useIn(tools, output), this.#link(S.openFile, () =>
+        api.openFile(output.handle).catch((e) => this.error(S.failOpenFile, e.message))));
+      parts.push(this.#link(S.showInExplorer, () => api.reveal(output.handle).catch(() => {})));
     }
     this.el.replaceChildren(...parts);
   }
@@ -61,6 +65,23 @@ export class ResultLine {
     const t = this.#text(text);
     if (details) t.title = details;
     this.el.replaceChildren(this.#glyph(ERROR), t);
+  }
+
+  #link(text, action) {
+    const b = document.createElement("button");
+    b.className = "link";
+    b.textContent = text;
+    b.addEventListener("click", action);
+    return b;
+  }
+
+  #useIn(tools, output) {
+    const here = this.el.closest(".page")?.id.replace("page-", "");
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", S.useIn);
+    sel.append(new Option(S.useIn, ""), ...tools.filter((t) => t.id !== here).map((t) => new Option(t.name, t.id)));
+    sel.addEventListener("change", () => { const id = sel.value; sel.value = ""; if (id) ResultLine.useIn(id, output); });
+    return sel;
   }
 
   #glyph(code) {

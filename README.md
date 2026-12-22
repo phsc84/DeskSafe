@@ -21,7 +21,7 @@ one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
 |---|---|
 | **Merge** | Combine PDFs: add files (or drop them on the window), set the order, merge. |
 | **Edit pages** | Open a PDF, move, rotate, reverse or delete pages, then *Save as…*, or save only the selected pages. Bookmarks, attachments and forms stay; nothing of a deleted page remains in the file. Nothing is written until you save. |
-| **Compress** | Make a PDF smaller: lossless optimization, or JPEG re-encoding (medium/high). |
+| **Compress** | Make one or several PDFs smaller: lossless optimization, or JPEG re-encoding (medium/high). |
 | **Archive (PDF/A)** *(experimental)* | Convert a PDF, or a whole folder of them, to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Hidden until its tests are done: start with `-experimental` or set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
 
 ### Images *(experimental)*
@@ -73,9 +73,9 @@ confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
 - Native Open and Save dialogs; the PDF tools never modify originals, results are
   written atomically, *Show in Explorer* after each job. Rename changes names in
   place, after the preview.
-- Drag and drop: PDFs dropped on the window go to the shown PDF page (Rename needs the dialogs: browsers don't reveal where dropped files are).
+- Drag and drop: files dropped on the start page ask for the tool; PDFs dropped on the window go to the shown PDF page (Rename needs the dialogs: browsers don't reveal where dropped files are).
 - Keyboard: `Alt+0` all tools, `Alt+1`–`Alt+9` tools, `/` search, `Ctrl+O` open/add, `Ctrl+S` primary
-  action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
+  action, `Ctrl+Z`/`Ctrl+Y` undo and redo in Merge and Edit pages, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
   `Alt` + underlined letter for every button.
 
 ### Passwords *(experimental)*

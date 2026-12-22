@@ -21,7 +21,7 @@ type pdfOps interface {
 	Open(ctx context.Context, in string) (pdf.Info, error)
 	Merge(ctx context.Context, inputs []string, out string, optimize bool) error
 	Rearrange(ctx context.Context, in, out string, pages []pdf.PageEdit) (lost []string, err error)
-	Compress(ctx context.Context, in, out string, level pdf.Level) (pdf.CompressStats, error)
+	Compress(ctx context.Context, in, out string, level pdf.Level, progress func(done, total int)) (pdf.CompressStats, error)
 }
 
 type realPDF struct{}
@@ -33,8 +33,8 @@ func (realPDF) Merge(ctx context.Context, in []string, out string, optimize bool
 func (realPDF) Rearrange(ctx context.Context, in, out string, pages []pdf.PageEdit) ([]string, error) {
 	return pdf.Rearrange(ctx, in, out, pages)
 }
-func (realPDF) Compress(ctx context.Context, in, out string, l pdf.Level) (pdf.CompressStats, error) {
-	return pdf.Compress(ctx, in, out, l)
+func (realPDF) Compress(ctx context.Context, in, out string, l pdf.Level, progress func(done, total int)) (pdf.CompressStats, error) {
+	return pdf.Compress(ctx, in, out, l, progress)
 }
 
 // pdfaOps is internal/pdfa as the server uses it; tests replace it, since
@@ -108,6 +108,8 @@ func (s *Server) handleStartJob(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case req.InputFolder != "":
 		run, status, msg = s.prepareFolderJob(req)
+	case req.Tool == "compress" && !s.isOutput(req.Output):
+		run, status, msg = s.prepareCompressAll(req)
 	case isImageTool(req.Tool):
 		run, status, msg = s.prepareImageJob(req)
 	default:
@@ -287,7 +289,9 @@ func (s *Server) prepareJob(req jobRequest) (runner, int, string) {
 		return func(ctx context.Context, rep *reporter) (map[string]any, error) {
 			var st pdf.CompressStats
 			err := write(rep, func(tmp string) (err error) {
-				st, err = s.pdf.Compress(ctx, inputs[0], tmp, level)
+				st, err = s.pdf.Compress(ctx, inputs[0], tmp, level, func(done, total int) {
+					rep.progress(folderrun.Progress{Done: done, Total: total})
+				})
 				return err
 			})
 			return map[string]any{

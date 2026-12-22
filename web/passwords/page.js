@@ -4,7 +4,7 @@
 // browser features that would (PSEC-2).
 
 import * as api from "../js/api.js";
-import { buildNav } from "../js/nav.js";
+import { buildNav, pageOf } from "../js/nav.js";
 import { ResultLine } from "../js/result.js";
 import { Table } from "../js/table.js";
 import { env } from "./env.js";
@@ -39,8 +39,7 @@ class Viewer {
     this.hiddenAt = 0;
     this.result = new ResultLine($("result"));
 
-    const { buttons, order } = buildNav((id) => this.leave(id));
-    this.order = order;
+    const buttons = buildNav((id) => this.leave(id));
     buttons.find((b) => b.dataset.page === "passwords")?.setAttribute("aria-current", "page");
 
     this.table = new Table($("table"), {
@@ -402,7 +401,7 @@ class Viewer {
     const typing = e.target.matches?.("input:not([type=checkbox])");
     if (e.altKey && !ctrl && /^[0-9]$/.test(e.key)) {
       e.preventDefault();
-      const id = e.key === "0" ? "home" : this.order[Number(e.key) - 1];
+      const id = pageOf(e.key);
       if (id) this.leave(id);
     } else if (ctrl && !e.altKey && /^k$/i.test(e.key)) {
       e.preventDefault();

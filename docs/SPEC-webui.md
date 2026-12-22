@@ -60,6 +60,8 @@ Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
   - A missing, unreadable or implausible file (size below 320 × 240 or above 16384, coordinates beyond ±100000) means the defaults; it never stops the start.
 - **AR-8** Transparency about local data: the sidebar foot offers **Settings file**, with the version below it. It shows `settings.json` selected in Explorer (`POST /api/settings/reveal`; the page never learns the path, SEC-6), or the `DeskSafe` folder while nothing has been saved yet. Its tooltip says what is stored: only the window's size and position, with the app window's browser profile in the same folder. Failures show in the current page's result line.
 
+- **AR-9** The options last used are remembered per tool in `settings.json` (`tools`) and restored on start: Merge's Optimize, the levels of both Compress tools, Convert's format and quality, Resize's percentage. Not remembered: output folders, and options that delete or remove something (Delete originals, Remove location), which have to be chosen each time. The server accepts and restores only known values. The page gets them with `/js/features.js`, so there is no flicker.
+
 ## 3. API
 
 All endpoints are under `/api/`, use JSON, and require the session token (SEC-2). Files are never referenced by path from the page; the page only knows **handles** (SEC-6).
@@ -71,8 +73,11 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/scan`, `GET /api/jobs/{id}/results`, `POST /api/jobs/{id}/report` | Folder runs: scan, results per file, CSV report; `POST /api/jobs` takes `inputFolder` instead of `inputs` (SPEC-folders section 8). |
 | `POST /api/dialog/save` | Native Save dialog. Body: `{title, suggest: {handle, suffix} or {name, folderOf}}`. Returns `{output: OutputInfo}` or `{cancelled: true}`. |
 | `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`; `X-File-Kind: image` on the image pages). Returns `FileInfo`. |
+| `POST /api/files/reuse` | An output as the input of another tool (UI-5a). Body: `{handle}` of an output. Returns `FileInfo` with a new handle; `404` when the file is gone. |
+| `POST /api/files/open` | Opens an output in its default program. Body: `{handle}`; only outputs, only `.pdf`, `.jpg` and `.png`. |
+| `POST /api/options` | Remembers a tool's options (AR-9). Body: `{tool, options}`; `400` for anything unknown. |
 | `POST /api/files/release` | Files the page doesn't need any more (UP-4). Body: `{handles}`. `204`; `409` while a job runs. |
-| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages: [{page, rotate}]}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
+| `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages: [{page, rotate}]}` for `rearrange`, `{level}` for `compress` (several inputs, or a folder handle or `"beside"` as `output`: CP-5); tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
 | `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). Image batches add `progress: {done, total, current}` and per-file `results: [{name, output, before, after, width, height, note, error}]`, kept after a cancel; `output` is then the first written file (IU-5). |
 | `POST /api/jobs/{id}/cancel` | Asks a running job to stop (PDF/A PA-8); it ends as `failed` with "Cancelled.". `204`, or `404` for an unknown job. Jobs that can't be interrupted finish normally. |
 | `POST /api/pdf/analyze` | Archive (PDF/A) analysis (SPEC-pdfa section 4). Body: `{handle}`. Returns `{version, pages, size, pdfa, blocking, warnings}`; `422` when the file can't be analysed at all. |
@@ -152,7 +157,9 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **UI-2a** One registry (`web/js/tools.js`) lists every tool: id, category, name, one-line description, glyph, search keywords and its page. Dashboard, sidebar, breadcrumbs and shortcuts are generated from it; adding a tool means one registry entry plus its page. A tool with `href` is a document of its own (SPEC-passwords PW-2); opening it asks first when other tools have files in their lists.
 - **UI-10a** **Undo** and **Redo** (`Ctrl+Z`, `Ctrl+Y` or `Ctrl+Shift+Z`; not in text fields) on Merge and Edit pages: every change of the list, with its selection, up to 100 steps, in the page's memory. Opening another PDF on Edit pages starts anew.
 - **UI-10b** No work is lost by accident. Opening or dropping another PDF on Edit pages while the list differs from the opened or last saved one asks "Discard the changes to <name>?" with **Discard** and **Keep editing** (focused; Esc). Closing the window then asks through the browser's own question; so does Merge with two or more files that weren't merged, and Edit tags (SPEC-audio ED-7).
-- **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` the tools in sidebar order (Ctrl+digit belongs to the browser; with `-experimental`, Archive (PDF/A) is `Alt+4`, the image tools `Alt+5` to `Alt+7`, Rename `Alt+8` and Proton Pass export `Alt+9`; tools after the ninth have no digit), `/` or `Ctrl+K` search (on the dashboard; from a tool page it opens the dashboard first), `Ctrl+O` open/add, `Ctrl+S` primary action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Full keyboard operation; visible focus.
+- **UI-5a** After a job with one output (`.pdf`, `.jpg`, `.png`), the result line also offers **Open** (default program) and **Use in…**, a list of the tools that take the output (e.g. Merge → Compress → Archive), which opens the tool with the file.
+- **UI-5b** **Cancel** appears next to the primary button when a job of Merge, Edit pages, Compress, Archive or an image page takes longer than 1 s. "Cancelled. Nothing was written."; batches keep finished files.
+- **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` a tool (Ctrl+digit belongs to the browser). A digit belongs to its tool (`key` in the registry), so it stays the same when tools are added or released: Merge 1, Edit pages 2, Compress 3, Archive (PDF/A) 4, Convert 5, Resize 6, Compress pictures 7, Rename 8, Proton Pass export 9; the audio tools have none. Further keys: `/` or `Ctrl+K` search (on the dashboard; from a tool page it opens the dashboard first), `Ctrl+O` open/add, `Ctrl+S` primary action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Full keyboard operation; visible focus.
 
 ### 6.0a Dashboard
 
@@ -173,7 +180,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **DB-1** One section per category, in registry order: heading with the category name and tool count, then a grid of tool cards (as many columns as fit, cards at least 220 DIP wide).
 - **DB-2** A card shows the tool's glyph, name and one-line description. The whole card is one link: click, Enter or Space opens the tool page. Cards are reachable with Tab; arrow keys move between cards.
 - **DB-3** Search filters the cards as you type, matching name, description, category and keywords (case- and accent-insensitive, every word must match). Categories without matches are hidden; with no match at all, the page says "No tool matches "…"." `Enter` in the search box opens the first match, `Esc` clears it.
-- **DB-4** Files dropped on the dashboard aren't processed: the page asks to open a tool first ("Open a tool first, then drop the files on it.").
+- **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge and Compress, for pictures the image tools. The choice opens the tool with the files in it; nothing is uploaded before. Mixed or other files: "No tool takes these files together."
 
 ### 6.1 Merge
 
@@ -183,7 +190,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **MG-4** Enabled: Move up/down and Remove with a selection; Clear with rows; **Merge…** with at least two rows.
 - **MG-5** Merge… opens the Save dialog with `merged.pdf` in the first file's folder (Documents for a dropped first file).
 - **MG-6** Info line: `N files · M pages`.
-- **MG-7** Checkbox **Optimize losslessly** (Alt+O) left of Merge…, off by default and not remembered: off, Merge only merges; on, the result is also optimized as Compress does at Lossless (identical fonts and images stored once, unused objects dropped, object streams). Off by default because the optimizing, though lossless, is extra processing that could go wrong on unusual files. Disabled while busy (UI-6).
+- **MG-7** Checkbox **Optimize losslessly** (Alt+O) left of Merge…, off by default; the choice is remembered (AR-9): off, Merge only merges; on, the result is also optimized as Compress does at Lossless (identical fonts and images stored once, unused objects dropped, object streams). Off by default because the optimizing, though lossless, is extra processing that could go wrong on unusual files. Disabled while busy (UI-6).
 
 ### 6.2 Edit pages
 
@@ -200,10 +207,12 @@ The threat: other web pages in the user's browser, and other local processes, tr
 
 ### 6.3 Compress
 
-- **CP-1** Open PDF… (or a drop) shows the file line: name, page count and size, and below it the path, shortened at the start so the name stays visible (full path as tooltip). Without a file: "No file open."
-- **CP-2** Levels Lossless / Medium (recommended, preselected) / High as radio buttons, each with a one-line explanation; the choice stays when another file is opened.
-- **CP-3** Compress… proposes `<name>-compressed.pdf` next to the original.
-- **CP-4** Result: `before → after (change %) · k of n images re-encoded · duration`; when the file didn't get smaller, the line adds " · already well optimized" (the file is still written).
+- **CP-1** **Add PDFs…** (or a drop) lists PDFs; Remove and Clear as on the image pages (SPEC-images section 5), with the same list, thumbnails, output choice and result column. Unreadable files are listed with the reason and skipped.
+- **CP-2** Levels Lossless / Medium (recommended, preselected) / High as radio buttons, with one line about the chosen one; the last choice is remembered (AR-9).
+- **CP-3** With one readable file, the output choice is hidden and Compress opens the Save dialog with `<name>-compressed.pdf` next to the original.
+- **CP-4** Its result: `before → after (change %) · k of n images re-encoded · duration`; when the file didn't get smaller, the line adds " · already well optimized" (the file is still written).
+- **CP-5** With several, each output is `<name>-compressed.pdf`, or the first free `… (n)`, next to its original or in the chosen folder (dropped files need one). One file after the other, as the pictures of one use all CPUs. The result column shows the size after or the error, the result line the sums. After a cancel, finished files stay.
+- **CP-6** While one file is compressed, the line shows `k of n pictures`.
 
 ### 6.4 Rename (category Files)
 
