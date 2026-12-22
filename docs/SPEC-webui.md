@@ -44,12 +44,12 @@ Previews of pages and pictures: [SPEC-preview.md](SPEC-preview.md).
 - **AR-2** On start the exe binds `127.0.0.1` on a random free port, creates a random 256-bit session token, and opens the interface in an app window (`--app=<url>`), window size 1000 × 720 DIP or the saved window (AR-7):
   **Google Chrome only** (`chrome.exe`), found via `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths` (HKLM, then HKCU). Without Chrome the start ends with a message box (AR-6): "DeskSafe needs Google Chrome: install it from google.com/chrome". No fallback to Edge or the default browser (decision 3): one browser means no fallback code, less testing and no behavior differences between browsers, and a new Edge profile signs in to the Windows Microsoft account by itself and turns on sync, while the default browser is often the user's own synced Edge.
 
-  Chrome gets its own profile (`--user-data-dir=%LOCALAPPDATA%\DeskSafe\Chrome`, `--no-first-run --no-default-browser-check`). When the window appears, DeskSafe gives it an app ID of its own (`DeskSafe`) with the relaunch command, name and icon (the exe's icon), through the window's property store: Chrome builds an app window's icon from a small favicon and enlarges it, which looks blurry on the taskbar (tested with SVG, ICO and PNG page icons, 2026-12-19); with the app ID the taskbar shows DeskSafe's own icon (TidySafe C90). The own profile is required: a running browser would take the window over and ignore size and position. It also keeps the user's extensions out of the page. TidySafe's PC app (`tidysafe-pc`, TidySafe SPEC §20.7.1) uses the same browser rule (Chrome only) and own profile, with a copy of `internal/launch` without the window place (AR-7); a change here is made to that copy too (decision 13).
+  Chrome gets its own profile (`--user-data-dir=%LOCALAPPDATA%\DeskSafe\Chrome`, `--no-first-run --no-default-browser-check --disable-extensions`). When the window appears, DeskSafe gives it an app ID of its own (`DeskSafe`) with the relaunch command, name and icon (the exe's icon), through the window's property store: Chrome builds an app window's icon from a small favicon and enlarges it, which looks blurry on the taskbar (tested with SVG, ICO and PNG page icons, 2026-12-19); with the app ID the taskbar shows DeskSafe's own icon (TidySafe C90). The own profile is required: a running browser would take the window over and ignore size and position. It also keeps the user's extensions out of the page. TidySafe's PC app (`tidysafe-pc`, TidySafe SPEC §20.7.1) uses the same browser rule (Chrome only) and own profile, with a copy of `internal/launch` without the window place (AR-7); a change here is made to that copy too (decision 13).
 - **AR-3** The token reaches the page only in the URL **fragment** (`/#t=<token>`), which browsers never send to servers or put in `Referer`. The page moves it to `sessionStorage` and removes it from the address bar (`history.replaceState`).
 - **AR-4** Several instances may run at the same time, each with its own port and token. No single-instance logic in v1.
 - **AR-5** Lifecycle: the exe ends when
   - the page reports closing (`pagehide` → `fetch('/api/bye', {keepalive: true})`; not `sendBeacon`, which can't send the token header) and doesn't come back within 10 s (a reload comes back), or
-  - no request has arrived for 3 minutes (the page sends `/api/ping` every 20 s; the margin covers background-tab timer throttling),
+  - no request has arrived for 3 minutes (the page sends `/api/ping` every 20 s; the margin covers background-tab timer throttling). Only running time counts: Go's clock on Windows goes on while the PC sleeps, when the page can't ping. The window report (AR-7) doesn't count as a sign of the page, since it may arrive after the goodbye,
   
   and in both cases no job is running. Before exiting, it deletes its temp folder (DND-3). There is no Quit command: closing the window is quitting.
 - **AR-6** A console window never appears (`-H windowsgui`). Start errors (e.g. Chrome not found) show in a native message box. TidySafe's PC app does the same for errors before its tray icon exists.
@@ -99,7 +99,8 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 
 - **API-1** One job at a time per instance; `POST /api/jobs` returns `409` while one runs. The page shows the busy state everywhere (UI-6).
 - **API-2** Jobs run `internal/pdf` with a context and write through `fsutil.WriteAtomic`. Overwriting was confirmed in the Save dialog.
-- **API-3** An output handle can't be an input handle of the same job, and an output path equal to an input path is refused (SPEC-pdf: originals are never modified).
+- **API-4** A panic while answering a request is a `500` with `{error}`; one in a job fails the job, one in a batch the file (`internal/guard`). The page only says that DeskSafe has ended when `/api/ping` fails too (UI-10).
+- **API-3** An output handle can't be an input handle of the same job, and an output that is the same file as an input (compared by path and by file identity, so also through a mapped drive) is refused (SPEC-pdf: originals are never modified).
 
 ## 4. Security
 
@@ -171,7 +172,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 ### 6.1 Merge
 
 - **MG-1** Add files… opens the Open dialog with multiple selection; files are appended in the dialog's order. The same file may be added more than once. Dropped PDFs are appended too.
-- **MG-2** Unreadable files are skipped; the result line says how many, the tooltip lists them with their errors.
+- **MG-2** Unreadable files, and files protected against changes (owner password; pdfcpu can't merge them), are skipped; the result line says how many, the tooltip lists them with their errors.
 - **MG-3** (Or as thumbnails, SPEC-preview.) Rows `# · File · Pages · Size · Folder` (dropped files: "Dropped file"). Move up / Move down move the selection by one, blocks together; Remove removes the selection; Clear empties the list.
 - **MG-4** Enabled: Move up/down and Remove with a selection; Clear with rows; **Merge…** with at least two rows.
 - **MG-5** Merge… opens the Save dialog with `merged.pdf` in the first file's folder (Documents for a dropped first file).
@@ -186,6 +187,7 @@ The threat: other web pages in the user's browser, and other local processes, tr
 - **PG-4** Deleting every page is refused ("At least one page must stay.").
 - **PG-5** Enabled: moves and Delete with a selection; Reverse all with two or more pages; Reset when the list differs from the original; **Save as…** when a file is open.
 - **PG-6** Save as… proposes `<name>-edited.pdf` next to the original and writes exactly the listed pages in list order (`pdf.Rearrange`).
+- **PG-6a** Below the path, the page says what the new file won't have: bookmarks and attachments (`pdf.Rearrange` copies pages only), and a valid digital signature. The signature note is also on Compress, and Merge counts signed files in its info line.
 - **PG-7** Info line: `X of N pages`, then ` · k deleted` and/or ` · order changed`, or ` · unchanged`.
 
 ### 6.3 Compress
@@ -226,7 +228,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 - **RN-7 Preview.** Rows `Name · New name · Folder`; folders carry a folder glyph. *New name* is empty when the item stays as it is, or names the problem: an empty name, characters `\ / : * ? " < > |` or control characters, a trailing dot or space, a reserved name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with an extension), more than 255 characters, or the same name as another listed item in the same folder (case-insensitive). **Only changed** hides unchanged rows. The preview updates as you type.
 - **RN-8 Info line:** `N items · k to rename`, then ` · p problems` or the regular expression's error.
 - **RN-9 Rename** (Ctrl+S) is enabled when something would change and there are no problems. The server checks everything again before touching anything, including names already taken on disk by items not being renamed; if anything is wrong, nothing is renamed and the rows show why. Then it renames items inside folders before the folders themselves, uses temporary names for swaps (a ↔ b), never replaces an existing file, and goes on after a failure (e.g. a file in use). Result: `Renamed k items · duration`, or `Renamed k of n items; m failed` with the reasons in the tooltip. The list shows the new names afterwards.
-- **RN-10 Undo** gives the items of the last rename their previous names, with the same checks. It's available until the next rename, until Clear, and while DeskSafe runs; items renamed or removed meanwhile by others fail with a reason, the rest are restored.
+- **RN-10 Undo** gives the items of the last rename their previous names, with the same checks. It's available until the next rename, until Clear, and while DeskSafe runs; items renamed or removed meanwhile by others fail with a reason, the rest are restored. What failed can be undone again.
 - **RN-11 Access keys:** Search for (S), Replace with (W), regular e**x**pressions, match a**l**l, case sens**i**tive, **E**numerate, random **v**alues, apply **t**o, capitali**z**ation, **d**ate/time from, Add files (A), Add f**o**lder, Re**m**ove, **C**lear, **U**ndo, **R**ename. Ctrl+O is Add files…. Options keep their values while DeskSafe runs; they aren't saved.
 
 ## 7. Packages
