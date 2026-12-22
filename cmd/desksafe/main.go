@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/phsc84/desksafe/internal/clipboard"
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/ghostscript"
 	"github.com/phsc84/desksafe/internal/launch"
@@ -22,7 +23,7 @@ var version = "dev" // set via -ldflags "-X main.version=..."
 func main() {
 	noBrowser := flag.Bool("no-browser", false, "print the URL instead of opening a browser (development)")
 	experimental := flag.Bool("experimental", os.Getenv("DESKSAFE_EXPERIMENTAL") == "1",
-		"show tools that aren't released yet: Archive (PDF/A) (also DESKSAFE_EXPERIMENTAL=1)")
+		"show tools that aren't released yet: Archive (PDF/A), images, audio, Proton Pass export (also DESKSAFE_EXPERIMENTAL=1)")
 	experimentalDelete := flag.Bool("experimental-delete", os.Getenv("DESKSAFE_EXPERIMENTAL_DELETE") == "1",
 		"as -experimental, and offer Delete originals in folder runs (also DESKSAFE_EXPERIMENTAL_DELETE=1)")
 	flag.Parse()
@@ -37,6 +38,10 @@ func main() {
 		st = settings.Load(settingsPath)
 	}
 	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version, Experimental: *experimental, ExperimentalDelete: *experimentalDelete}
+	opts.Clipboard = clipboard.New()
+	opts.PasswordsEnv = func() server.PasswordsEnv {
+		return server.PasswordsEnv{AppWindow: !*noBrowser, ForcedExtensions: launch.ForcedExtensions(), ClipboardHistory: clipboard.History()}
+	}
 	if *experimental {
 		go ghostscript.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
 	}

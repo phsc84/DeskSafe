@@ -79,6 +79,14 @@ func (f *fakeDialogs) OpenCover(string) (string, error) {
 	return p[0], err
 }
 
+func (f *fakeDialogs) OpenExport(string) (string, error) {
+	p, err := f.next("export")
+	if len(p) == 0 {
+		return "", err
+	}
+	return p[0], err
+}
+
 func (f *fakeDialogs) SavePicture(title, suggested, _ string) (string, error) {
 	return f.Save(title, suggested)
 }

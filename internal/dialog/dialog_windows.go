@@ -78,12 +78,13 @@ var (
 			"*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff"},
 		{"All files (*.*)", "*.*"},
 	}
-	audioTypes = [][2]string{{"Audio (*.mp3;*.flac)", "*.mp3;*.flac"}, {"All files (*.*)", "*.*"}}
-	csvTypes   = [][2]string{{"CSV files (*.csv)", "*.csv"}, {"All files (*.*)", "*.*"}}
-	coverTypes = [][2]string{{"Pictures (*.jpg;*.jpeg;*.png)", "*.jpg;*.jpeg;*.png"}, {"All files (*.*)", "*.*"}}
-	jpegTypes  = [][2]string{{"JPEG picture (*.jpg)", "*.jpg;*.jpeg"}}
-	pngTypes   = [][2]string{{"PNG picture (*.png)", "*.png"}}
-	anyType    = [][2]string{{"All files (*.*)", "*.*"}}
+	audioTypes  = [][2]string{{"Audio (*.mp3;*.flac)", "*.mp3;*.flac"}, {"All files (*.*)", "*.*"}}
+	csvTypes    = [][2]string{{"CSV files (*.csv)", "*.csv"}, {"All files (*.*)", "*.*"}}
+	coverTypes  = [][2]string{{"Pictures (*.jpg;*.jpeg;*.png)", "*.jpg;*.jpeg;*.png"}, {"All files (*.*)", "*.*"}}
+	exportTypes = [][2]string{{"Proton Pass export (*.zip;*.pgp)", "*.zip;*.pgp"}, {"All files (*.*)", "*.*"}}
+	jpegTypes   = [][2]string{{"JPEG picture (*.jpg)", "*.jpg;*.jpeg"}}
+	pngTypes    = [][2]string{{"PNG picture (*.png)", "*.png"}}
+	anyType     = [][2]string{{"All files (*.*)", "*.*"}}
 )
 
 // native shows the dialogs on one dedicated COM thread (DLG-1).
@@ -312,9 +313,12 @@ func saveFile(title, suggested string, types [][2]string, ext string) (string, e
 	return itemPath(item)
 }
 
-func (n *native) OpenCover(title string) (path string, err error) {
+func (n *native) OpenCover(title string) (string, error)  { return n.openOne(title, coverTypes) }
+func (n *native) OpenExport(title string) (string, error) { return n.openOne(title, exportTypes) }
+
+func (n *native) openOne(title string, types [][2]string) (path string, err error) {
 	var paths []string
-	n.run(func() { paths, err = openItems(title, fosFileMustExist, coverTypes) })
+	n.run(func() { paths, err = openItems(title, fosFileMustExist, types) })
 	if len(paths) > 0 {
 		path = paths[0]
 	}

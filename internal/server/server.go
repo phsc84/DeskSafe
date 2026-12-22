@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/audio"
+	"github.com/phsc84/desksafe/internal/clipboard"
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/guard"
@@ -63,6 +64,10 @@ type Options struct {
 	// AU-8); SaveAudioTags saves new ones. Both optional.
 	AudioTags     *settings.AudioTags
 	SaveAudioTags func(settings.AudioTags)
+	// PasswordsEnv is asked when the Proton Pass export viewer opens; Clipboard
+	// clears what it copied (SPEC-passwords PUI-4). Both optional.
+	PasswordsEnv func() PasswordsEnv
+	Clipboard    clipboard.System
 }
 
 // Server is one instance of the local server.
@@ -90,6 +95,7 @@ type Server struct {
 	undo     []undoItem       // the last rename (RN-10)
 	renameMu sync.Mutex       // one rename or undo at a time
 	audio    audioState       // the audio pages (SPEC-audio)
+	clip     *clipboard.Guard // nil where the clipboard can't be cleared
 
 	done     chan struct{}
 	doneOnce sync.Once
@@ -143,6 +149,7 @@ func New(opts Options) (*Server, error) {
 		renaming: map[string]*file{},
 		audio:    audioState{files: map[string]*file{}, undo: map[string]*audio.Undo{}, tags: tagsFromSettings(opts.AudioTags)},
 		done:     make(chan struct{}),
+		clip:     clipboard.NewGuard(opts.Clipboard),
 	}
 	s.preview = preview.New(s.busy)
 	s.preview.TempDir = s.tempDir
@@ -182,7 +189,12 @@ func (s *Server) Stop() { s.stop() }
 
 func (s *Server) stop() { s.doneOnce.Do(func() { close(s.done) }) }
 
-func (s *Server) cleanup() { os.RemoveAll(s.tempDir) }
+func (s *Server) cleanup() {
+	if s.clip != nil {
+		s.clip.Clear()
+	}
+	os.RemoveAll(s.tempDir)
+}
 
 // watch ends the server when the page has gone (AR-5). It never ends it
 // while a job runs.
@@ -272,6 +284,8 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/audio/picture/save", s.handleAudioPictureSave)
 	api.HandleFunc("POST /api/audio/cover", s.handleAudioCover)
 	api.HandleFunc("POST /api/audio/save", s.handleAudioSave)
+	api.HandleFunc("POST /api/passwords/read", s.handlePasswordsRead)
+	api.HandleFunc("POST /api/clipboard", s.handleClipboard)
 	static := http.FileServerFS(s.opts.Assets)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -286,6 +300,10 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
+		if isPasswords(r.URL.Path) && !s.opts.Experimental {
+			http.NotFound(w, r)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			got := r.Header.Get("X-DeskSafe-Token") // SEC-2
 			if subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) != 1 {
@@ -307,6 +325,9 @@ func (s *Server) Handler() http.Handler {
 		}
 		w.Header().Set("Content-Security-Policy", csp) // SEC-5
 		w.Header().Set("X-Frame-Options", "DENY")
+		if isPasswords(r.URL.Path) && s.servePasswords(w, r) {
+			return
+		}
 		if r.URL.Path == "/js/features.js" { // which tools the page shows
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			fmt.Fprintf(w, "export const experimental = %t;\nexport const deleteOriginals = %t;\n",

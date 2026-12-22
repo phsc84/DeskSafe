@@ -61,6 +61,7 @@ type file struct {
 	renamable bool // added on the Rename page, so it may be renamed (SEC-6)
 	outDir    bool // an output folder chosen in the folder dialog (OUT-1)
 	inDir     bool // the folder of a folder run (SPEC-folders FR-1)
+	export    bool // chosen on the Proton Pass export page (SPEC-passwords PIN-2)
 }
 
 const (
@@ -110,16 +111,21 @@ func (s *Server) handleDialogOpen(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Title    string `json:"title"`
 		Multiple bool   `json:"multiple"`
-		Kind     string `json:"kind"` // "image" for the image tools (IU-1)
+		Kind     string `json:"kind"` // "image" for the image tools (IU-1), "export" for Proton Pass exports
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	images := req.Kind == "image"
+	images, export := req.Kind == "image", req.Kind == "export" && s.opts.Experimental
 	var paths []string
 	var err error
 	if images {
 		paths, err = s.opts.Dialogs.OpenImages(orDefault(req.Title, "Add pictures"))
+	} else if export {
+		var path string
+		if path, err = s.opts.Dialogs.OpenExport(orDefault(req.Title, "Open export")); path != "" {
+			paths = []string{path}
+		}
 	} else {
 		paths, err = s.opts.Dialogs.Open(orDefault(req.Title, "Open PDF"), req.Multiple)
 	}
@@ -134,7 +140,9 @@ func (s *Server) handleDialogOpen(w http.ResponseWriter, r *http.Request) {
 	files := make([]*file, 0, len(paths))
 	for _, p := range paths {
 		f := &file{path: p, Name: filepath.Base(p), Folder: filepath.Dir(p)}
-		if images {
+		if export {
+			f.export = true
+		} else if images {
 			f = inspectImage(f)
 		} else {
 			f = s.inspect(f)

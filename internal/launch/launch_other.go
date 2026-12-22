@@ -18,3 +18,6 @@ func Open(url string, _ *settings.Window, _ string) error {
 	}
 	return exec.Command(cmd, url).Start()
 }
+
+// ForcedExtensions reports false: only Windows has the policies.
+func ForcedExtensions() bool { return false }

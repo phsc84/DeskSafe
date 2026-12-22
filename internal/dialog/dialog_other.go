@@ -22,6 +22,7 @@ func (unsupported) OpenAudio(string) ([]string, error)                 { return 
 func (unsupported) Save(string, string) (string, error)                { return "", ErrUnsupported }
 func (unsupported) SaveReport(string, string) (string, error)          { return "", ErrUnsupported }
 func (unsupported) OpenCover(string) (string, error)                   { return "", ErrUnsupported }
+func (unsupported) OpenExport(string) (string, error)                  { return "", ErrUnsupported }
 func (unsupported) SavePicture(string, string, string) (string, error) { return "", ErrUnsupported }
 func (unsupported) Reveal(string) error                                { return ErrUnsupported }
 
