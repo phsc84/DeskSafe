@@ -56,7 +56,6 @@ export class TagsPage extends AudioPage {
 
     this.actions = { ...this.baseActions(), run: this.save, number: this.openNumber };
     this.setupNumberDialog();
-    addEventListener("beforeunload", (e) => { if (this.unsaved()) e.preventDefault(); }); // ED-7
     this.loadOptions();
     this.update();
   }

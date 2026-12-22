@@ -217,6 +217,7 @@ export const S = {
   savedPicture: (name) => `Saved as ${name}.`,
   numberCount: (k) => `${k} selected files, numbered in list order.`,
   infoUnsaved: (k) => ` · ${k} changed, not saved`,
+  discardChanges: (name) => `Discard the changes to ${name}?`, discard: "Discard", keepEditing: "Keep editing",
   discardTags: (k) => `${k} ${k === 1 ? "file has" : "files have"} unsaved changes. Discard them?`,
   failSaveTags: "Saving failed.",
   doneSaveTags: (k, dur) => `${k} saved · ${dur}`,

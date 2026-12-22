@@ -41,6 +41,9 @@ class App {
     addEventListener("keyup", (e) => { if (e.key === "Alt") document.body.classList.remove("show-keys"); });
     addEventListener("blur", () => document.body.classList.remove("show-keys"));
     this.setupDrop();
+    addEventListener("beforeunload", (e) => { // SPEC-audio ED-7, UI-10b
+      if (!this.leaving && Object.values(this.pages).some((p) => p.unsaved?.())) e.preventDefault();
+    });
     document.getElementById("settings-file").addEventListener("click", () => // AR-8
       api.revealSettings().catch((e) => this.target.result.error(S.failSettings, e.message)));
     api.keepAlive((st) => {
@@ -114,9 +117,9 @@ class App {
    * show the dashboard instead: at the start, nothing is shown yet. */
   leave(href) {
     const work = Object.values(this.pages).some((p) =>
-      [p, p.source].some((x) => x && (x.file || x.files?.length || x.items?.length)) || p.source?.folder);
+      [p, p.source].some((x) => x && (x.file || x.files?.length || x.items?.length || x.list?.length)) || p.source?.folder);
     const stay = this.busy || (this.current?.confirmLeave && !this.current.confirmLeave()) || (work && !confirm(S.leaveLists));
-    if (!stay) location.assign(href);
+    if (!stay) { this.leaving = true; location.assign(href); }
     else if (this.currentId) history.replaceState(null, "", "#" + this.currentId);
     else return false;
     return true;
@@ -158,6 +161,11 @@ class App {
       e.preventDefault();
       const b = p.buttons[p.primaryAction()];
       if (b && !b.disabled) p.do(p.primaryAction());
+      return;
+    }
+    if (p.history && ctrl && !e.altKey && !typing && /^[zy]$/i.test(e.key)) { // UI-10a
+      e.preventDefault();
+      p.do(e.key.toLowerCase() === "y" || e.shiftKey ? "redo" : "undo");
       return;
     }
     const inTable = p.table && e.target.closest?.("[data-table]");

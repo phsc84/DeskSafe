@@ -64,6 +64,10 @@ h1 { font-size: 20px; font-weight: 600; margin: 0; }
 .card { flex: 1; min-height: 0; min-width: 0; border: 1px solid var(--lines); border-radius: var(--radius); padding: var(--card-pad); position: relative; display: flex; flex-direction: column; }
 .side { width: var(--side-w); display: flex; flex-direction: column; gap: 6px; flex: none; }
 .side .gap { height: 6px; }
+.side .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.side .pair button { padding: 0; }
+.run-dialog.ask { width: min(440px, calc(100vw - 48px)); }
+.run-dialog.ask h2 { margin-bottom: 18px; overflow-wrap: anywhere; }
 .bar { display: flex; align-items: center; gap: var(--gap); }
 .info { flex: 1; color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
