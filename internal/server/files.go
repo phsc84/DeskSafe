@@ -59,7 +59,12 @@ type file struct {
 	inDir     bool // the folder of a folder run (SPEC-folders FR-1)
 }
 
-const maxUpload = 2 << 30 // SEC-7
+const (
+	maxUpload = 2 << 30 // SEC-7
+	// maxJSON has room for the largest request: 20,000 items to rename, each
+	// with a new name of 255 characters (RN-1, RN-7).
+	maxJSON = 32 << 20
+)
 
 func (s *Server) register(f *file) *file {
 	f.Handle = randomHex(16)
@@ -270,7 +275,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 // --- JSON helpers -------------------------------------------------------------------
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSON))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil && !errors.Is(err, io.EOF) {
 		writeError(w, http.StatusBadRequest, "Invalid request.")
