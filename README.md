@@ -78,6 +78,25 @@ confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
   action, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
   `Alt` + underlined letter for every button.
 
+### Passwords *(experimental)*
+
+Hidden until tested with a real export: start with `-experimental`.
+Details: [docs/SPEC-passwords.md](docs/SPEC-passwords.md).
+
+| Page | What it does |
+|---|---|
+| **Proton Pass export** | Read an encrypted Proton Pass export offline, for when Proton can't be reached: search, details, reveal and copy single secrets, current 2FA codes. Read-only. |
+
+Make the export in Proton Pass's settings, encrypted with a passphrase;
+unencrypted exports are refused. The file is decrypted in the window; `DeskSafe.exe`
+never gets the passphrase or anything decrypted, and nothing decrypted is
+written to disk. A copied secret is cleared from the clipboard after 30 s, and
+the page locks itself after 5 minutes without input. What this can't protect
+against: malware on this PC, people or programs looking at the screen, and
+Windows clipboard history (Win+V), which keeps a copy if it is switched on.
+Memory can't be wiped reliably, so parts may reach the page file. Keep the
+passphrase somewhere that doesn't need Proton Pass.
+
 ### Audio *(experimental)*
 
 Hidden until tested with real music files: start with `-experimental`.
@@ -133,6 +152,7 @@ Development on any platform (native dialogs are Windows-only):
 ```
 go test -race ./...
 node --test web/test/*.test.mjs      # optional, needs Node
+go run ./cmd/passview/build           # once: the password viewer, embedded by the next build
 go run ./cmd/desksafe -no-browser    # prints the URL to open
 go run ./cmd/desksafe -experimental  # also shows tools that aren't released yet
 go run ./cmd/desksafe -experimental-delete  # and Delete originals in folder runs

@@ -6,6 +6,10 @@ if (-not $Version) { $Version = "dev" }
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path dist | Out-Null
 
+# The Proton Pass export viewer, embedded into the exe (docs/SPEC-passwords.md PW-5)
+go run ./cmd/passview/build
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
 go vet ./...
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 go test ./...

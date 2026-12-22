@@ -83,6 +83,14 @@ Source:   https://go.googlesource.com/
 Copyright: the Go Authors
 
 
+Go modules of the Proton Pass export viewer (OpenPGP)
+----------------------------------------------------
+github.com/ProtonMail/go-crypto     BSD 3-Clause, Copyright the Go Authors
+                                    and Proton AG
+github.com/cloudflare/circl         BSD 3-Clause, Copyright Cloudflare
+wasm_exec.js of the Go distribution BSD 3-Clause, Copyright the Go Authors
+
+
 Other Go modules (indirect, through pdfcpu)
 -------------------------------------------
 github.com/hhrutter/tiff            BSD 3-Clause

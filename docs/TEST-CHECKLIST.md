@@ -90,7 +90,22 @@ That shows the experimental tools **and** *Delete originals*. Work on
 - [ ] The same on the NAS copy (slower is fine).
 - [ ] *Keep modification date* keeps the date in Explorer; without it the date is now.
 
+## 9. Proton Pass export
+
+Export and passphrase stay with you: nothing of them goes to Claude or into the repository.
+
+- [ ] *Open export…* with your own export: it unlocks, in under 5 s, and the number of items fits Proton Pass (count the trash with *Show trash*).
+- [ ] Spot checks against Proton Pass: a login with 2FA (same code), a card, a note, an item with extra fields.
+- [ ] Chrome does **not** offer to save the passphrase, neither at Unlock nor at Lock.
+- [ ] Copy a password, paste it into Notepad and stay there: after 30 s Ctrl+V pastes nothing. Copy a password, then other text: that text is still there after 30 s.
+- [ ] Copy a password and close the window: the clipboard is empty.
+- [ ] With clipboard history (Win+V) on, the message after copying says so.
+- [ ] The page locks after 5 minutes without input, after 1 minute minimized, and right after waking the PC from a longer sleep.
+- [ ] No banner about extensions or the window. (With a test entry in `HKCU\Software\Policies\Google\Chrome\ExtensionInstallForcelist` there is one; remove the entry again.)
+- [ ] It works with the network unplugged.
+
 ## Afterwards
 
 If 2 and 3 pass, the tools lose their *experimental* mark. *Delete originals*
-follows when 5 and 6 pass, too. The audio tools lose theirs when 8 passes.
+follows when 5 and 6 pass, too. The audio tools lose theirs when 8 passes,
+Proton Pass export when 9 passes.
