@@ -49,7 +49,7 @@ afterEach(async () => {
 const answer = (...paths) => server.stdin.write(paths.join("|") + "\n");
 const info = (id) => page.locator(`#page-${id} [data-info]`).first();
 const result = (id) => page.locator(`#page-${id} [data-result]`).first();
-const says = (loc, text) => loc.filter({ hasText: text }).waitFor({ timeout: 20000 });
+const says = (loc, text, timeout = 20000) => loc.filter({ hasText: text }).waitFor({ timeout });
 const press = (...keys) => keys.reduce((p, k) => p.then(() => page.keyboard.press(k)), Promise.resolve());
 
 async function drop(...files) {
@@ -77,7 +77,7 @@ test("a file that vanished isn't the end of the server (review 0002)", async () 
   assert.ok(await page.locator("#ended").isHidden());
 });
 
-test("renaming 12,000 files (review 0005)", { timeout: 120000 }, async () => {
+test("renaming 12,000 files (review 0005)", { timeout: 240000 }, async () => {
   const many = join(work, "many");
   mkdirSync(many);
   for (let i = 0; i < 12000; i++) writeFileSync(join(many, `a rather long name of a file ${String(i).padStart(5, "0")}.txt`), "");
@@ -89,7 +89,8 @@ test("renaming 12,000 files (review 0005)", { timeout: 120000 }, async () => {
   await page.locator("#page-rename input[type=text]").nth(1).fill("very");
   await says(info("rename"), "12000 to rename");
   await press("Control+s");
-  await says(result("rename"), "Renamed 12,000 items");
+  // Windows needs about 2 ms per file, more on a busy PC.
+  await says(result("rename"), "Renamed 12,000 items", 120000);
   assert.ok(readdirSync(many).every((n) => n.startsWith("a very long")));
 });
 

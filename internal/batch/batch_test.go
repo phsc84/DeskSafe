@@ -47,6 +47,9 @@ func TestCancel(t *testing.T) {
 			if i == 5 {
 				cancel()
 			}
+			if i > 5 {
+				<-ctx.Done() // the other worker may get here before the cancel
+			}
 			return i, ctx.Err() == nil
 		},
 	})
@@ -59,7 +62,7 @@ func TestCancel(t *testing.T) {
 			}
 		}
 	}
-	if n > 6 || done[5] {
+	if n > 5 || done[5] {
 		t.Errorf("%d finished", n)
 	}
 }

@@ -51,10 +51,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # Installed, not "go run": with GOOS=js that would build the checker itself as WebAssembly.
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
       - name: Known vulnerabilities in what DeskSafe calls (SPEC-passwords PW-6)
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: '"$(go env GOPATH)/bin/govulncheck" ./...'
       - name: The same for the password viewer
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./cmd/passview
+        run: '"$(go env GOPATH)/bin/govulncheck" ./cmd/passview'
         env:
           GOOS: js
           GOARCH: wasm
