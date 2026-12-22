@@ -36,6 +36,8 @@ export const S = {
   failDrop: "Only PDF files can be dropped here.",
   failLastPage: "At least one page must stay.",
   failDialog: "The file dialog couldn't be shown.",
+  failSendFile: "The file couldn't be read. It may have been moved, deleted or locked by another program.",
+  failRequest: "DeskSafe didn't answer. Please try again.",
   failGone: "DeskSafe isn't running any more.",
   failSettings: "The settings file couldn't be shown.",
 

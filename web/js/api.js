@@ -1,5 +1,7 @@
 // Talking to the local server (SPEC-webui sections 2–3).
 
+import { S } from "./strings.js";
+
 const TOKEN_KEY = "desksafe-token";
 
 /** Takes the token from the URL fragment (AR-3) into sessionStorage and
@@ -16,6 +18,16 @@ export class ApiError extends Error {
   constructor(message, status, data = {}) { super(message); this.status = status; this.data = data; }
 }
 
+/** Whether the server still answers. */
+async function alive() {
+  try {
+    await fetch("/api/ping", { method: "POST", headers: { "X-DeskSafe-Token": sessionStorage.getItem(TOKEN_KEY) || "" } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Calls the API; resolves with the parsed JSON (or null for 204). */
 export async function call(path, body, { method = "POST", raw = null, headers = {}, keepalive = false } = {}) {
   let res;
@@ -30,7 +42,11 @@ export async function call(path, body, { method = "POST", raw = null, headers = 
       body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
   } catch {
-    throw new ApiError("gone", 0); // the server has ended
+    // Not necessarily the end of the server: a dropped file that was moved,
+    // deleted or locked since makes fetch fail in the same way. Status 0
+    // closes the window (UI-10), so ask first.
+    if (path === "ping" || !(await alive())) throw new ApiError("gone", 0);
+    throw new ApiError(raw ? S.failSendFile : S.failRequest, -1);
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
