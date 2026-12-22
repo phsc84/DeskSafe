@@ -41,12 +41,18 @@ func SiblingName(path, suffix string) string {
 	return strings.TrimSuffix(path, ext) + "-" + suffix + ext
 }
 
-// SameFile reports whether a and b refer to the same path.
+// SameFile reports whether a and b are the same file: the same path, or two
+// ways to one file (a mapped drive and its network path, a hard link).
 func SameFile(a, b string) bool {
 	aa, err1 := filepath.Abs(a)
 	bb, err2 := filepath.Abs(b)
 	if err1 != nil || err2 != nil {
 		return a == b
 	}
-	return strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb))
+	if strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb)) {
+		return true
+	}
+	x, err1 := os.Stat(aa)
+	y, err2 := os.Stat(bb)
+	return err1 == nil && err2 == nil && os.SameFile(x, y)
 }
