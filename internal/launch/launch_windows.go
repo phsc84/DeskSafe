@@ -30,7 +30,12 @@ type launcher struct {
 }
 
 var system = launcher{find: appPath, start: startReaped,
-	shown: func() { brandWhenShown(visibleWindows, brandWindow, time.Minute, 250*time.Millisecond) }}
+	shown: func() {
+		brandWhenShown(visibleWindows,
+			func(h windows.HWND) bool { return windowAppID(h) == appID },
+			func(h windows.HWND) { ours.Store(uintptr(h)); brandWindow(h) },
+			time.Minute, 250*time.Millisecond)
+	}}
 
 // Open shows url in an app window of Chrome (AR-2), at the saved window's
 // place when there is one (AR-7). Without Chrome it returns ErrNoChrome and

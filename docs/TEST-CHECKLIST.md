@@ -64,6 +64,23 @@ That shows the experimental tools **and** *Delete originals*. Work on
 - [ ] Everything can be reached with the keyboard alone.
 - [ ] Closing the window ends DeskSafe (Task Manager), during a folder run only once the run is finished.
 
+- [ ] Click *Add files…* and switch to another program at once: the dialog stands in front of DeskSafe and doesn't block the other program.
+- [ ] Start DeskSafe twice: both windows have the sharp icon, each on its own place, and dialogs belong to the window that asked.
+- [ ] Put the PC to sleep for 10 minutes with files in a list, wake it and go on working: the list and *Save as…* still work.
+- [ ] Minimize the window, wait a few seconds, close it from the taskbar and start DeskSafe again: it opens at the old place in the old size.
+- [ ] The PC doesn't go to sleep during a long single conversion to PDF/A either.
+
+## 7a. PDFs: pages, several files, next step
+
+- [ ] **Edit pages** with a real document that has bookmarks (e.g. a manual): reorder, delete a chapter, rotate a scan, *Save as…*. In Adobe Reader or Edge the other bookmarks lead to the right pages, the rotation is right, forms can still be filled in.
+- [ ] Search the new file in Adobe Reader for a word that stood only on a deleted page: not found.
+- [ ] *Save selection as…* writes only the selected pages.
+- [ ] `Ctrl+Z` and `Ctrl+Y` in Edit pages and Merge; opening another PDF with changes asks; closing the window asks.
+- [ ] Drop a PDF, several PDFs and a photo on the start page: the offered tools make sense.
+- [ ] After Merge: *Open* starts the PDF program; *Use in…* → Compress, then → Archive.
+- [ ] **Compress** with several PDFs at once, next to the originals and into a folder; *Cancel* during a large one.
+- [ ] Compression level, format, quality and percentage are as you left them after a restart; *Remove location* and *Delete originals* are off.
+
 ## 8. Audio (copies only)
 
 **Clean up tags**

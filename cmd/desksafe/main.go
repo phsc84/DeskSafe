@@ -37,7 +37,7 @@ func main() {
 	if pathErr == nil {
 		st = settings.Load(settingsPath)
 	}
-	opts := server.Options{Dialogs: dialog.New(), Assets: web.Assets, Version: version, Experimental: *experimental, ExperimentalDelete: *experimentalDelete}
+	opts := server.Options{Dialogs: dialog.New(launch.Window), Assets: web.Assets, Version: version, Experimental: *experimental, ExperimentalDelete: *experimentalDelete}
 	opts.Clipboard = clipboard.New()
 	opts.PasswordsEnv = func() server.PasswordsEnv {
 		return server.PasswordsEnv{AppWindow: !*noBrowser, ForcedExtensions: launch.ForcedExtensions(), ClipboardHistory: clipboard.History()}

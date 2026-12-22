@@ -11,7 +11,7 @@ type unsupported struct{}
 
 // New returns dialogs that report ErrUnsupported (only Windows has native
 // dialogs in v1).
-func New() Dialogs { return unsupported{} }
+func New(func() uintptr) Dialogs { return unsupported{} }
 
 func (unsupported) Open(string, bool) ([]string, error)                { return nil, ErrUnsupported }
 func (unsupported) OpenAny(string) ([]string, error)                   { return nil, ErrUnsupported }
