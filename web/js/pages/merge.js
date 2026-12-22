@@ -12,6 +12,7 @@ import { size, plural, count, duration } from "../format.js";
 export class MergePage extends ListPage {
   constructor(app) {
     super(app, "merge");
+    this.known = []; // files the server keeps for this page
     this.merged = null; // the list that was merged last
     this.hint = this.el.querySelector("[data-hint]");
     this.optimize = this.el.querySelector("[data-optimize]"); // MG-7
@@ -48,6 +49,14 @@ export class MergePage extends ListPage {
 
   openAction() { return "add"; }
   primaryAction() { return "run"; }
+
+  show(list, sel) {
+    super.show(list, sel);
+    // Files in no state that Undo or Redo could bring back.
+    const kept = [...new Set([list, ...this.history.states().map(([l]) => l)].flat())];
+    this.release(this.known, kept);
+    this.known = kept;
+  }
 
   /** Closing asks first while there are files that weren't merged. */
   unsaved() { return this.list.length >= 2 && this.list !== this.merged; }

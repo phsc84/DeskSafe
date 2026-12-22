@@ -6,9 +6,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 
+	"github.com/phsc84/desksafe/internal/batch"
 	"github.com/phsc84/desksafe/internal/fsutil"
 	"github.com/phsc84/desksafe/internal/guard"
 )
@@ -84,7 +84,7 @@ type run struct {
 	progress func(Progress)
 	stop     context.CancelCauseFunc
 
-	mu      sync.Mutex
+	// Changed only before the batch and in its reports, which never overlap.
 	p       Progress
 	start   time.Time
 	pending int // files that need converting, for the time left
@@ -127,34 +127,16 @@ func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func
 	r.pending = len(todo)
 	r.report()
 
-	next := make(chan int)
-	var wg sync.WaitGroup
-	for range min(t.Workers(), len(todo)) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := range next {
-				if ctx.Err() != nil {
-					continue // cancelled while this file was handed out
-				}
-				r.started(files[i].Rel)
-				if row, ok := r.file(ctx, files[i]); ok {
-					rows[i] = row
-					r.finished(&rows[i])
-				}
-			}
-		}()
-	}
-feed:
-	for _, i := range todo {
-		select {
-		case next <- i:
-		case <-ctx.Done():
-			break feed
-		}
-	}
-	close(next)
-	wg.Wait()
+	batch.Run(ctx, len(todo), batch.Task[Row]{
+		Workers: t.Workers(),
+		Do:      func(ctx context.Context, k int) (Row, bool) { return r.file(ctx, files[todo[k]]) },
+		Failed: func(k int, err error) Row {
+			f := files[todo[k]]
+			return Row{Path: f.Rel, Before: f.Info.Size(), Warnings: []string{}, Outcome: Failed, Reason: reason(err)}
+		},
+		Started:  func(k int) { r.started(files[todo[k]].Rel) },
+		Finished: func(k int, row Row) { rows[todo[k]] = row; r.finished(&row) },
+	})
 
 	done := rows[:0]
 	for _, row := range rows {
@@ -305,15 +287,11 @@ func (r *run) delete(path string) (how, keep string) {
 // --- counters ---------------------------------------------------------------
 
 func (r *run) started(rel string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.p.Current = rel
 	r.report()
 }
 
 func (r *run) finished(row *Row) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.worked++
 	r.count(row)
 	r.p.EtaMs = eta(time.Since(r.start), r.worked, r.pending)

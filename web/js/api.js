@@ -81,6 +81,9 @@ export async function readExport(handle) {
 /** step: "expect", "copied" or "clear" (PUI-4). */
 export const clipboard = (step, keepalive = false) => call("clipboard", { step }, { keepalive });
 
+/** Files the page doesn't need any more: dropped ones are deleted (UP-4). */
+export const release = (handles) => call("files/release", { handles });
+
 /** Rename (SPEC-webui 6.4). */
 export const renameAdd = (folders, title) => call("rename/add", { folders, title });
 export const rename = (items) => call("rename", { items });

@@ -86,16 +86,17 @@ type Server struct {
 	originals func() (del folderrun.Originals, end func())
 
 	mu       sync.Mutex
-	files    map[string]*file
+	files    map[string]item // by handle
 	job      *job
 	jobs     map[string]*job
-	quiet    time.Duration    // running time since the last sign of the page
-	left     bool             // the page said goodbye and hasn't come back
-	renaming map[string]*file // items added for Rename, by lowercase path (RN-1)
-	undo     []undoItem       // the last rename (RN-10)
-	renameMu sync.Mutex       // one rename or undo at a time
-	audio    audioState       // the audio pages (SPEC-audio)
-	clip     *clipboard.Guard // nil where the clipboard can't be cleared
+	jobOrder []string               // ids in jobs, the oldest first
+	quiet    time.Duration          // running time since the last sign of the page
+	left     bool                   // the page said goodbye and hasn't come back
+	renaming map[string]*renameItem // items added for Rename, by lowercase path (RN-1)
+	undo     []undoItem             // the last rename (RN-10)
+	renameMu sync.Mutex             // one rename or undo at a time
+	audio    audioState             // the audio pages (SPEC-audio)
+	clip     *clipboard.Guard       // nil where the clipboard can't be cleared
 
 	done     chan struct{}
 	doneOnce sync.Once
@@ -144,10 +145,10 @@ func New(opts Options) (*Server, error) {
 			bin := recycle.New()
 			return folderrun.Originals{Recycle: bin.Recycle, NoBin: recycle.NoBin}, bin.Close
 		},
-		files:    map[string]*file{},
+		files:    map[string]item{},
 		jobs:     map[string]*job{},
-		renaming: map[string]*file{},
-		audio:    audioState{files: map[string]*file{}, undo: map[string]*audio.Undo{}, tags: tagsFromSettings(opts.AudioTags)},
+		renaming: map[string]*renameItem{},
+		audio:    audioState{files: map[string]*audioFile{}, undo: map[string]*audio.Undo{}, tags: tagsFromSettings(opts.AudioTags)},
 		done:     make(chan struct{}),
 		clip:     clipboard.NewGuard(opts.Clipboard),
 	}
@@ -254,6 +255,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/dialog/save", s.handleDialogSave)
 	api.HandleFunc("POST /api/dialog/folder", s.handleDialogFolder)
 	api.HandleFunc("POST /api/upload", s.handleUpload)
+	api.HandleFunc("POST /api/files/release", s.handleRelease)
 	api.HandleFunc("POST /api/jobs", s.handleStartJob)
 	api.HandleFunc("GET /api/jobs/{id}", s.handleJob)
 	api.HandleFunc("POST /api/jobs/{id}/cancel", s.handleCancelJob)

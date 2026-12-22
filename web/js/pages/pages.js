@@ -102,6 +102,7 @@ export class PagesPage extends ListPage {
       this.result.error(S.failOpen(info.name), info.error);
       return;
     }
+    this.release([this.file]);
     this.file = info;
     this.history.clear();
     this.saved = JSON.stringify(original(info.pages));

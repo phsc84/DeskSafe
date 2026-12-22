@@ -27,10 +27,10 @@ func TestEditTagsFlow(t *testing.T) {
 	f.s.opts.Experimental = true
 	music := filepath.Join(f.dir, "music")
 	pic := testPNG(t)
-	a := audioFile(t, music, "a.flac", at.FLAC(at.FLACAudio(300),
+	a := writeAudio(t, music, "a.flac", at.FLAC(at.FLACAudio(300),
 		at.Block{Type: audiotag.BlockVorbis, Data: at.Vorbis("v", "TITLE=A", "ARTIST=Band", "COMMENT=x")},
 		at.Block{Type: audiotag.BlockPicture, Data: at.FLACPicture(4, "image/png", "back", pic)}))
-	b := audioFile(t, music, "b.mp3", mp3v23("B"))
+	b := writeAudio(t, music, "b.mp3", mp3v23("B"))
 	coverPath := filepath.Join(f.dir, "cover.png")
 	os.WriteFile(coverPath, pic, 0o644)
 	origA, _ := os.ReadFile(a)

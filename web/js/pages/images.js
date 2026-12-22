@@ -102,6 +102,7 @@ class ImagePage extends Page {
 
   edit(f) {
     const [files, sel] = f(this.files, this.table.selection());
+    this.release(this.files, files);
     this.files = files;
     this.table.set(files, sel);
     this.update();

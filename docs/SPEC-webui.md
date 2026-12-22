@@ -71,6 +71,7 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 | `POST /api/scan`, `GET /api/jobs/{id}/results`, `POST /api/jobs/{id}/report` | Folder runs: scan, results per file, CSV report; `POST /api/jobs` takes `inputFolder` instead of `inputs` (SPEC-folders section 8). |
 | `POST /api/dialog/save` | Native Save dialog. Body: `{title, suggest: {handle, suffix} or {name, folderOf}}`. Returns `{output: OutputInfo}` or `{cancelled: true}`. |
 | `POST /api/upload` | Streams one dropped file (body = bytes, header `X-File-Name`; `X-File-Kind: image` on the image pages). Returns `FileInfo`. |
+| `POST /api/files/release` | Files the page doesn't need any more (UP-4). Body: `{handles}`. `204`; `409` while a job runs. |
 | `POST /api/jobs` | Starts a job. Body: `{tool, inputs: [handle], output: handle, options}` with `options` `{optimize}` for `merge` (MG-7), `{pages: [{page, rotate}]}` for `rearrange`, `{level}` for `compress`; tool `pdfa` (one input, only with `-experimental`, SPEC-pdfa 2a). Image tools `convert`, `resize`, `imgcompress` (only with `-experimental`): `output` is a folder handle or `"beside"` (refused when an input was dropped), `options` `{format, quality}`, `{percent}` or `{level}`, plus `stripGPS` (SPEC-images section 5). Returns `{job}`. |
 | `GET  /api/jobs/{id}` | Job state: `running`, `done` (with result), `failed` (with message). Image batches add `progress: {done, total, current}` and per-file `results: [{name, output, before, after, width, height, note, error}]`, kept after a cancel; `output` is then the first written file (IU-5). |
 | `POST /api/jobs/{id}/cancel` | Asks a running job to stop (PDF/A PA-8); it ends as `failed` with "Cancelled.". `204`, or `404` for an unknown job. Jobs that can't be interrupted finish normally. |
@@ -98,8 +99,10 @@ All endpoints are under `/api/`, use JSON, and require the session token (SEC-2)
 
 `FileInfo = {handle, name, folder, size, kind, pages, format, width, height}`, where `folder` is shown to the user, `kind` is `pdf` or `image`, `pages` is the PDF page count (0 if not a readable PDF, with `error`) and `sizes` the pages' sizes in points, and pictures have `format`, `width` and `height` as displayed (with `error` when unreadable). `OutputInfo = {handle, name, folder}`. `RenameItem = {handle, name, folder, dir, inner, created, modified}` (times in ms since 1970; `inner`: found inside an added folder). `RenameResult = {renamed, failed: [{handle, error}], items: [RenameItem], undo, ms}`, where `items` are all listed items whose name or folder changed and `undo` says whether Undo is available.
 
+- **API-5** Handles have a kind: PDF, picture, audio file, item to rename, cover, export, input folder, output folder, output. An endpoint finds only handles of the kind it works with (`lookup[T]`, `internal/server/handles.go`).
+- **UP-4** When the page removes files from a list or opens another one, it releases them: dropped files are deleted from the temp folder, cached previews go. Merge keeps files that Undo can bring back. The last 5 jobs are kept, for their results.
 - **API-1** One job at a time per instance; `POST /api/jobs` returns `409` while one runs. The page shows the busy state everywhere (UI-6).
-- **API-2** Jobs run `internal/pdf` with a context and write through `fsutil.WriteAtomic`. Overwriting was confirmed in the Save dialog.
+- **API-2** A job keeps the PC awake while it runs. Jobs run `internal/pdf` with a context and write through `fsutil.WriteAtomic`. Overwriting was confirmed in the Save dialog.
 - **API-4** A panic while answering a request is a `500` with `{error}`; one in a job fails the job, one in a batch the file (`internal/guard`). The page only says that DeskSafe has ended when `/api/ping` fails too (UI-10).
 - **API-3** An output handle can't be an input handle of the same job, and an output that is the same file as an input (compared by path and by file identity, so also through a mapped drive) is refused (SPEC-pdf: originals are never modified).
 
@@ -252,6 +255,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `third_party/ghostscript`, `third_party/libde265` | Embedded WebAssembly modules from DeskSafe's own forks, with version, checksum and licence (SPEC-thirdparty TP-5) |
 | `internal/preview`, `internal/ghostscript` | Previews; the shared Ghostscript module ([SPEC-preview.md](SPEC-preview.md)) |
 | `internal/protonpass`, `cmd/passview`, `internal/clipboard` | Proton Pass export: engine, its WebAssembly entry for the page, clearing the clipboard ([SPEC-passwords.md](SPEC-passwords.md)) |
+| `internal/batch` | Many files at the same time: workers, cancelling, progress, one place where a panic costs one file only; used by pictures, folder runs, audio and Compress |
 | `internal/folderrun`, `internal/recycle` | Folder runs: scan, run, report; the Recycle Bin and sleep prevention ([SPEC-folders.md](SPEC-folders.md)) |
 | `internal/audiotag`, `internal/audio` | Audio tools: tag engine for MP3 and FLAC, safe in-place writing with Undo, Clean up tags, ReplayGain ([SPEC-audio.md](SPEC-audio.md)) |
 | `internal/audiodec`, `internal/loudness` | Decoding MP3 and FLAC through the mpg123 and libFLAC modules; BS.1770 / EBU R128 loudness and sample peak (SPEC-audio RG-3 to RG-9) |

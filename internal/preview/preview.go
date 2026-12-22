@@ -148,6 +148,28 @@ func (c *cache) drop(el *list.Element) {
 	c.size -= e.size()
 }
 
+// Forget drops what is kept of documents and pictures the page doesn't need
+// any more.
+func (m *Maker) Forget(handles ...string) {
+	gone := map[string]bool{}
+	for _, h := range handles {
+		gone[h] = true
+	}
+	m.cache.mu.Lock()
+	for k, el := range m.cache.m {
+		if gone[k.file] {
+			m.cache.drop(el)
+		}
+	}
+	m.cache.mu.Unlock()
+	m.pdf.mu.Lock()
+	defer m.pdf.mu.Unlock()
+	for h := range gone {
+		// A run still at it finishes for whoever waits; nobody finds it here.
+		delete(m.pdf.docs, h)
+	}
+}
+
 // --- gate ---------------------------------------------------------------------
 
 // gate lets a limited number in at a time, in the order they came. The limit

@@ -19,7 +19,7 @@ func isImageTool(tool string) bool {
 }
 
 // inspectImage fills size, format and pixel size of a picture (IU-2).
-func inspectImage(f *file) *file {
+func inspectImage(f *imageFile) *imageFile {
 	f.Kind = "image"
 	if fi, err := os.Stat(f.path); err == nil {
 		f.Size = fi.Size()
@@ -57,7 +57,12 @@ func (s *Server) handleDialogFolder(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"cancelled": true})
 		return
 	}
-	f := s.register(&file{path: path, Name: filepath.Base(path), Folder: path, Dir: true, inDir: input, outDir: !input})
+	b := base{path: path, Name: filepath.Base(path), Folder: path}
+	var f item = &outFolder{b}
+	if input {
+		f = &inFolder{b}
+	}
+	register(s, f)
 	writeJSON(w, http.StatusOK, map[string]any{"folder": f})
 }
 
@@ -66,7 +71,7 @@ const beside = "beside"
 
 // prepareImageJob validates an image batch (section 3, 4) and returns the
 // function that runs it.
-func (s *Server) prepareImageJob(j func() *job, req jobRequest) (func(context.Context) (map[string]any, error), int, string) {
+func (s *Server) prepareImageJob(req jobRequest) (runner, int, string) {
 	if !s.opts.Experimental {
 		return nil, http.StatusBadRequest, "Unknown tool."
 	}
@@ -82,21 +87,21 @@ func (s *Server) prepareImageJob(j func() *job, req jobRequest) (func(context.Co
 	}
 	outDir := ""
 	if req.Output != beside {
-		out, ok := s.lookup(req.Output)
-		if !ok || !out.outDir {
+		out, ok := lookup[outFolder](s, req.Output)
+		if !ok {
 			return nil, http.StatusBadRequest, "Choose an output folder first."
 		}
 		outDir = out.path
 	}
 	items := make([]img.Item, 0, len(req.Inputs))
 	for _, h := range req.Inputs {
-		in, ok := s.lookup(h)
-		if !ok || in.output || in.outDir || in.Dir {
+		in, ok := lookup[imageFile](s, h)
+		if !ok {
 			return nil, http.StatusBadRequest, "Unknown input file."
 		}
 		dir := outDir
 		if dir == "" {
-			if in.uploaded { // OUT-2
+			if in.dropped { // OUT-2
 				return nil, http.StatusBadRequest, "Dropped pictures have no folder: choose an output folder."
 			}
 			dir = filepath.Dir(in.path)
@@ -104,15 +109,13 @@ func (s *Server) prepareImageJob(j func() *job, req jobRequest) (func(context.Co
 		items = append(items, img.Item{Path: in.path, OutDir: dir})
 	}
 
-	return func(ctx context.Context) (map[string]any, error) {
+	return func(ctx context.Context, rep *reporter) (map[string]any, error) {
 		results, err := img.Run(ctx, items, o, func(p img.Progress) {
-			s.mu.Lock()
-			j().Progress = &folderrun.Progress{Done: p.Done, Total: p.Total, Current: p.Current}
-			s.mu.Unlock()
+			rep.progress(folderrun.Progress{Done: p.Done, Total: p.Total, Current: p.Current})
 		})
 		var before, after int64
 		processed, failed := 0, 0
-		var first *file
+		var first *outputFile
 		for i := range results {
 			r := &results[i]
 			if r.Error != "" {
@@ -123,16 +126,10 @@ func (s *Server) prepareImageJob(j func() *job, req jobRequest) (func(context.Co
 			before += r.Before
 			after += r.After
 			if first == nil { // IU-5: Show in Explorer selects the first output
-				first = s.register(&file{path: r.Path, Name: r.Output, Folder: filepath.Dir(r.Path), output: true})
+				first = register(s, &outputFile{baseOf(r.Path)})
 			}
 		}
-		s.mu.Lock()
-		jb := j()
-		jb.Results = results
-		if first != nil {
-			jb.Output = first
-		}
-		s.mu.Unlock()
+		rep.set(func(j *job) { j.Results, j.Output = results, first })
 		return map[string]any{"processed": processed, "failed": failed, "before": before, "after": after}, err
 	}, 0, ""
 }

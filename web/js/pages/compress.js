@@ -31,6 +31,7 @@ export class CompressPage extends Page {
 
   load(info) {
     if (info.error) return this.result.error(S.failOpen(info.name), info.error);
+    this.release([this.file]);
     this.file = info;
     this.result.clear();
     this.update();

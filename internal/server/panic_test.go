@@ -41,8 +41,8 @@ func TestPanicInJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := f.s.register(&file{path: in, Name: "a.pdf"})
-	out := f.s.register(&file{path: filepath.Join(f.dir, "out.pdf"), output: true})
+	a := register(f.s, &pdfFile{input: input{base: baseOf(in)}})
+	out := register(f.s, &outputFile{baseOf(filepath.Join(f.dir, "out.pdf"))})
 	f.s.pdf = brokenPDF{}
 	w := f.do("POST", "/api/jobs", map[string]any{"tool": "merge", "inputs": []string{a.Handle, a.Handle}, "output": out.Handle})
 	if w.Code != http.StatusAccepted {

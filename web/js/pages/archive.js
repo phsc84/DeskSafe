@@ -67,6 +67,7 @@ export class ArchivePage extends Page {
 
   async load(info) {
     // A file pdfcpu can't read is still offered: Ghostscript repairs many (AN-2).
+    this.release([this.file]);
     this.file = info;
     this.analysis = null;
     this.render();

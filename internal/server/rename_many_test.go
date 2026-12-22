@@ -21,7 +21,7 @@ func TestRenameManyItems(t *testing.T) {
 	}
 	items := make([]item, 20000)
 	for i := range items {
-		h := f.s.register(&file{path: filepath.Join(dir, fmt.Sprintf("%05d.jpg", i)), renamable: true})
+		h := register(f.s, &renameItem{base: baseOf(filepath.Join(dir, fmt.Sprintf("%05d.jpg", i)))})
 		items[i] = item{h.Handle, fmt.Sprintf("Holiday in the mountains %05d.jpg", i)}
 	}
 	// The files don't exist: the checks refuse them, but the request is read.

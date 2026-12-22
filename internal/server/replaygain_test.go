@@ -18,9 +18,9 @@ func TestReplayGainFlow(t *testing.T) {
 	f.s.opts.Experimental = true
 	music := filepath.Join(f.dir, "music")
 	sine := at.EncodeFLAC(at.Sine(44100, 2, 16, 2, -20), 2, 16, 44100, true)
-	a := audioFile(t, music, "a.flac", sine.File(at.Block{Type: audiotag.BlockVorbis, Data: at.Vorbis("v", "TITLE=A")}))
-	b := audioFile(t, music, "b.flac", sine.File(at.Block{Type: audiotag.BlockVorbis, Data: at.Vorbis("v", "REPLAYGAIN_TRACK_GAIN=1.00 dB", "REPLAYGAIN_TRACK_PEAK=0.500000")}))
-	silent := audioFile(t, music, "silent.mp3", bytes.Repeat(at.Frame(), 30))
+	a := writeAudio(t, music, "a.flac", sine.File(at.Block{Type: audiotag.BlockVorbis, Data: at.Vorbis("v", "TITLE=A")}))
+	b := writeAudio(t, music, "b.flac", sine.File(at.Block{Type: audiotag.BlockVorbis, Data: at.Vorbis("v", "REPLAYGAIN_TRACK_GAIN=1.00 dB", "REPLAYGAIN_TRACK_PEAK=0.500000")}))
+	silent := writeAudio(t, music, "silent.mp3", bytes.Repeat(at.Frame(), 30))
 	origA, _ := os.ReadFile(a)
 
 	items := f.addAudio(true, music)

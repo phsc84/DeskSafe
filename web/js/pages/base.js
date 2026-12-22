@@ -88,6 +88,14 @@ export class Page {
     return [ok, bad];
   }
 
+  /** Tells the server about files that aren't used any more: those of old
+   * that aren't in kept. */
+  release(old, kept = []) {
+    const keep = new Set(kept.map((f) => f.handle));
+    const gone = old.filter((f) => f && !keep.has(f.handle)).map((f) => f.handle);
+    if (gone.length) api.release(gone).catch(() => {}); // they go at the end, then
+  }
+
   focus() {
     if (this.table && !this.table.host.hidden) this.table.focus();
     else this.el.querySelector("button:enabled:not(.crumb)")?.focus();

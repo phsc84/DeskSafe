@@ -105,8 +105,8 @@ func (s *Server) handlePasswordsRead(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	f, ok := s.lookup(req.Handle)
-	if !ok || !f.export {
+	f, ok := lookup[exportFile](s, req.Handle)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "Unknown file.")
 		return
 	}
