@@ -4,6 +4,7 @@ package launch
 
 import (
 	"image"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"time"
@@ -37,8 +38,11 @@ var system = launcher{find: appPath, start: startReaped,
 //
 // The window gets its own browser profile in dataDir\Chrome. Without one, a
 // running browser takes the window over and ignores the size and position
-// arguments; it also keeps the user's extensions out of the page.
+// arguments; it also keeps the user's extensions out of the page, and
+// --disable-extensions those installed into this profile later (SPEC-passwords
+// PSEC-5).
 func Open(url string, w *settings.Window, dataDir string) error {
+	go os.RemoveAll(filepath.Join(dataDir, "Edge")) //nolint:errcheck // the profile from before decision 3
 	return system.open(url, dataDir, windowArgs(w, workAreas()))
 }
 
@@ -47,7 +51,7 @@ func (l launcher) open(url, dataDir string, window []string) error {
 	if p == "" {
 		return ErrNoChrome
 	}
-	args := []string{"--app=" + url, "--user-data-dir=" + filepath.Join(dataDir, chromeProfile), "--no-first-run", "--no-default-browser-check"}
+	args := []string{"--app=" + url, "--user-data-dir=" + filepath.Join(dataDir, chromeProfile), "--no-first-run", "--no-default-browser-check", "--disable-extensions"}
 	if err := l.start(p, append(args, window...)); err != nil {
 		return err
 	}

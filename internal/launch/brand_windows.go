@@ -59,6 +59,11 @@ type propVariant struct {
 
 const vtLPWSTR = 31
 
+// comCall calls method i of a COM object. uintptrescapes keeps what callers
+// pass as uintptr(unsafe.Pointer(&x)) in place until it returns; without it,
+// a growing stack may move x during the call.
+//
+//go:uintptrescapes
 func comCall(obj unsafe.Pointer, i int, args ...uintptr) uintptr {
 	vt := *(*unsafe.Pointer)(obj)
 	fn := *(*uintptr)(unsafe.Add(vt, uintptr(i)*unsafe.Sizeof(uintptr(0))))
