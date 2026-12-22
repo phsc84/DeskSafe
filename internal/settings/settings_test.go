@@ -45,3 +45,21 @@ func TestLoadRejectsBadContent(t *testing.T) {
 		}
 	}
 }
+
+// Two instances: one saves the Tag options, the other its window.
+func TestUpdateKeepsOthersChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	tags, win := AudioTags{ID3v2Version: 3}, Window{X: 1, Y: 2, Width: 900, Height: 700}
+	if err := Update(path, func(s *Settings) bool { s.AudioTags = &tags; return true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := Update(path, func(s *Settings) bool { s.Window = &win; return true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := Update(path, func(s *Settings) bool { s.AudioTags = nil; return false }); err != nil {
+		t.Fatal(err)
+	}
+	if s := Load(path); s.AudioTags == nil || *s.AudioTags != tags || s.Window == nil || *s.Window != win {
+		t.Errorf("%+v", s)
+	}
+}

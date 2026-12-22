@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
 )
@@ -91,6 +92,22 @@ func Load(path string) Settings {
 		s.Window = nil
 	}
 	return s
+}
+
+var updateMu sync.Mutex
+
+// Update changes the settings on disk: it reads them, lets change edit them
+// and saves them if change returns true. Several instances may run (AR-4),
+// each of which would otherwise write back what it read at its own start,
+// undoing the others' changes.
+func Update(path string, change func(*Settings) bool) error {
+	updateMu.Lock()
+	defer updateMu.Unlock()
+	s := Load(path)
+	if !change(&s) {
+		return nil
+	}
+	return Save(path, s)
 }
 
 // Save writes the settings atomically, creating the folder if needed.

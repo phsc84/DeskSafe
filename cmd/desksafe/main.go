@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/ghostscript"
@@ -41,15 +40,14 @@ func main() {
 	if *experimental {
 		go ghostscript.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
 	}
-	var settingsMu sync.Mutex // st is saved from request handlers
 	if pathErr == nil {
 		opts.SettingsPath = settingsPath // AR-8
 		opts.AudioTags = st.AudioTags
 		opts.SaveAudioTags = func(t settings.AudioTags) { // SPEC-audio AU-8
-			settingsMu.Lock()
-			defer settingsMu.Unlock()
-			st.AudioTags = &t
-			settings.Save(settingsPath, st) //nolint:errcheck // a convenience, as the window place
+			settings.Update(settingsPath, func(st *settings.Settings) bool { //nolint:errcheck // a convenience, as the window place
+				st.AudioTags = &t
+				return true
+			})
 		}
 	}
 	// Remember the window for the next start (AR-7), saved on every change
@@ -58,16 +56,16 @@ func main() {
 	// URL was opened in.
 	if !*noBrowser && pathErr == nil {
 		opts.OnWindow = func(w settings.Window) {
-			settingsMu.Lock()
-			defer settingsMu.Unlock()
-			if st.Window != nil {
-				w = st.Window.Merge(w)
-				if w == *st.Window {
-					return
+			settings.Update(settingsPath, func(st *settings.Settings) bool { //nolint:errcheck // a convenience; nothing useful to tell the user
+				if st.Window != nil {
+					w = st.Window.Merge(w)
+					if w == *st.Window {
+						return false
+					}
 				}
-			}
-			st.Window = &w
-			settings.Save(settingsPath, st) //nolint:errcheck // a convenience; nothing useful to tell the user
+				st.Window = &w
+				return true
+			})
 		}
 	}
 	s, err := server.New(opts)
