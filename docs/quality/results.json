@@ -1,5 +1,5 @@
 {
-  "commit": "cefdf33",
+  "commit": "c2cb728",
   "date": "2026-12-24",
   "checks": {
     "deadcode": [],
@@ -11,7 +11,7 @@
   },
   "size": {
     "files": 190,
-    "functions": 1575,
+    "functions": 1576,
     "over": [
       {
         "name": "internal/app/tagpanel.go editTags.cover",
@@ -206,7 +206,7 @@
     },
     "internal/app": {
       "statements": 2662,
-      "reached": 2305
+      "reached": 2304
     },
     "internal/audio": {
       "statements": 538,
@@ -258,7 +258,7 @@
     },
     "internal/gui": {
       "statements": 1524,
-      "reached": 1283
+      "reached": 1281
     },
     "internal/gui/guitest": {
       "statements": 64,
@@ -293,8 +293,8 @@
       "reached": 89
     },
     "internal/pdf": {
-      "statements": 582,
-      "reached": 448
+      "statements": 583,
+      "reached": 449
     },
     "internal/pdfa": {
       "statements": 165,
@@ -401,9 +401,25 @@
       "source": "0fc99fb3f61ac260",
       "total": 292,
       "tried": 60,
-      "killed": 0,
-      "survived": [],
-      "error": "the tests fail without a mutant: exit status 1: --- FAIL: TestPDFJobs (0.05s) / core_test.go:99: &{File:{ID:1 Path:C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\q3070646268\\TestPDFJobs2222594008\\001\\in\\five.pdf Size:2422 Error:Internal error: config problem: replace output C:\\Users\\runneradmin\\AppData\\Roaming\\pdfcpu\\config.yml: rename C:\\Users\\runneradmin\\AppData\\Roaming\\pdfcpu\\.config.yml.tmp-DX5XW74Z74XALRCC3B67MZLPFB C:\\Users\\runneradmin\\AppData\\Roaming\\pdfcpu\\config.yml: Access is denied.} Pages:[] Protected:false Signed:false Tagged:false}"
+      "killed": 44,
+      "survived": [
+        "audio.go:151 ListAudio: without f.Error = sentence(err) (no test gets there)",
+        "audio.go:152 ListAudio: p.Done-- for p.Done++",
+        "audio.go:182 readAudio: return nil for the error err",
+        "audio.go:203 CheckTags: o.Padding > audiotag.PadNone with >=",
+        "audio.go:220 audioJob: without p.Current = files[i].Name()",
+        "audio.go:221 audioJob: p.Done-- for p.Done++",
+        "audio.go:228 audioJob: without *r = AudioRow{}",
+        "audio.go:254 Core.PreviewClean: without o.Tags = CheckTags(o.Tags)",
+        "audio.go:277 Core.Clean: without row.Changes = changes",
+        "audio.go:295 Core.Gain: not (gr.Measurement.NoMD5)",
+        "audio.go:296 Core.Gain: without row.Note = \"no MD5 to check\" (no test gets there)",
+        "audio.go:471 PictureName: without kind = \"Picture\" (no test gets there)",
+        "audio.go:85 Core.Renamed: without c.undo.mu.Lock() (no test gets there)",
+        "folder.go:56 WriteReport: return nil for the error err (no test gets there)",
+        "jobs.go:103 sum: without b.Before += r.Before",
+        "passwords.go:23 ReadExport: return nil for the error errUnreadable (no test gets there)"
+      ]
     },
     "internal/folderrun": {
       "source": "9ea64ecc16c1dc5f",
@@ -500,12 +516,40 @@
       ]
     },
     "internal/pdf": {
-      "source": "27b431ec64b3b9b1",
-      "total": 490,
+      "source": "36573c7bf5adfbdf",
+      "total": 491,
       "tried": 60,
-      "killed": 0,
-      "survived": [],
-      "error": "the tests fail without a mutant: exit status 2: --- FAIL: TestReorderKeepsDocument (0.03s) / panic: config problem: replace output C:\\Users\\runneradmin\\AppData\\Roaming\\pdfcpu\\config.yml: rename C:\\Users\\runneradmin\\AppData\\Roaming\\pdfcpu\\.config.yml.tmp-LGNA4GKSOS6XVEHZLLCXP52MMK C:\\Users\\runneradmin\\AppData\\Roaming\\pdfcpu\\config.yml: Access is denied. [recovered, repanicked] / D:/a/DeskSafe/DeskSafe/internal/pdf/edit_test.go:160 +0x10c / D:/a/DeskSafe/DeskSafe/internal/pdf/edit_test.go:171 +0xae"
+      "killed": 32,
+      "survived": [
+        "compress.go:100 recompressJPEGs: ok && eligible(sd) with ||",
+        "compress.go:145 eligible: f.Name == \"DCTDecode\" || f.Name == \"JPXDecode\" with && (no test gets there)",
+        "compress.go:186 recompressOne: int64(c.Width)*int64(c.Height) > maxPixels with >=",
+        "compress.go:87 Compress: return nil for the error err (no test gets there)",
+        "compress.go:97 recompressJPEGs: e == nil || e.Free with &&",
+        "compress.go:97 recompressJPEGs: e == nil || e.Free || e.Object == nil with &&",
+        "edit.go:143 rearrange: return nil for the error errors.New(\"the page tree lists a page twice\") (no test gets there)",
+        "edit.go:171 rearrange: without pc.PageCount = len(edits)",
+        "edit.go:180 own: d[\"MediaBox\"] == nil && inh.MediaBox != nil with ||",
+        "edit.go:186 own: d[\"Rotate\"] == nil && inh.Rotate != 0 with ||",
+        "edit.go:247 editor.removeRest: without delete(p.d, \"PieceInfo\")",
+        "edit.go:330 editor.trimResources: return nil for the error err (no test gets there)",
+        "edit.go:374 mentions: bytes.IndexByte(rest[:end], '#') >= 0 with >",
+        "editbookmarks.go:103 editor.dropTree: without delete(e.Names, name)",
+        "editbookmarks.go:144 editor.annotations: without delete(a, \"Dest\")",
+        "editbookmarks.go:187 editor.outline: without seen[int(ref.ObjectNumber)] = true",
+        "editbookmarks.go:209 editor.outline: visible-- for visible++",
+        "editbookmarks.go:225 editor.outline: without link(it, \"Next\", i+1)",
+        "editbookmarks.go:258 editor.form: not (len(left) == 0)",
+        "editbookmarks.go:306 editor.fields: without d[\"Kids\"] = some",
+        "editbookmarks.go:62 editor.prune: not (err != nil)",
+        "editbookmarks.go:65 editor.prune: not (left)",
+        "editbookmarks.go:84 editor.prune: return nil for the error err (no test gets there)",
+        "ops.go:86 Merge: return nil for the error fmt.Errorf(\"merge needs at least two input files\") (no test gets there)",
+        "resize.go:15 downscale: not (h <= maxDim)",
+        "resize.go:65 boxFilter: not (x < x1) (no test gets there)",
+        "resize.go:71 boxFilter: without acc[c] = (acc[c] + n/2) / n (no test gets there)",
+        "resize.go:73 boxFilter: without write(dx, dy, acc) (no test gets there)"
+      ]
     },
     "internal/protonpass": {
       "source": "84f69ae8c5d9cf9e",
@@ -533,9 +577,8 @@
       "source": "9ca6e9f9a4d9847f",
       "total": 54,
       "tried": 54,
-      "killed": 23,
+      "killed": 24,
       "survived": [
-        "recycle_windows.go:138 New: without runtime.LockOSThread()",
         "recycle_windows.go:140 New: int32(hr) >= 0 with >",
         "recycle_windows.go:140 New: not (int32(hr) >= 0)",
         "recycle_windows.go:151 Bin.Close: without b.once.Do(func() { close(b.requests) })",
@@ -597,7 +640,7 @@
     "internal/folderrun": "9ea64ecc16c1dc5f",
     "internal/fsutil": "93d049530bf26f61",
     "internal/img": "479196af9fbb0d65",
-    "internal/pdf": "27b431ec64b3b9b1",
+    "internal/pdf": "36573c7bf5adfbdf",
     "internal/protonpass": "84f69ae8c5d9cf9e",
     "internal/recycle": "9ca6e9f9a4d9847f",
     "internal/rename": "f8fab5f4dd09c143"

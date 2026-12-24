@@ -2,7 +2,7 @@
 
 Written by `go run ./tools/quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 1 (Clean).** The goal is level 3. Measured 2026-12-24 at `cefdf33`.
+**Level 1 (Clean).** The goal is level 3. Measured 2026-12-24 at `c2cb728`.
 
 ## Conditions
 
@@ -20,7 +20,7 @@ Written by `go run ./tools/quality` from the files beside it; do not edit it. [S
 | 2 | Files over 500 lines | 0 without a reason | 1 | **open** |
 | 2 | Test coverage of the program | 75 % | 76.9 % | met |
 | 2 | Critical packages with 90 % coverage | all | 3 of 10 | **open** |
-| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 50.7 %, 2 packages missing or out of date | **unknown** |
+| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 63.3 % | **open** |
 | 3 | Failures with a test, for each operation that changes files | all | 9 of 16 | **open** |
 | 3 | Serious defects in the last full review | 0 | 2 (2026-12-24) | **open** |
 | 4 | Full reviews in a row without a serious defect | 2 | 0 | **open** |
@@ -35,18 +35,18 @@ Only a package's own tests count. A mutant is a deliberate bug.
 |---|---|---|---|
 | `internal/audio` | 86.4 % | 67 % | 60 of 453 |
 | `internal/audiotag` | 84.9 % | 63 % | 60 of 1082 |
-| `internal/core` | 85.1 % | could not be measured: the tests fail without a mutant: exit status 1: --- FAIL: TestPDFJobs (0.05s) / core_test.go:99: &{File:{ID:1 Path:C:\Users\RUNNER~1\AppData\Local\Temp\q3070646268\TestPDFJobs2222594008\001\in\five.pdf Size:2422 Error:Internal error: config problem: replace output C:\Users\runneradmin\AppData\Roaming\pdfcpu\config.yml: rename C:\Users\runneradmin\AppData\Roaming\pdfcpu\.config.yml.tmp-DX5XW74Z74XALRCC3B67MZLPFB C:\Users\runneradmin\AppData\Roaming\pdfcpu\config.yml: Access is denied.} Pages:[] Protected:false Signed:false Tagged:false} |  |
+| `internal/core` | 85.1 % | 73 % | 60 of 292 |
 | `internal/folderrun` | 91.1 % | 80 % | 60 of 226 |
 | `internal/fsutil` | 88.6 % | 55 % | 60 of 118 |
 | `internal/img` | 81.5 % | 48 % | 60 of 561 |
-| `internal/pdf` | 77.0 % | could not be measured: the tests fail without a mutant: exit status 2: --- FAIL: TestReorderKeepsDocument (0.03s) / panic: config problem: replace output C:\Users\runneradmin\AppData\Roaming\pdfcpu\config.yml: rename C:\Users\runneradmin\AppData\Roaming\pdfcpu\.config.yml.tmp-LGNA4GKSOS6XVEHZLLCXP52MMK C:\Users\runneradmin\AppData\Roaming\pdfcpu\config.yml: Access is denied. [recovered, repanicked] / D:/a/DeskSafe/DeskSafe/internal/pdf/edit_test.go:160 +0x10c / D:/a/DeskSafe/DeskSafe/internal/pdf/edit_test.go:171 +0xae |  |
+| `internal/pdf` | 77.0 % | 53 % | 60 of 491 |
 | `internal/protonpass` | 91.9 % | 77 % | 60 of 215 |
-| `internal/recycle` | 80.6 % | 43 % | 54 of 54 |
+| `internal/recycle` | 80.6 % | 44 % | 54 of 54 |
 | `internal/rename` | 93.9 % | 78 % | 60 of 282 |
 
 ## Above a size limit, without a reason
 
-Measured: 190 files, 1575 functions.
+Measured: 190 files, 1576 functions.
 
 | Where | Value |
 |---|---|
@@ -151,6 +151,27 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
+<details><summary>internal/core: 16</summary>
+
+- `audio.go:151 ListAudio: without f.Error = sentence(err) (no test gets there)`
+- `audio.go:152 ListAudio: p.Done-- for p.Done++`
+- `audio.go:182 readAudio: return nil for the error err`
+- `audio.go:203 CheckTags: o.Padding > audiotag.PadNone with >=`
+- `audio.go:220 audioJob: without p.Current = files[i].Name()`
+- `audio.go:221 audioJob: p.Done-- for p.Done++`
+- `audio.go:228 audioJob: without *r = AudioRow{}`
+- `audio.go:254 Core.PreviewClean: without o.Tags = CheckTags(o.Tags)`
+- `audio.go:277 Core.Clean: without row.Changes = changes`
+- `audio.go:295 Core.Gain: not (gr.Measurement.NoMD5)`
+- `audio.go:296 Core.Gain: without row.Note = "no MD5 to check" (no test gets there)`
+- `audio.go:471 PictureName: without kind = "Picture" (no test gets there)`
+- `audio.go:85 Core.Renamed: without c.undo.mu.Lock() (no test gets there)`
+- `folder.go:56 WriteReport: return nil for the error err (no test gets there)`
+- `jobs.go:103 sum: without b.Before += r.Before`
+- `passwords.go:23 ReadExport: return nil for the error errUnreadable (no test gets there)`
+
+</details>
+
 <details><summary>internal/folderrun: 12</summary>
 
 - `run.go:102 Run: return nil for the error err (no test gets there)`
@@ -236,6 +257,39 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
+<details><summary>internal/pdf: 28</summary>
+
+- `compress.go:100 recompressJPEGs: ok && eligible(sd) with ||`
+- `compress.go:145 eligible: f.Name == "DCTDecode" || f.Name == "JPXDecode" with && (no test gets there)`
+- `compress.go:186 recompressOne: int64(c.Width)*int64(c.Height) > maxPixels with >=`
+- `compress.go:87 Compress: return nil for the error err (no test gets there)`
+- `compress.go:97 recompressJPEGs: e == nil || e.Free with &&`
+- `compress.go:97 recompressJPEGs: e == nil || e.Free || e.Object == nil with &&`
+- `edit.go:143 rearrange: return nil for the error errors.New("the page tree lists a page twice") (no test gets there)`
+- `edit.go:171 rearrange: without pc.PageCount = len(edits)`
+- `edit.go:180 own: d["MediaBox"] == nil && inh.MediaBox != nil with ||`
+- `edit.go:186 own: d["Rotate"] == nil && inh.Rotate != 0 with ||`
+- `edit.go:247 editor.removeRest: without delete(p.d, "PieceInfo")`
+- `edit.go:330 editor.trimResources: return nil for the error err (no test gets there)`
+- `edit.go:374 mentions: bytes.IndexByte(rest[:end], '#') >= 0 with >`
+- `editbookmarks.go:103 editor.dropTree: without delete(e.Names, name)`
+- `editbookmarks.go:144 editor.annotations: without delete(a, "Dest")`
+- `editbookmarks.go:187 editor.outline: without seen[int(ref.ObjectNumber)] = true`
+- `editbookmarks.go:209 editor.outline: visible-- for visible++`
+- `editbookmarks.go:225 editor.outline: without link(it, "Next", i+1)`
+- `editbookmarks.go:258 editor.form: not (len(left) == 0)`
+- `editbookmarks.go:306 editor.fields: without d["Kids"] = some`
+- `editbookmarks.go:62 editor.prune: not (err != nil)`
+- `editbookmarks.go:65 editor.prune: not (left)`
+- `editbookmarks.go:84 editor.prune: return nil for the error err (no test gets there)`
+- `ops.go:86 Merge: return nil for the error fmt.Errorf("merge needs at least two input files") (no test gets there)`
+- `resize.go:15 downscale: not (h <= maxDim)`
+- `resize.go:65 boxFilter: not (x < x1) (no test gets there)`
+- `resize.go:71 boxFilter: without acc[c] = (acc[c] + n/2) / n (no test gets there)`
+- `resize.go:73 boxFilter: without write(dx, dy, acc) (no test gets there)`
+
+</details>
+
 <details><summary>internal/protonpass: 14</summary>
 
 - `model.go:152 parse: err != nil || len(raw.Vaults) == 0 with &&`
@@ -255,9 +309,8 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
-<details><summary>internal/recycle: 31</summary>
+<details><summary>internal/recycle: 30</summary>
 
-- `recycle_windows.go:138 New: without runtime.LockOSThread()`
 - `recycle_windows.go:140 New: int32(hr) >= 0 with >`
 - `recycle_windows.go:140 New: not (int32(hr) >= 0)`
 - `recycle_windows.go:151 Bin.Close: without b.once.Do(func() { close(b.requests) })`
