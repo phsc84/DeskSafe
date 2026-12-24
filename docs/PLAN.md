@@ -14,14 +14,15 @@
 | RF-37 | A test for each failure of an operation that changes files | Developer | done 2026-12-24 |
 | RF-38 | Full review of all critical packages | Developer | done 2026-12-24: 5 serious, SF-1 to SF-7 |
 | RF-39 | Second full review, after the fixes | Developer | done 2026-12-24: 5 serious, SF-8 to SF-13 |
-| RF-40 | Third full review, after the fixes | Developer | open |
+| RF-40 | Third full review, after the fixes | Developer | done 2026-12-24: 4 serious, SF-14 to SF-17 |
+| RF-41 | Fourth full review, after the fixes | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-14, RF-41.
+Next free IDs: SF-18, RF-42.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -40,6 +41,10 @@ Next free IDs: SF-14, RF-41.
 | SF-11 | Serious, rare | *Compress* gave a JPEG picture wrong colours when the PDF says that it is stored as RGB (`ColorTransform` 0). | Such a picture stays as it is. | Done |
 | SF-12 | Serious, rare | *Clean up tags* kept only the first value of a track or disc number like "3/12" that has several, and didn't name the others. | Such a field stays as it is (CL-1). | Done |
 | SF-13 | Low | A finished PDF or picture got its name before its content was on the drive for certain, so that a power cut right afterwards could leave a damaged file. The original isn't touched by that. | The content is flushed first (IM-11). | Done |
+| SF-14 | Serious | *Edit pages* kept pictures of deleted pages in the new file when something drawn on a kept page (a form, pattern, mask, drawn font or annotation) had the list of pictures of the whole document. The parts of a document for printing (PDF/VT) stayed, too. | The lists on all levels lose what isn't used (PE-2). | Done |
+| SF-15 | Serious, rare | *Compress* changed JPEG pictures whose values are numbers of a colour table, which gave wrong colours. | They stay as they are (CP-2). | Done |
+| SF-16 | Serious, rare | Changing the version of an ID3v2 tag damaged long titles and pictures of chapters. | The frames in a chapter are converted, too (AT-11). | Done |
+| SF-17 | Serious, rare | *Convert* didn't name that the video of an Android motion photo, colours described with numbers or further pages of a TIFF were missing; a folder run with *Delete originals* could remove such an original. | All of it is named, in the rows, too, and keeps the original (FC-5, IU-3). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -53,7 +58,7 @@ Next free IDs: SF-14, RF-41.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), all fixed; RF-40 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), all fixed; RF-41 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.
