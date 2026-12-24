@@ -20,129 +20,131 @@ type id3Target struct {
 // is the parsed source tag; groups whose values didn't change are copied
 // from it byte for byte when it has the same version (AT-11).
 func encodeID3v2(m *Metadata, ver int, prev *id3Source, padding int) ([]byte, error) {
-	if prev != nil && prev.version != ver {
-		prev = nil
+	w := &id3Writer{ver: ver, targets: id3Targets(m, ver)}
+	for i := range m.Pictures {
+		w.pics = append(w.pics, &m.Pictures[i])
 	}
-	var frames bytes.Buffer
-	frame := func(id string, flags uint16, body []byte) {
-		var h [10]byte
-		copy(h[:], id)
-		n := uint32(len(body))
-		if ver == 4 {
-			h[4], h[5], h[6], h[7] = byte(n>>21)&0x7F, byte(n>>14)&0x7F, byte(n>>7)&0x7F, byte(n)&0x7F
-		} else {
-			binary.BigEndian.PutUint32(h[4:], n)
-		}
-		binary.BigEndian.PutUint16(h[8:], flags)
-		frames.Write(h[:])
-		frames.Write(body)
-	}
-	targets := id3Targets(m, ver)
-	var kept []Frame
 	for _, fr := range m.Frames {
 		if ver == 4 && onlyV23[fr.ID] || ver == 3 && onlyV24[fr.ID] || fr.Encrypted && fr.Version != ver {
 			continue // encrypted: its flags and extra bytes differ between versions
 		}
-		kept = append(kept, fr)
-	}
-	doneT := make([]bool, len(targets))
-	doneP := make([]bool, len(m.Pictures))
-	doneF := make([]bool, len(kept))
-	emitTarget := func(i int) {
-		doneT[i] = true
-		t := targets[i]
-		if prev != nil {
-			if e := prev.entries[t.key]; e != nil && slices.Equal(e.values, t.values) {
-				for _, b := range e.bodies {
-					frame(t.id, 0, b)
-				}
-				return
-			}
-		}
-		for _, b := range t.bodies() {
-			frame(t.id, 0, b)
-		}
-	}
-	emitPic := func(i int) {
-		doneP[i] = true
-		p := &m.Pictures[i]
-		body := encodeAPIC(p, ver)
-		if prev != nil {
-			for _, q := range prev.pics {
-				if samePicture(&q.pic, p) {
-					body = q.body
-					break
-				}
-			}
-		}
-		frame("APIC", 0, body)
-	}
-	emitFrame := func(i int) {
-		doneF[i] = true
-		fr := kept[i]
-		var flags uint16
-		if fr.Encrypted {
-			flags = fr.Flags
-		}
-		frame(fr.ID, flags, fr.Data)
+		w.kept = append(w.kept, fr)
 	}
 	// First in the order of the source tag, so that an unchanged tag stays
 	// the same as a whole; then whatever is new.
-	if prev != nil {
+	if prev != nil && prev.version == ver {
+		w.prev = prev
 		for _, it := range prev.order {
-			switch {
-			case it.frame != nil:
-				for i, fr := range kept {
-					if !doneF[i] && fr.ID == it.frame.ID && bytes.Equal(fr.Data, it.frame.Data) {
-						emitFrame(i)
-						break
-					}
-				}
-			case it.pic >= 0:
-				for i := range m.Pictures {
-					if !doneP[i] && samePicture(&prev.pics[it.pic].pic, &m.Pictures[i]) {
-						emitPic(i)
-						break
-					}
-				}
-			default:
-				for i, t := range targets {
-					if !doneT[i] && t.key == it.key {
-						emitTarget(i)
-						break
-					}
-				}
-			}
+			w.inPlaceOf(it)
 		}
 	}
-	for i := range targets {
-		if !doneT[i] {
-			emitTarget(i)
-		}
+	for _, t := range w.targets {
+		w.target(t)
 	}
-	for i := range m.Pictures {
-		if !doneP[i] {
-			emitPic(i)
-		}
+	for _, p := range w.pics {
+		w.picture(p)
 	}
-	for i := range kept {
-		if !doneF[i] {
-			emitFrame(i)
-		}
+	for _, fr := range w.kept {
+		w.keptFrame(fr)
 	}
-	if frames.Len() == 0 && padding == 0 {
+
+	if w.frames.Len() == 0 && padding == 0 {
 		return nil, nil
 	}
-	size := frames.Len() + padding
+	size := w.frames.Len() + padding
 	if size > maxID3v2 {
 		return nil, ErrTooLarge
 	}
-	out := make([]byte, 10, 10+size)
+	out := make([]byte, 6, 10+size)
 	copy(out, "ID3")
 	out[3] = byte(ver)
-	out[6], out[7], out[8], out[9] = byte(size>>21)&0x7F, byte(size>>14)&0x7F, byte(size>>7)&0x7F, byte(size)&0x7F
-	out = append(out, frames.Bytes()...)
+	out = append(appendSyncsafe(out, size), w.frames.Bytes()...)
 	return append(out, make([]byte, padding)...), nil
+}
+
+// id3Writer writes the frames of one tag. targets, pics and kept are what is still to be written.
+type id3Writer struct {
+	ver     int
+	prev    *id3Source // nil: nothing can be copied
+	frames  bytes.Buffer
+	targets []id3Target
+	pics    []*Picture
+	kept    []Frame
+}
+
+// inPlaceOf writes what is now in the place of a frame of the source tag, if there still is something.
+func (w *id3Writer) inPlaceOf(it id3Item) {
+	switch {
+	case it.frame != nil:
+		if i := slices.IndexFunc(w.kept, func(fr Frame) bool {
+			return fr.ID == it.frame.ID && bytes.Equal(fr.Data, it.frame.Data)
+		}); i >= 0 {
+			w.keptFrame(w.kept[i])
+			w.kept = slices.Delete(w.kept, i, i+1)
+		}
+	case it.pic >= 0:
+		if i := slices.IndexFunc(w.pics, func(p *Picture) bool { return samePicture(&w.prev.pics[it.pic].pic, p) }); i >= 0 {
+			w.picture(w.pics[i])
+			w.pics = slices.Delete(w.pics, i, i+1)
+		}
+	default:
+		if i := slices.IndexFunc(w.targets, func(t id3Target) bool { return t.key == it.key }); i >= 0 {
+			w.target(w.targets[i])
+			w.targets = slices.Delete(w.targets, i, i+1)
+		}
+	}
+}
+
+func (w *id3Writer) target(t id3Target) {
+	var bodies [][]byte
+	if w.prev != nil {
+		if e := w.prev.entries[t.key]; e != nil && slices.Equal(e.values, t.values) {
+			bodies = e.bodies
+		}
+	}
+	if bodies == nil {
+		bodies = t.bodies()
+	}
+	for _, b := range bodies {
+		w.frame(t.id, 0, b)
+	}
+}
+
+func (w *id3Writer) picture(p *Picture) {
+	if w.prev != nil {
+		for _, q := range w.prev.pics {
+			if samePicture(&q.pic, p) {
+				w.frame("APIC", 0, q.body)
+				return
+			}
+		}
+	}
+	w.frame("APIC", 0, encodeAPIC(p, w.ver))
+}
+
+func (w *id3Writer) keptFrame(fr Frame) {
+	var flags uint16
+	if fr.Encrypted {
+		flags = fr.Flags
+	}
+	w.frame(fr.ID, flags, fr.Data)
+}
+
+func (w *id3Writer) frame(id string, flags uint16, body []byte) {
+	h := make([]byte, 4, 10)
+	copy(h, id)
+	if w.ver == 4 {
+		h = appendSyncsafe(h, len(body))
+	} else {
+		h = binary.BigEndian.AppendUint32(h, uint32(len(body)))
+	}
+	w.frames.Write(binary.BigEndian.AppendUint16(h, flags))
+	w.frames.Write(body)
+}
+
+// appendSyncsafe is the opposite of syncsafe.
+func appendSyncsafe(b []byte, n int) []byte {
+	return append(b, byte(n>>21)&0x7F, byte(n>>14)&0x7F, byte(n>>7)&0x7F, byte(n)&0x7F)
 }
 
 func samePicture(a, b *Picture) bool {
@@ -151,99 +153,120 @@ func samePicture(a, b *Picture) bool {
 
 // id3Targets maps m's fields to frame groups (AT-8, AT-9).
 func id3Targets(m *Metadata, ver int) []id3Target {
-	var out []id3Target
-	done := map[string]bool{}
-	join := func(values []string) []string {
-		if ver == 3 && len(values) > 1 {
-			return []string{strings.Join(values, "; ")}
-		}
-		return values
-	}
-	text := func(key, id string, values []string) {
-		if len(values) == 0 || done[key] {
-			return
-		}
-		done[key] = true
-		out = append(out, id3Target{key: key, id: id, values: values, bodies: func() [][]byte {
-			return [][]byte{encodeTextFrame(ver, values)}
-		}})
-	}
+	l := &targetList{ver: ver, done: map[string]bool{}}
 	for _, f := range m.Fields {
 		if len(f.Values) == 0 {
 			continue
 		}
-		up := upperASCII(f.Name)
-		switch up {
+		switch up := upperASCII(f.Name); up {
 		case FieldTrack, FieldTotalTracks:
-			if v := joinPair(m.First(FieldTrack), m.First(FieldTotalTracks)); v != "" {
-				text("TRCK", "TRCK", []string{v})
-			}
+			l.pair("TRCK", m.First(FieldTrack), m.First(FieldTotalTracks))
 		case FieldDisc, FieldTotalDiscs:
-			if v := joinPair(m.First(FieldDisc), m.First(FieldTotalDiscs)); v != "" {
-				text("TPOS", "TPOS", []string{v})
-			}
+			l.pair("TPOS", m.First(FieldDisc), m.First(FieldTotalDiscs))
 		case FieldDate:
-			if ver == 4 {
-				text("TDRC", "TDRC", f.Values)
-				continue
-			}
-			d := strings.TrimSpace(f.Values[0])
-			if len(d) >= 4 && isDigits(d[:4]) {
-				text("TYER", "TYER", []string{d[:4]})
-				if len(d) == 10 && d[4] == '-' && d[7] == '-' && isDigits(d[5:7]) && isDigits(d[8:10]) {
-					text("TDAT", "TDAT", []string{d[8:10] + d[5:7]})
-				}
-			} else {
-				text("TYER", "TYER", []string{d})
-			}
+			l.date(f.Values)
 		case FieldOrigDate:
-			if ver == 4 {
-				text("TDOR", "TDOR", f.Values)
-			} else if d := strings.TrimSpace(f.Values[0]); len(d) >= 4 && isDigits(d[:4]) {
-				text("TORY", "TORY", []string{d[:4]})
-			} else {
-				text("TORY", "TORY", []string{d})
-			}
+			l.origDate(f.Values)
 		case FieldGenre:
-			text("TCON", "TCON", join(f.Values))
-		case FieldComment, FieldLyrics:
-			id := "COMM"
-			if up == FieldLyrics {
-				id = "USLT"
-			}
-			if done[id] {
-				continue
-			}
-			done[id] = true
-			values := f.Values
-			out = append(out, id3Target{key: id, id: id, values: values, bodies: func() [][]byte {
-				var bs [][]byte
-				for _, v := range values {
-					bs = append(bs, encodeLangFrame(ver, v))
-				}
-				return bs
-			}})
+			l.text("TCON", l.join(f.Values))
+		case FieldComment:
+			l.withLanguage("COMM", f.Values)
+		case FieldLyrics:
+			l.withLanguage("USLT", f.Values)
 		default:
 			if id, ok := frameOf[up]; ok {
-				text(id, id, join(f.Values))
-				continue
+				l.text(id, l.join(f.Values))
+			} else {
+				l.custom("TXXX:"+up, f.Name, l.join(f.Values))
 			}
-			key := "TXXX:" + up
-			if done[key] {
-				continue
-			}
-			done[key] = true
-			name, values := f.Name, join(f.Values)
-			out = append(out, id3Target{key: key, id: "TXXX", values: values, bodies: func() [][]byte {
-				enc := pickEncoding(ver, append([]string{name}, values...)...)
-				b := []byte{enc}
-				b = append(b, encodeText(name, enc)...)
-				b = append(b, terminator(enc)...)
-				return [][]byte{append(b, encodeList(values, enc)...)}
-			}})
 		}
 	}
-	return out
+	return l.out
+}
+
+// targetList collects the frame groups of one tag; of two for the same key the first counts.
+type targetList struct {
+	ver  int
+	out  []id3Target
+	done map[string]bool
+}
+
+func (l *targetList) add(t id3Target) {
+	if !l.done[t.key] {
+		l.done[t.key] = true
+		l.out = append(l.out, t)
+	}
+}
+
+// join makes one value of several for v2.3, which can't hold more.
+func (l *targetList) join(values []string) []string {
+	if l.ver == 3 && len(values) > 1 {
+		return []string{strings.Join(values, "; ")}
+	}
+	return values
+}
+
+func (l *targetList) text(id string, values []string) {
+	l.add(id3Target{key: id, id: id, values: values, bodies: func() [][]byte {
+		return [][]byte{encodeTextFrame(l.ver, values)}
+	}})
+}
+
+// pair is a number and its total in one frame, "3/12".
+func (l *targetList) pair(id, number, total string) {
+	if v := joinPair(number, total); v != "" {
+		l.text(id, []string{v})
+	}
+}
+
+// date writes the year and, if the date is complete, the day and month: v2.3 has a frame for each.
+func (l *targetList) date(values []string) {
+	if l.ver == 4 {
+		l.text("TDRC", values)
+		return
+	}
+	d := strings.TrimSpace(values[0])
+	l.text("TYER", []string{yearOf(d)})
+	if len(d) == 10 && isDigits(d[:4]) && d[4] == '-' && d[7] == '-' && isDigits(d[5:7]) && isDigits(d[8:10]) {
+		l.text("TDAT", []string{d[8:10] + d[5:7]})
+	}
+}
+
+func (l *targetList) origDate(values []string) {
+	if l.ver == 4 {
+		l.text("TDOR", values)
+		return
+	}
+	l.text("TORY", []string{yearOf(strings.TrimSpace(values[0]))})
+}
+
+// yearOf returns the year that a date begins with; the whole text when it doesn't.
+func yearOf(date string) string {
+	if len(date) >= 4 && isDigits(date[:4]) {
+		return date[:4]
+	}
+	return date
+}
+
+// withLanguage is a comment or lyrics, one frame for each value.
+func (l *targetList) withLanguage(id string, values []string) {
+	l.add(id3Target{key: id, id: id, values: values, bodies: func() [][]byte {
+		var bs [][]byte
+		for _, v := range values {
+			bs = append(bs, encodeLangFrame(l.ver, v))
+		}
+		return bs
+	}})
+}
+
+// custom is a field without a frame of its own.
+func (l *targetList) custom(key, name string, values []string) {
+	l.add(id3Target{key: key, id: "TXXX", values: values, bodies: func() [][]byte {
+		enc := pickEncoding(l.ver, append([]string{name}, values...)...)
+		b := append([]byte{enc}, encodeText(name, enc)...)
+		b = append(b, terminator(enc)...)
+		return [][]byte{append(b, encodeList(values, enc)...)}
+	}})
 }
 
 // encodeList encodes values separated by terminators (v2.4 multiple

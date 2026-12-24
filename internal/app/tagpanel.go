@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"image"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -159,28 +160,8 @@ func (p *editTags) addField() {
 
 // cover is the picture of the selection (ED-6).
 func (p *editTags) cover(files []*track) []view.Block {
-	var first []*shownPicture
-	types := map[uint8]core.TagPicture{}
-	any, same := false, true
-	for i, f := range files {
-		l := f.pictures()
-		var x *shownPicture
-		for j := range l {
-			any = true
-			if l[j].Type != audiotag.PictureFront {
-				types[l[j].Type] = l[j].TagPicture
-			}
-			if x == nil || l[j].Type == audiotag.PictureFront && x.Type != audiotag.PictureFront {
-				x = &l[j]
-			}
-		}
-		first = append(first, x)
-		if i > 0 && ((x == nil) != (first[0] == nil) || x != nil && x.Hash != first[0].Hash) {
-			same = false
-		}
-	}
+	x, same, others := selectedPictures(files)
 	pic, caption := view.Picture{ID: "cover", Name: "Cover", Height: 160}, ""
-	x := first[0]
 	switch {
 	case !same:
 		pic.Text = "‹multiple values›"
@@ -189,20 +170,12 @@ func (p *editTags) cover(files []*track) []view.Block {
 	default:
 		path := files[0].Path
 		pic.Name, pic.Key = pictureType(x.Type), "tag-"+x.Hash
-		pic.Load = func(context.Context) (image.Image, error) {
-			if x.cover != nil {
-				return core.DecodePicture(x.cover.Picture.Data)
-			}
-			data, err := core.TagPictureData(path, x.Index)
-			if err != nil {
-				return nil, err
-			}
-			return core.DecodePicture(data.Data)
-		}
+		pic.Load = func(context.Context) (image.Image, error) { return x.load(path) }
 		caption = join(" · ", pictureType(x.Type), join(" ", when(x.Width > 0 && x.Height > 0, strconv.Itoa(x.Width)+"×"+strconv.Itoa(x.Height)), imageKind(x.MIME)))
 	}
+	none := same && x == nil
 	rows := [][]view.Button{{{ID: "cover-replace", Text: "Replace…", Name: "Replace the cover", Do: func() { p.replaceCover(files) }}},
-		{{ID: "cover-remove", Text: "Remove", Name: "Remove the pictures", Disabled: !any, Do: func() {
+		{{ID: "cover-remove", Text: "Remove", Name: "Remove the pictures", Disabled: none, Do: func() {
 			for _, f := range files {
 				e := f.change()
 				e.cover, e.removeTypes, e.removePictures = nil, nil, len(f.tags.Pictures) > 0
@@ -211,23 +184,59 @@ func (p *editTags) cover(files []*track) []view.Block {
 		}}},
 		{{ID: "cover-save", Text: "Save as…", Name: "Save the picture as a file", Disabled: !same || x == nil || x.cover != nil, Do: func() { p.savePicture(files[0].Path, x.Index) }}}}
 	out := []view.Block{pic, view.Text{ID: "cover-about", Text: caption, Style: view.Small}, view.Buttons{Rows: rows}}
-	var others []uint8
-	for t := range types {
-		others = append(others, t)
-	}
-	slices.Sort(others)
-	for _, t := range others { // the other pictures can be removed one by one
-		about := "Remove " + pictureType(t) + " from the selected files"
-		out = append(out, view.Row{ID: "type-" + strconv.Itoa(int(t)), Items: []view.Item{view.Label{Text: pictureType(t) + " · " + imageKind(types[t].MIME), Quiet: true},
-			view.Button{ID: "drop-type-" + strconv.Itoa(int(t)), Text: "✕", Name: about, Tip: about, Do: func() {
-				for _, f := range files {
-					if slices.ContainsFunc(f.tags.Pictures, func(x core.TagPicture) bool { return x.Type == t }) {
-						f.change().removeTypes = append(f.change().removeTypes, t)
-					}
-				}
-			}}}})
+	for _, t := range slices.Sorted(maps.Keys(others)) {
+		out = append(out, otherPicture(files, t, others[t].MIME))
 	}
 	return out
+}
+
+// selectedPictures looks through the pictures of the files: the one that the first file shows, whether all
+// show the same, and an example of each type that isn't a front cover.
+func selectedPictures(files []*track) (shown *shownPicture, same bool, others map[uint8]core.TagPicture) {
+	same, others = true, map[uint8]core.TagPicture{}
+	for i, f := range files {
+		l := f.pictures()
+		var x *shownPicture // the front cover, or else the first one
+		for j := range l {
+			if l[j].Type != audiotag.PictureFront {
+				others[l[j].Type] = l[j].TagPicture
+			}
+			if x == nil || l[j].Type == audiotag.PictureFront && x.Type != audiotag.PictureFront {
+				x = &l[j]
+			}
+		}
+		if i == 0 {
+			shown = x
+		} else if (x == nil) != (shown == nil) || x != nil && x.Hash != shown.Hash {
+			same = false
+		}
+	}
+	return shown, same, others
+}
+
+// load reads the picture, from the file at path unless it is a new one.
+func (x *shownPicture) load(path string) (image.Image, error) {
+	if x.cover != nil {
+		return core.DecodePicture(x.cover.Picture.Data)
+	}
+	data, err := core.TagPictureData(path, x.Index)
+	if err != nil {
+		return nil, err
+	}
+	return core.DecodePicture(data.Data)
+}
+
+// otherPicture is the row of a type of picture that isn't the cover; it can be removed by itself.
+func otherPicture(files []*track, t uint8, mime string) view.Block {
+	about := "Remove " + pictureType(t) + " from the selected files"
+	return view.Row{ID: "type-" + strconv.Itoa(int(t)), Items: []view.Item{view.Label{Text: pictureType(t) + " · " + imageKind(mime), Quiet: true},
+		view.Button{ID: "drop-type-" + strconv.Itoa(int(t)), Text: "✕", Name: about, Tip: about, Do: func() {
+			for _, f := range files {
+				if slices.ContainsFunc(f.tags.Pictures, func(x core.TagPicture) bool { return x.Type == t }) {
+					f.change().removeTypes = append(f.change().removeTypes, t)
+				}
+			}
+		}}}}
 }
 
 func (p *editTags) replaceCover(files []*track) {

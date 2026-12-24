@@ -157,105 +157,129 @@ func decode(ctx context.Context, mod *wasmrt.Module, in io.Reader, block func(In
 		return res, err
 	}
 	defer inst.Close(context.Background()) //nolint:errcheck
-	cctx := context.WithValue(ctx, streamKey{}, &stream{ctx: ctx, r: in})
-	call := func(name string) (int32, error) {
-		fn := inst.ExportedFunction(name)
-		if fn == nil {
-			return 0, fmt.Errorf("%w: the module has no %s", ErrDecode, name)
-		}
-		r, err := fn.Call(cctx)
-		if err != nil {
-			if ctx.Err() != nil {
-				return 0, ctx.Err()
-			}
-			return 0, fmt.Errorf("the decoder failed: %w", err) // a trap (TP-8)
-		}
-		return int32(r[0]), nil
-	}
-	fail := func() error {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		msg := "unknown error"
-		if p, err := call("ds_error"); err == nil {
-			msg = cString(inst.Memory(), uint32(p))
-		}
-		return fmt.Errorf("%w: %s", ErrDecode, msg)
-	}
-
-	if v, err := call("ds_abi_version"); err != nil {
+	d := &decoder{ctx: ctx, inst: inst, cctx: context.WithValue(ctx, streamKey{}, &stream{ctx: ctx, r: in})}
+	if res.Info, err = d.open(); err != nil {
 		return res, err
-	} else if v != abiVersion {
-		return res, fmt.Errorf("%w: the module speaks ABI %d, not %d", ErrDecode, v, abiVersion)
 	}
-	if rc, err := call("ds_open"); err != nil {
-		return res, err
-	} else if rc != 0 {
-		return res, fail()
-	}
-	p, err := call("ds_info")
+	buffer, err := d.call("ds_buffer")
 	if err != nil {
 		return res, err
 	}
-	raw, ok := inst.Memory().Read(uint32(p), 24)
-	if !ok {
-		return res, fmt.Errorf("%w: bad info pointer", ErrDecode)
-	}
-	le := binary.LittleEndian
-	res.Info = Info{
-		SampleRate:    int(int32(le.Uint32(raw))),
-		Channels:      int(int32(le.Uint32(raw[4:]))),
-		BitsPerSample: int(int32(le.Uint32(raw[8:]))),
-		HasMD5:        le.Uint32(raw[12:]) != 0,
-		Samples:       int64(le.Uint64(raw[16:])),
-	}
-	if res.Info.Channels < 1 || res.Info.Channels > 8 || res.Info.SampleRate < 1 {
-		return res, fmt.Errorf("%w: %d channels at %d Hz", ErrDecode, res.Info.Channels, res.Info.SampleRate)
-	}
-	bp, err := call("ds_buffer")
-	if err != nil {
-		return res, err
-	}
-	var samples []float32
 	for {
-		n, err := call("ds_decode")
+		n, err := d.decode(buffer, res.Info.Channels)
 		if err != nil {
 			return res, err
-		}
-		if n < 0 {
-			return res, fail()
 		}
 		if n == 0 {
 			break
 		}
-		count := int(n) * res.Info.Channels
-		raw, ok := inst.Memory().Read(uint32(bp), uint32(count*4))
-		if !ok {
-			return res, fmt.Errorf("%w: block outside the module's memory", ErrDecode)
-		}
-		samples = samples[:0]
-		for i := 0; i < len(raw); i += 4 {
-			samples = append(samples, math.Float32frombits(le.Uint32(raw[i:])))
-		}
 		res.Frames += int64(n)
-		if err := block(res.Info, samples); err != nil {
+		if err := block(res.Info, d.samples); err != nil {
 			return res, err
 		}
 		if ctx.Err() != nil {
 			return res, ctx.Err()
 		}
 	}
-	damaged, err := call("ds_errors")
+	damaged, err := d.call("ds_errors")
 	if err != nil {
 		return res, err
 	}
 	res.Damaged = int(damaged)
-	md5, err := call("ds_close")
+	md5, err := d.call("ds_close")
 	if err != nil {
 		return res, err
 	}
 	res.MD5 = MD5(md5)
 	return res, nil
+}
+
+// decoder is one instance of a module at work.
+type decoder struct {
+	ctx, cctx context.Context // cctx: for calls into the module, with the stream
+	inst      api.Module
+	samples   []float32 // the last block
+}
+
+func (d *decoder) call(name string) (int32, error) {
+	fn := d.inst.ExportedFunction(name)
+	if fn == nil {
+		return 0, fmt.Errorf("%w: the module has no %s", ErrDecode, name)
+	}
+	r, err := fn.Call(d.cctx)
+	if err != nil {
+		if d.ctx.Err() != nil {
+			return 0, d.ctx.Err()
+		}
+		return 0, fmt.Errorf("the decoder failed: %w", err) // a trap (TP-8)
+	}
+	return int32(r[0]), nil
+}
+
+// failed is the error after a call that reported one.
+func (d *decoder) failed() error {
+	if d.ctx.Err() != nil {
+		return d.ctx.Err()
+	}
+	msg := "unknown error"
+	if p, err := d.call("ds_error"); err == nil {
+		msg = cString(d.inst.Memory(), uint32(p))
+	}
+	return fmt.Errorf("%w: %s", ErrDecode, msg)
+}
+
+// open lets the module read the beginning of the stream.
+func (d *decoder) open() (Info, error) {
+	if v, err := d.call("ds_abi_version"); err != nil {
+		return Info{}, err
+	} else if v != abiVersion {
+		return Info{}, fmt.Errorf("%w: the module speaks ABI %d, not %d", ErrDecode, v, abiVersion)
+	}
+	if rc, err := d.call("ds_open"); err != nil {
+		return Info{}, err
+	} else if rc != 0 {
+		return Info{}, d.failed()
+	}
+	p, err := d.call("ds_info")
+	if err != nil {
+		return Info{}, err
+	}
+	raw, ok := d.inst.Memory().Read(uint32(p), 24)
+	if !ok {
+		return Info{}, fmt.Errorf("%w: bad info pointer", ErrDecode)
+	}
+	le := binary.LittleEndian
+	info := Info{
+		SampleRate:    int(int32(le.Uint32(raw))),
+		Channels:      int(int32(le.Uint32(raw[4:]))),
+		BitsPerSample: int(int32(le.Uint32(raw[8:]))),
+		HasMD5:        le.Uint32(raw[12:]) != 0,
+		Samples:       int64(le.Uint64(raw[16:])),
+	}
+	if info.Channels < 1 || info.Channels > 8 || info.SampleRate < 1 {
+		return info, fmt.Errorf("%w: %d channels at %d Hz", ErrDecode, info.Channels, info.SampleRate)
+	}
+	return info, nil
+}
+
+// decode decodes the next block into samples and returns how many there are per channel; 0 at the end.
+func (d *decoder) decode(buffer int32, channels int) (int, error) {
+	n, err := d.call("ds_decode")
+	if err != nil {
+		return 0, err
+	}
+	if n < 0 {
+		return 0, d.failed()
+	}
+	raw, ok := d.inst.Memory().Read(uint32(buffer), uint32(int(n)*channels*4))
+	if !ok {
+		return 0, fmt.Errorf("%w: block outside the module's memory", ErrDecode)
+	}
+	d.samples = d.samples[:0]
+	for i := 0; i < len(raw); i += 4 {
+		d.samples = append(d.samples, math.Float32frombits(binary.LittleEndian.Uint32(raw[i:])))
+	}
+	return int(n), nil
 }
 
 // cString reads a NUL-terminated string of at most 256 bytes.

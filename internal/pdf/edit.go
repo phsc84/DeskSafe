@@ -127,6 +127,9 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 		if d == nil || ref == nil {
 			return fmt.Errorf("page %d is missing", i)
 		}
+		if slices.ContainsFunc(e.pages, func(q page) bool { return q.ref == *ref }) { // changing one would change the other
+			return errors.New("the page tree lists a page twice")
+		}
 		own(d, inh)
 		e.pages = append(e.pages, page{d: d, ref: *ref})
 	}
@@ -139,9 +142,6 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 	kids := make(types.Array, 0, len(edits))
 	for _, x := range edits {
 		p := &e.pages[x.Page-1]
-		if p.keep || slices.ContainsFunc(e.pages[:x.Page-1], func(q page) bool { return q.keep && q.ref == p.ref }) {
-			return errors.New("the page tree lists a page twice")
-		}
 		p.keep = true
 		p.d["Parent"] = *treeRef
 		if x.Rotate != 0 {
@@ -191,31 +191,9 @@ func own(d types.Dict, inh *model.InheritedPageAttrs) {
 // removeRest removes everything of the pages that aren't kept (PE-2). People
 // delete pages to get rid of what is on them.
 func (e *editor) removeRest(ctx context.Context, root types.Dict) error {
-	kept := map[int]bool{} // annotations and content of the pages that stay
-	for i := range e.pages {
-		if p := &e.pages[i]; p.keep {
-			if err := e.trimResources(p, i+1); err != nil {
-				return err
-			}
-			for _, ref := range e.parts(p.d) {
-				kept[ref] = true
-			}
-		}
+	if err := e.findGone(); err != nil {
+		return err
 	}
-	var clear []types.Dict
-	for _, p := range e.pages {
-		if p.keep {
-			continue
-		}
-		e.gone[int(p.ref.ObjectNumber)] = true
-		for _, ref := range e.parts(p.d) {
-			if !kept[ref] {
-				e.gone[ref] = true
-			}
-		}
-		clear = append(clear, p.d)
-	}
-
 	if err := e.namedDests(ctx, root); err != nil {
 		return err
 	}
@@ -246,17 +224,40 @@ func (e *editor) removeRest(ctx context.Context, root types.Dict) error {
 			delete(p.d, "StructParents")
 			delete(p.d, "PieceInfo")
 			e.annotations(p.d)
-		}
-	}
-
-	for _, d := range clear {
-		for k := range d {
-			delete(d, k)
+		} else {
+			clear(p.d)
 		}
 	}
 	for nr := range e.gone { // what still refers to them finds nothing
 		if x, ok := e.FindTableEntryLight(nr); ok {
 			x.Object = nil
+		}
+	}
+	return nil
+}
+
+// findGone notes the deleted pages, with those of their annotations and contents that no other page has.
+func (e *editor) findGone() error {
+	kept := map[int]bool{} // annotations and content of the pages that stay
+	for i := range e.pages {
+		if p := &e.pages[i]; p.keep {
+			if err := e.trimResources(p, i+1); err != nil {
+				return err
+			}
+			for _, ref := range e.parts(p.d) {
+				kept[ref] = true
+			}
+		}
+	}
+	for _, p := range e.pages {
+		if p.keep {
+			continue
+		}
+		e.gone[int(p.ref.ObjectNumber)] = true
+		for _, ref := range e.parts(p.d) {
+			if !kept[ref] {
+				e.gone[ref] = true
+			}
 		}
 	}
 	return nil
@@ -309,28 +310,9 @@ func (e *editor) trimResources(p *page, nr int) error {
 	if err != nil {
 		return err
 	}
-	// Forms without resources of their own use the page's.
-	used := map[string]bool{}
-	for again := true; again; {
-		again = false
-		for name, x := range xobjects {
-			if used[name] || !mentions(content, name) {
-				continue
-			}
-			used[name], again = true, true
-			sd, _, err := e.DereferenceStreamDict(x)
-			if err != nil {
-				return err
-			}
-			if sd == nil || sd.Subtype() == nil || *sd.Subtype() != "Form" {
-				continue
-			}
-			c := *sd
-			if err := c.DecodeWithLimit(maxDecoded); err != nil {
-				return err
-			}
-			content = append(append(bytes.Clone(content), '\n'), c.Content...)
-		}
+	used, content, err := e.usedObjects(xobjects, content)
+	if err != nil {
+		return err
 	}
 	for _, kind := range []string{"XObject", "Pattern", "Properties"} {
 		d, err := e.DereferenceDict(res[kind])
@@ -353,6 +335,34 @@ func (e *editor) trimResources(p *page, nr int) error {
 		}
 	}
 	return nil
+}
+
+// usedObjects finds the pictures and forms that content mentions, and those that these forms mention: a form
+// without resources of its own uses the page's. all is content with that of the forms.
+func (e *editor) usedObjects(xobjects types.Dict, content []byte) (used map[string]bool, all []byte, err error) {
+	used = map[string]bool{}
+	for again := true; again; {
+		again = false
+		for name, x := range xobjects {
+			if used[name] || !mentions(content, name) {
+				continue
+			}
+			used[name], again = true, true
+			sd, _, err := e.DereferenceStreamDict(x)
+			if err != nil {
+				return nil, nil, err
+			}
+			if sd == nil || sd.Subtype() == nil || *sd.Subtype() != "Form" {
+				continue
+			}
+			c := *sd
+			if err := c.DecodeWithLimit(maxDecoded); err != nil {
+				return nil, nil, err
+			}
+			content = append(append(bytes.Clone(content), '\n'), c.Content...)
+		}
+	}
+	return used, content, nil
 }
 
 // mentions reports whether content has the name /name, possibly written with

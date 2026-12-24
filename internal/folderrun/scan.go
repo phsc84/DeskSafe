@@ -33,7 +33,7 @@ type Options struct {
 
 // beside reports whether outputs go next to their originals, which is also
 // the case when the chosen output folder is the source folder itself.
-func (o Options) beside() bool { return o.OutDir == "" || sameDir(o.Root, o.OutDir) }
+func (o Options) beside() bool { return o.OutDir == "" || fsutil.SameFile(o.Root, o.OutDir) }
 
 // outDir is where the output of the file rel goes.
 func (o Options) outDir(rel string) string {
@@ -75,68 +75,86 @@ func Find(ctx context.Context, o Options, t Tool, found func(int)) ([]File, erro
 	if fi, err := os.Stat(o.Root); err != nil || !fi.IsDir() {
 		return nil, errUnreachable
 	}
-	// The output folder isn't a source (FR-2). It is compared by identity, so
-	// a mapped drive and its network path are recognised as the same.
-	var exclude fs.FileInfo
+	f := &finder{ctx: ctx, o: o, t: t, found: found}
 	if !o.beside() {
-		exclude, _ = os.Stat(o.OutDir)
+		f.exclude, _ = os.Stat(o.OutDir)
 	}
-	var files []File
-	var walk func(rel string) error
-	walk = func(rel string) error {
-		if err := ctx.Err(); err != nil {
-			return err
+	err := f.folder("")
+	return f.files, err
+}
+
+// finder is one Find.
+type finder struct {
+	ctx   context.Context
+	o     Options
+	t     Tool
+	found func(int)
+	// exclude is the output folder, which isn't a source (FR-2). It is compared
+	// by identity, so a mapped drive and its network path are recognised as the same.
+	exclude fs.FileInfo
+	files   []File
+}
+
+// folder lists the files of a folder, then those of its subfolders.
+func (f *finder) folder(rel string) error {
+	if err := f.ctx.Err(); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(filepath.Join(f.o.Root, rel))
+	if err != nil {
+		if rel == "" {
+			return errUnreachable
 		}
-		dir := filepath.Join(o.Root, rel)
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			if rel == "" {
-				return errUnreachable
-			}
-			files = append(files, File{Rel: rel, Fail: "The folder can't be read: " + fsutil.Reason(err)})
-			return nil
-		}
-		var dirs []string
-		for _, e := range entries {
-			name := e.Name()
-			// Names starting with a dot are hidden on Unix and macOS, whose
-			// shares don't always set the attribute; "._x.heic" there is not a
-			// picture. DeskSafe's temporary files start with a dot, too.
-			if strings.HasPrefix(name, ".") {
-				continue
-			}
-			if !e.IsDir() && !t.Picks(name) && e.Type()&fs.ModeIrregular == 0 {
-				continue
-			}
-			fi, err := e.Info()
-			if err != nil || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 || fsutil.Hidden(fi) {
-				continue // gone meanwhile; links, junctions, mount points; hidden or system
-			}
-			p := filepath.Join(rel, name)
-			switch {
-			case fi.IsDir():
-				if o.Subfolders && !(exclude != nil && os.SameFile(fi, exclude)) {
-					dirs = append(dirs, p)
-				}
-			case fi.Mode().IsRegular() && t.Picks(name):
-				if len(files) == maxFiles {
-					return ErrTooMany
-				}
-				files = append(files, File{Rel: p, Info: fi, Skip: skip(o, t, p)})
-				if found != nil {
-					found(len(files))
-				}
-			}
-		}
-		for _, d := range dirs {
-			if err := walk(d); err != nil {
-				return err
-			}
-		}
+		f.files = append(f.files, File{Rel: rel, Fail: "The folder can't be read: " + fsutil.Reason(err)})
 		return nil
 	}
-	err := walk("")
-	return files, err
+	var dirs []string
+	for _, e := range entries {
+		fi := f.info(e)
+		if fi == nil {
+			continue
+		}
+		p := filepath.Join(rel, e.Name())
+		switch {
+		case fi.IsDir():
+			if f.o.Subfolders && !(f.exclude != nil && os.SameFile(fi, f.exclude)) {
+				dirs = append(dirs, p)
+			}
+		case fi.Mode().IsRegular() && f.t.Picks(e.Name()):
+			if len(f.files) == maxFiles {
+				return ErrTooMany
+			}
+			f.files = append(f.files, File{Rel: p, Info: fi, Skip: skip(f.o, f.t, p)})
+			if f.found != nil {
+				f.found(len(f.files))
+			}
+		}
+	}
+	for _, d := range dirs {
+		if err := f.folder(d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// info returns what Windows knows of an item; nil for one that is never looked at (FR-3).
+func (f *finder) info(e fs.DirEntry) fs.FileInfo {
+	name := e.Name()
+	// Names starting with a dot are hidden on Unix and macOS, whose
+	// shares don't always set the attribute; "._x.heic" there is not a
+	// picture. DeskSafe's temporary files start with a dot, too.
+	if strings.HasPrefix(name, ".") {
+		return nil
+	}
+	if !e.IsDir() && !f.t.Picks(name) && e.Type()&fs.ModeIrregular == 0 {
+		return nil
+	}
+	fi, err := e.Info()
+	if err != nil || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 || fsutil.Hidden(fi) {
+		return nil // gone meanwhile; links, junctions, mount points; hidden or system
+	}
+	return fi
 }
 
 // skip is the reason to leave a file out that its names alone give.
@@ -180,15 +198,6 @@ func Summarize(o Options, files []File, noBin func(string) (string, bool)) *Scan
 		s.NoRecycleBin = append(s.NoRecycleBin, Drive{Drive: drive, Files: s.Files})
 	}
 	return s
-}
-
-func sameDir(a, b string) bool {
-	if fsutil.SameFile(a, b) {
-		return true
-	}
-	x, err1 := os.Stat(a)
-	y, err2 := os.Stat(b)
-	return err1 == nil && err2 == nil && os.SameFile(x, y)
 }
 
 var errUnreachable = errors.New("The folder can't be reached any more.")

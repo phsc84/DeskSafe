@@ -170,71 +170,79 @@ func template(s string, o *Options, groups int) []part {
 			text = ""
 		}
 	}
-	add := func(p part) { flush(); parts = append(parts, p) }
-scan:
 	for s != "" {
-		if s[0] != '$' {
-			n := strings.IndexByte(s, '$')
-			if n < 0 {
-				n = len(s)
-			}
-			text, s = text+s[:n], s[n:]
-			continue
+		before, rest, dollar := strings.Cut(s, "$")
+		text += before
+		if !dollar {
+			break
 		}
-		rest := s[1:]
-		switch {
-		case strings.HasPrefix(rest, "$"):
+		if strings.HasPrefix(rest, "$") {
 			text, s = text+"$", rest[1:]
 			continue
-		case o.Regex && strings.HasPrefix(rest, "&"):
-			add(func(b *strings.Builder, m *match) { b.WriteString(m.group(0)) })
-			s = rest[1:]
+		}
+		p, n := variable(rest, o, groups)
+		if p == nil {
+			text, s = text+"$", rest
 			continue
-		case o.Regex && rest != "" && rest[0] >= '0' && rest[0] <= '9':
-			// $12 is group 12 if there is one, else group 1 followed by "2", as in JavaScript.
-			digits := rest[:1]
-			if len(rest) > 1 && rest[1] >= '0' && rest[1] <= '9' {
-				if n, _ := strconv.Atoi(rest[:2]); n <= groups {
-					digits = rest[:2]
-				}
-			}
-			if n, _ := strconv.Atoi(digits); n >= 1 && n <= groups {
-				add(func(b *strings.Builder, m *match) { b.WriteString(m.group(n)) })
-				s = rest[len(digits):]
-				continue
-			}
-		case o.Regex && strings.HasPrefix(rest, "<"):
-			if end := strings.IndexByte(rest, '>'); end > 1 {
-				name := rest[1:end]
-				add(func(b *strings.Builder, m *match) {
-					if g, ok := m.names[name]; ok {
-						b.WriteString(m.group(g))
-					}
-				})
-				s = rest[end+1:]
-				continue
-			}
-		case strings.HasPrefix(rest, "{"):
-			if end := strings.IndexByte(rest, '}'); end > 0 {
-				if p := curly(rest[1:end], o); p != nil {
-					add(p)
-					s = rest[end+1:]
-					continue
-				}
-			}
 		}
-		for _, d := range dates {
-			if strings.HasPrefix(rest, d.name) {
-				add(func(b *strings.Builder, m *match) { b.WriteString(d.format(m.date)) })
-				s = rest[len(d.name):]
-				continue scan
-			}
-		}
-		text, s = text+"$", rest
+		flush()
+		parts, s = append(parts, p), rest[n:]
 	}
 	flush()
 	return parts
 }
+
+// variable reads what follows a $ and returns how long it is; nil if it is plain text.
+func variable(s string, o *Options, groups int) (part, int) {
+	var p part
+	n := 0
+	switch {
+	case o.Regex && strings.HasPrefix(s, "&"):
+		return func(b *strings.Builder, m *match) { b.WriteString(m.group(0)) }, 1
+	case o.Regex && s != "" && digit(s[0]):
+		p, n = groupVariable(s, groups)
+	case o.Regex && strings.HasPrefix(s, "<"):
+		if end := strings.IndexByte(s, '>'); end > 1 {
+			name := s[1:end]
+			return func(b *strings.Builder, m *match) {
+				if g, ok := m.names[name]; ok {
+					b.WriteString(m.group(g))
+				}
+			}, end + 1
+		}
+	case strings.HasPrefix(s, "{"):
+		if end := strings.IndexByte(s, '}'); end > 0 {
+			p, n = curly(s[1:end], o), end+1
+		}
+	}
+	if p != nil {
+		return p, n
+	}
+	for _, d := range dates {
+		if strings.HasPrefix(s, d.name) {
+			return func(b *strings.Builder, m *match) { b.WriteString(d.format(m.date)) }, len(d.name)
+		}
+	}
+	return nil, 0
+}
+
+// groupVariable reads the number of a group: $12 is group 12 if there is one, else group 1 followed by "2",
+// as in JavaScript.
+func groupVariable(s string, groups int) (part, int) {
+	digits := s[:1]
+	if len(s) > 1 && digit(s[1]) {
+		if n, _ := strconv.Atoi(s[:2]); n <= groups {
+			digits = s[:2]
+		}
+	}
+	n, _ := strconv.Atoi(digits)
+	if n < 1 || n > groups {
+		return nil, 0
+	}
+	return func(b *strings.Builder, m *match) { b.WriteString(m.group(n)) }, len(digits)
+}
+
+func digit(c byte) bool { return c >= '0' && c <= '9' }
 
 // random returns numbers from 0 to 1 that only depend on the seed (mulberry32).
 func random(seed uint32) func() float64 {

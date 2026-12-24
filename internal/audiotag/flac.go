@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -13,70 +14,69 @@ const maxBlock = 1<<24 - 1 // FLAC metadata block length (24 bits)
 // readFLAC reads the metadata blocks after the fLaC marker at pos (AT-3).
 // end is where the trailing tags (not allowed in FLAC) start.
 func readFLAC(rd *reader, f *File, pos, end int64) error {
-	off := pos + 4
-	meta := &Metadata{}
+	t := &Tag{Kind: Vorbis, Offset: -1, Meta: &Metadata{}}
 	vorbis := 0
-	var tagStart, tagSize int64 = -1, 0
-	for first := true; ; first = false {
-		h := rd.peek(off, 4)
-		if len(h) < 4 || off+4 > end {
-			return damaged("FLAC metadata ends early")
+	off := pos + 4
+	for last := false; !last; {
+		b, isLast, err := readBlock(rd, off, end)
+		if err != nil {
+			return err
 		}
-		last := h[0]&0x80 != 0
-		typ := h[0] & 0x7F
-		n := int64(h[1])<<16 | int64(h[2])<<8 | int64(h[3])
-		if typ == 127 || off+4+n > end {
-			return damaged("FLAC metadata block")
-		}
-		if first && (typ != BlockStreamInfo || n != 34) {
+		if len(f.Blocks) == 0 && (b.Type != BlockStreamInfo || b.Length != 34) {
 			return damaged("FLAC file without STREAMINFO")
 		}
-		b := Block{Type: typ, Offset: off, Length: int(n)}
-		if typ != BlockPadding {
-			data, err := rd.read(off+4, n)
-			if err != nil {
-				return err
-			}
-			b.Data = data
-		}
-		switch typ {
+		switch b.Type {
 		case BlockVorbis:
 			vorbis++
-			if err := parseVorbis(f, meta, b.Data); err != nil {
-				return err
-			}
+			err = parseVorbis(f, t.Meta, b.Data)
 		case BlockPicture:
-			p, err := parseFLACPicture(b.Data)
-			if err != nil {
-				return err
-			}
-			meta.Pictures = append(meta.Pictures, p)
+			var p Picture
+			p, err = parseFLACPicture(b.Data)
+			t.Meta.Pictures = append(t.Meta.Pictures, p)
 		}
-		if typ == BlockVorbis || typ == BlockPicture {
-			if tagStart < 0 {
-				tagStart = off
+		if err != nil {
+			return err
+		}
+		size := 4 + int64(b.Length)
+		if b.Type == BlockVorbis || b.Type == BlockPicture {
+			if t.Offset < 0 {
+				t.Offset = off
 			}
-			tagSize += 4 + n
+			t.Size += size
 		}
 		f.Blocks = append(f.Blocks, b)
-		off += 4 + n
-		if last {
-			break
-		}
+		off += size
+		last = isLast
 	}
 	if vorbis > 1 {
 		f.warn("duplicate tags: %d Vorbis comment blocks", vorbis)
 	}
 	f.AudioStart, f.AudioEnd = off, end
-	if tagStart >= 0 {
-		t := &Tag{Kind: Vorbis, Offset: tagStart, Size: tagSize, Meta: meta}
-		i := 0
+	if t.Offset >= 0 {
+		i := 0 // behind the tags in front of the marker
 		for i < len(f.Tags) && f.Tags[i].Offset < pos {
 			i++
 		}
-		f.Tags = append(f.Tags[:i], append([]*Tag{t}, f.Tags[i:]...)...)
+		f.Tags = slices.Insert(f.Tags, i, t)
 	}
 	return nil
+}
+
+// readBlock reads the metadata block at off, without the data of padding. last: no other one follows.
+func readBlock(rd *reader, off, end int64) (b Block, last bool, err error) {
+	h := rd.peek(off, 4)
+	if len(h) < 4 || off+4 > end {
+		return b, false, damaged("FLAC metadata ends early")
+	}
+	n := int64(h[1])<<16 | int64(h[2])<<8 | int64(h[3])
+	b = Block{Type: h[0] & 0x7F, Offset: off, Length: int(n)}
+	if b.Type == 127 || off+4+n > end {
+		return b, false, damaged("FLAC metadata block")
+	}
+	if b.Type != BlockPadding {
+		b.Data, err = rd.read(off+4, n)
+	}
+	return b, h[0]&0x80 != 0, err
 }
 
 // parseVorbis adds the comments of one VORBIS_COMMENT block to m.

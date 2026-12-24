@@ -50,26 +50,11 @@ var ofText = map[string]bool{"Del": true, "Up": true, "Down": true, "Left": true
 func (n *native) key(m *win32.Msg) bool {
 	ctrl, alt, shift := win32.KeyDown(win32.VK_CONTROL), m.Message == win32.WM_SYSKEYDOWN || win32.KeyDown(win32.VK_MENU), win32.KeyDown(win32.VK_SHIFT)
 	h, k := win32.Focus(), m.WParam
-	if class := win32.Class(h); strings.EqualFold(class, "ComboBox") && (win32.SendMessage(h, win32.CB_GETDROPPED, 0, 0) != 0 || k == win32.VK_UP || k == win32.VK_DOWN) {
-		return false // they are for the list
+	if ofList(h, k) {
+		return false
 	}
-	name := keyNames[k]
-	if name == "" && (k >= '0' && k <= '9' || k >= 'A' && k <= 'Z') {
-		name = string(rune(k))
-	}
-	if name != "" {
-		if shift {
-			name = "Shift+" + name
-		}
-		if alt {
-			name = "Alt+" + name
-		}
-		if ctrl {
-			name = "Ctrl+" + name
-		}
-		if !(ofText[name] && n.typing()) && n.run(name) {
-			return true
-		}
+	if name := keyName(k, ctrl, alt, shift); name != "" && !(ofText[name] && n.typing()) && n.run(name) {
+		return true
 	}
 	g, f := n.gridOf(h), n.fieldOf(h)
 	switch {
@@ -79,20 +64,63 @@ func (n *native) key(m *win32.Msg) bool {
 		g.all()
 	case k == win32.VK_ESCAPE:
 		// Esc never closes the window; the dialog manager must not see it.
-	case k == win32.VK_RETURN && !ctrl && !shift && g != nil:
-		g.open(win32.ListFocused(h))
-	case k == win32.VK_RETURN && !ctrl && !shift && f != nil && f.v.Enter != nil:
-		n.do(f.v.Enter)
+	case k == win32.VK_RETURN && !ctrl && !shift:
+		return n.enter(h, g, f)
 	case (k == win32.VK_PRIOR || k == win32.VK_NEXT) && g == nil && f == nil && win32.Style(h)&win32.WS_VSCROLL == 0:
-		room := win32.ClientRect(n.body.HWND()).Height() * 9 / 10
-		if k == win32.VK_PRIOR {
-			room = -room
-		}
-		n.body.ScrollTo(n.body.ScrollOffset() + room)
+		n.turnPage(k == win32.VK_PRIOR)
 	default:
 		return false
 	}
 	return true
+}
+
+// ofList: the key is for the list of the combo box with the focus.
+func ofList(h win32.HWND, k uintptr) bool {
+	return strings.EqualFold(win32.Class(h), "ComboBox") &&
+		(win32.SendMessage(h, win32.CB_GETDROPPED, 0, 0) != 0 || k == win32.VK_UP || k == win32.VK_DOWN)
+}
+
+// keyName is what the pages call a key, "Ctrl+Shift+Z"; "" for one that they don't use.
+func keyName(k uintptr, ctrl, alt, shift bool) string {
+	name := keyNames[k]
+	if name == "" && (k >= '0' && k <= '9' || k >= 'A' && k <= 'Z') {
+		name = string(rune(k))
+	}
+	if name == "" {
+		return ""
+	}
+	if shift {
+		name = "Shift+" + name
+	}
+	if alt {
+		name = "Alt+" + name
+	}
+	if ctrl {
+		name = "Ctrl+" + name
+	}
+	return name
+}
+
+// enter is the Enter key in a list or a field.
+func (n *native) enter(h win32.HWND, g *grid, f *input) bool {
+	switch {
+	case g != nil:
+		g.open(win32.ListFocused(h))
+	case f != nil && f.v.Enter != nil:
+		n.do(f.v.Enter)
+	default:
+		return false
+	}
+	return true
+}
+
+// turnPage scrolls by what is in sight, less a little.
+func (n *native) turnPage(up bool) {
+	room := win32.ClientRect(n.body.HWND()).Height() * 9 / 10
+	if up {
+		room = -room
+	}
+	n.body.ScrollTo(n.body.ScrollOffset() + room)
 }
 
 func (n *native) gridOf(h win32.HWND) *grid {

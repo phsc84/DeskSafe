@@ -93,17 +93,6 @@ func (p *parser) shorthand() set {
 func (p *parser) character() rune {
 	c := p.src[p.pos]
 	p.pos++
-	hex := func(n int) (rune, bool) {
-		if p.pos+n > len(p.src) {
-			return 0, false
-		}
-		v, err := strconv.ParseUint(string(p.src[p.pos:p.pos+n]), 16, 32)
-		if err != nil {
-			return 0, false
-		}
-		p.pos += n
-		return rune(v), true
-	}
 	switch c {
 	case 't':
 		return '\t'
@@ -116,13 +105,9 @@ func (p *parser) character() rune {
 	case 'r':
 		return '\r'
 	case 'x':
-		if r, ok := hex(2); ok {
-			return r
-		}
+		return p.hex(2, c)
 	case 'u':
-		if r, ok := hex(4); ok {
-			return r
-		}
+		return p.hex(4, c)
 	case 'c':
 		if p.more() {
 			if l := p.src[p.pos]; l >= 'a' && l <= 'z' || l >= 'A' && l <= 'Z' {
@@ -132,18 +117,36 @@ func (p *parser) character() rune {
 		}
 		p.pos--
 		return '\\'
-	case '0', '1', '2', '3', '4', '5', '6', '7': // a number of a group that isn't there is a character's code
-		v := c - '0'
-		for range 2 {
-			if !p.more() || p.src[p.pos] < '0' || p.src[p.pos] > '7' || v*8 > 0377 {
-				break
-			}
-			v = v*8 + p.src[p.pos] - '0'
-			p.pos++
-		}
-		return v
+	}
+	if c >= '0' && c <= '7' { // a number of a group that isn't there is a character's code
+		return p.octal(c - '0')
 	}
 	return c
+}
+
+// hex reads the n digits of a character's code; without them the character is other.
+func (p *parser) hex(n int, other rune) rune {
+	if p.pos+n > len(p.src) {
+		return other
+	}
+	v, err := strconv.ParseUint(string(p.src[p.pos:p.pos+n]), 16, 32)
+	if err != nil {
+		return other
+	}
+	p.pos += n
+	return rune(v)
+}
+
+// octal reads up to two more digits after the first, as far as the code stays below 256.
+func (p *parser) octal(v rune) rune {
+	for range 2 {
+		if !p.more() || p.src[p.pos] < '0' || p.src[p.pos] > '7' || v*8 > 0377 {
+			break
+		}
+		v = v*8 + p.src[p.pos] - '0'
+		p.pos++
+	}
+	return v
 }
 
 // class reads what stands in [ ].
@@ -152,24 +155,6 @@ func (p *parser) class() set {
 	var spans []span
 	var sets []set
 	negative := p.eat("^")
-	one := func() (r rune, s set) {
-		c := p.src[p.pos]
-		if c != '\\' {
-			p.pos++
-			return c, nil
-		}
-		p.pos++
-		if !p.more() {
-			fail(`There is a \ at the end.`)
-		}
-		if s = p.shorthand(); s != nil {
-			return 0, s
-		}
-		if p.eat("b") {
-			return '\b', nil
-		}
-		return p.character(), nil
-	}
 	add := func(r rune, s set) {
 		if s != nil {
 			sets = append(sets, s)
@@ -184,23 +169,23 @@ func (p *parser) class() set {
 		if p.eat("]") {
 			break
 		}
-		lo, ls := one()
-		if p.pos+1 < len(p.src) && p.src[p.pos] == '-' && p.src[p.pos+1] != ']' {
-			p.pos++
-			hi, hs := one()
-			if ls == nil && hs == nil {
-				if hi < lo {
-					fail("A range in [ ] is in the wrong order.")
-				}
-				spans = append(spans, span{lo, hi})
-				continue
-			}
+		lo, ls := p.member()
+		if p.pos+1 >= len(p.src) || p.src[p.pos] != '-' || p.src[p.pos+1] == ']' {
+			add(lo, ls)
+			continue
+		}
+		p.pos++
+		hi, hs := p.member()
+		if ls != nil || hs != nil { // no range: the - is a character
 			add(lo, ls)
 			add('-', nil)
 			add(hi, hs)
 			continue
 		}
-		add(lo, ls)
+		if hi < lo {
+			fail("A range in [ ] is in the wrong order.")
+		}
+		spans = append(spans, span{lo, hi})
 	}
 	in := func(r rune) bool {
 		for _, s := range spans {
@@ -210,13 +195,36 @@ func (p *parser) class() set {
 		}
 		return slices.ContainsFunc(sets, func(s set) bool { return s(r) })
 	}
-	if !negative {
-		return in
+	if negative {
+		return p.opposite(in)
 	}
+	return in
+}
+
+// member reads one character in [ ], or a set such as \d.
+func (p *parser) member() (rune, set) {
+	c := p.src[p.pos]
+	p.pos++
+	if c != '\\' {
+		return c, nil
+	}
+	if !p.more() {
+		fail(`There is a \ at the end.`)
+	}
+	if s := p.shorthand(); s != nil {
+		return 0, s
+	}
+	if p.eat("b") {
+		return '\b', nil
+	}
+	return p.character(), nil
+}
+
+// opposite is every character that isn't in the set; without regard to case, "not a" also means not A.
+func (p *parser) opposite(in set) set {
 	if !p.fold {
 		return not(in)
 	}
-	// "Not a" also means not A.
 	return func(r rune) bool {
 		if in(r) {
 			return false
