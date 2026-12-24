@@ -11,6 +11,10 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
+// Some functions of pdfcpu take no configuration and load the default one; without this they would make the
+// folder pdfcpu in the user profile and read their settings there (SPEC-pdf, Goals).
+func init() { model.ConfigPath = "disable" }
+
 // Config is pdfcpu's own configuration for reading, for every package that uses it: nothing is read from or
 // written to the user profile, where pdfcpu would otherwise make a folder, and nothing goes online for what
 // a PDF links to (SPEC-gui SEC-1). It optimizes losslessly on read and before writing (dedupes resources, drops
