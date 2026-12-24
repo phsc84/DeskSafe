@@ -139,6 +139,26 @@ func decodeConfig(f string, b []byte) (image.Config, error) {
 	return image.Config{}, ErrUnknownFormat
 }
 
+// decode reads the pixels of any format but HEIC; of an animated GIF, those of the first frame.
+func decode(f string, b []byte) (image.Image, error) {
+	r := bytes.NewReader(b)
+	switch f {
+	case JPEG:
+		return jpeg.Decode(r)
+	case PNG:
+		return png.Decode(r)
+	case GIF:
+		return gif.Decode(r)
+	case BMP:
+		return bmp.Decode(r)
+	case TIFF:
+		return tiff.Decode(r)
+	case WebP:
+		return webp.Decode(r)
+	}
+	return nil, ErrUnknownFormat
+}
+
 // orientationOf is the EXIF orientation of JPEG and TIFF files (IM-5).
 func orientationOf(f string, b []byte) int {
 	switch f {
@@ -200,25 +220,15 @@ func Load(ctx context.Context, path string) (*Picture, error) {
 	if int64(cfg.Width)*int64(cfg.Height) > MaxPixels { // IM-9, before decoding
 		return nil, tooLarge(cfg.Width, cfg.Height)
 	}
-	var src image.Image
-	r := bytes.NewReader(b)
 	switch f {
 	case JPEG:
-		src, err = jpeg.Decode(r)
 		p.Meta = jpegMeta(b)
 	case PNG:
-		src, err = png.Decode(r)
 		p.Meta = pngMeta(b)
-	case GIF:
-		src, err = gif.Decode(r) // first frame
-	case BMP:
-		src, err = bmp.Decode(r)
-	case TIFF:
-		src, err = tiff.Decode(r)
 	case WebP:
-		src, err = webp.Decode(r)
 		p.Meta = webpMeta(b)
 	}
+	src, err := decode(f, b)
 	if err != nil {
 		return nil, err
 	}

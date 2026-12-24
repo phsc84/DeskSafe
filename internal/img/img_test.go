@@ -511,9 +511,10 @@ func TestOptionsCheck(t *testing.T) {
 }
 
 func TestPatchXMP(t *testing.T) {
-	x := `<rdf:Description><tiff:Orientation>8</tiff:Orientation><exif:GPSLatitude>47,8N</exif:GPSLatitude><exif:GPSAltitude rdf:parseType="Resource"/></rdf:Description>`
+	x := `<rdf:Description><tiff:Orientation>8</tiff:Orientation><exif:GPSLatitude>47,8N</exif:GPSLatitude><exif:GPSAltitude rdf:parseType="Resource"/><a:GPSTime>12
+</a:GPSTime><tiff:Make>DJI</tiff:Make></rdf:Description><rdf:Description xmlns:gps="u" drone-dji:GpsLatitude="+47.1" drone-dji:Longitude='9.5' drone-dji:Yaw="3"/>`
 	got := string(patchXMP([]byte(x), true))
-	if got != `<rdf:Description><tiff:Orientation>1</tiff:Orientation></rdf:Description>` {
+	if got != `<rdf:Description><tiff:Orientation>1</tiff:Orientation><tiff:Make>DJI</tiff:Make></rdf:Description><rdf:Description xmlns:gps="u" drone-dji:Yaw="3"/>` {
 		t.Errorf("got %s", got)
 	}
 }
@@ -540,5 +541,41 @@ func TestBatchTrap(t *testing.T) {
 	}
 	if res[0].Error != "HEIC decoder failed (libde265 error)" {
 		t.Errorf("row text = %q", res[0].Error)
+	}
+}
+
+// TestLocationGone: where the location can't be removed from a damaged EXIF block, the block is left out
+// (IM-7d).
+func TestLocationGone(t *testing.T) {
+	be := binary.BigEndian
+	latitude := []byte{0, 0, 0, 47, 0, 0, 0, 1, 0, 0, 0, 8, 0, 0, 0, 1, 0, 0, 0, 30, 0, 0, 0, 1}
+	good := exifBlock(6, 32, 48, 40)
+	const gpsPointer, gpsIFD = 8 + 2 + 2*12, 50 + 2 + 3*12 + 4
+	if be.Uint32(good[gpsPointer+8:]) != gpsIFD || !bytes.HasSuffix(good, latitude) {
+		t.Fatal("exifBlock has changed")
+	}
+	changed := func(f func(x Exif)) Exif { x := bytes.Clone(good); f(x); return x }
+	for name, x := range map[string]Exif{
+		"unknown byte order":  changed(func(x Exif) { x[0] = 'X' }),
+		"IFD0 outside":        changed(func(x Exif) { be.PutUint32(x[4:], 1<<20) }),
+		"GPS IFD outside":     changed(func(x Exif) { be.PutUint32(x[gpsPointer+8:], 1<<20) }),
+		"too many entries":    changed(func(x Exif) { be.PutUint16(x[gpsIFD:], 60000) }),
+		"unknown type":        changed(func(x Exif) { be.PutUint16(x[gpsIFD+2+2:], 99) }),
+		"value outside":       changed(func(x Exif) { be.PutUint32(x[gpsIFD+2+8:], uint32(len(x)-8)) }),
+		"no end of the block": changed(func(x Exif) { be.PutUint32(x[4:], uint32(len(x)-6)) }),
+	} {
+		p := &Picture{Image: quadrants(), Format: JPEG, Opaque: true, Meta: Meta{Exif: x}}
+		for _, strip := range []bool{false, true} {
+			out, err := Process(p, Options{Tool: Convert, Format: "png", StripGPS: strip})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if has := bytes.Contains(out.Data, latitude); has == strip || strip != (out.Note != "") {
+				t.Errorf("%s, strip=%v: location there: %v, note %q", name, strip, has, out.Note)
+			}
+		}
+	}
+	if x, ok := good.Patch(1, 1, true); !ok || bytes.Contains(x, latitude) {
+		t.Error("a good block", ok)
 	}
 }
