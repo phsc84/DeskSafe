@@ -66,7 +66,7 @@ func TestUndoChecks(t *testing.T) {
 		"no temporary file possible": {func(t *testing.T, path, _ string) {
 			writeFile(t, TempName(path), "in the way", nil)
 			t.Cleanup(func() { os.RemoveAll(TempName(path)) })
-		}, anyError},
+		}, errAny},
 	} {
 		t.Run(name, func(t *testing.T) {
 			path, _, u, data := saved(t)
@@ -168,7 +168,7 @@ func TestApplyFails(t *testing.T) {
 		}, want: boom},
 		"no temporary file possible": {prepare: func(t *testing.T, path string, _ *Undo) {
 			writeFile(t, TempName(path), "in the way", nil)
-		}, want: anyError},
+		}, want: errAny},
 		"nowhere to save for Undo": {prepare: func(t *testing.T, _ string, u *Undo) { os.Remove(u.dir) }, want: fs.ErrNotExist},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -240,7 +240,7 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// anyError stands for an error that each system words in its own way.
-var anyError = errors.New("any error")
+// errAny stands for an error that each system words in its own way.
+var errAny = errors.New("any error")
 
-func isError(err, want error) bool { return err != nil && want == anyError || errors.Is(err, want) }
+func isError(err, want error) bool { return err != nil && want == errAny || errors.Is(err, want) }

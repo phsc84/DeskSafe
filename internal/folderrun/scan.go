@@ -33,7 +33,7 @@ type Options struct {
 
 // beside reports whether outputs go next to their originals, which is also
 // the case when the chosen output folder is the source folder itself.
-func (o Options) beside() bool { return o.OutDir == "" || sameDir(o.Root, o.OutDir) }
+func (o Options) beside() bool { return o.OutDir == "" || fsutil.SameFile(o.Root, o.OutDir) }
 
 // outDir is where the output of the file rel goes.
 func (o Options) outDir(rel string) string {
@@ -198,15 +198,6 @@ func Summarize(o Options, files []File, noBin func(string) (string, bool)) *Scan
 		s.NoRecycleBin = append(s.NoRecycleBin, Drive{Drive: drive, Files: s.Files})
 	}
 	return s
-}
-
-func sameDir(a, b string) bool {
-	if fsutil.SameFile(a, b) {
-		return true
-	}
-	x, err1 := os.Stat(a)
-	y, err2 := os.Stat(b)
-	return err1 == nil && err2 == nil && os.SameFile(x, y)
 }
 
 var errUnreachable = errors.New("The folder can't be reached any more.")

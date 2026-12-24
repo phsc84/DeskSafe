@@ -250,7 +250,7 @@ func TestSamePageTwice(t *testing.T) {
 	} {
 		lost, err := Rearrange(t.Context(), in, out, c.pages)
 		if err != nil || !slices.Contains(lost, "bookmarks") {
-			t.Fatalf("%v: lost %v, %v", c.pages, lost, err)
+			t.Errorf("%v: lost %v, %v", c.pages, lost, err)
 		}
 		if s := must(Pages(t.Context(), out)); !slices.Equal(s, c.want) {
 			t.Errorf("%v: %v", c.pages, s)
