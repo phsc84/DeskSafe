@@ -1,0 +1,33 @@
+{
+  "gate": "CI on every pull request into `main`",
+  "targets": ["windows/amd64"],
+  "tools": {
+    "staticcheck": "honnef.co/go/tools/cmd/staticcheck@v0.8.2",
+    "govulncheck": "golang.org/x/vuln/cmd/govulncheck@v1.11.0",
+    "deadcode": "golang.org/x/tools/cmd/deadcode@v0.54.0"
+  },
+  "skip": ["third_party"],
+  "support": ["tools", "cmd/licences", "internal/gui/guitest", "internal/audiotag/audiotest", "internal/heif/heiftest"],
+  "critical": [
+    "internal/audio",
+    "internal/audiotag",
+    "internal/core",
+    "internal/folderrun",
+    "internal/fsutil",
+    "internal/img",
+    "internal/pdf",
+    "internal/protonpass",
+    "internal/recycle",
+    "internal/rename"
+  ],
+  "exceptions": [
+    {"name": "internal/audiotag/id3v2.go decodeFrame", "measure": "complexity", "value": 34, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/audiotag/id3v2.go decodeFrame", "measure": "lines", "value": 143, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/heif/parse.go file.image", "measure": "complexity", "value": 45, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/heif/parse.go file.image", "measure": "lines", "value": 136, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/gui/widget/tiles.go TileView.message", "measure": "complexity", "value": 61, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/gui/widget/tiles.go TileView.message", "measure": "lines", "value": 141, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/gui/widget/tiles.go TileView.paintTile", "measure": "complexity", "value": 27, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/rename/names.go Plan", "measure": "complexity", "value": 35, "reason": "One list or sequence (SPEC-refactoring section 6)"}
+  ]
+}

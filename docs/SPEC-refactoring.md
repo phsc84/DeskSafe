@@ -10,6 +10,8 @@ Adapted from the `SPEC-refactoring.md` of RestoreSafe and TidySafe. The method i
 
 A round pays down technical debt on purpose instead of in passing: measure, review against a fixed checklist, write down what is worth changing, change it in a safe order, measure again. This file holds what stays the same from round to round, the plan holds the findings and their state.
 
+The goal of the rounds is level 3 of [SPEC-quality.md](SPEC-quality.md) for 1.0. Its report ([quality/REPORT.md](quality/REPORT.md)) shows what is open; the rounds stop when the level is reached.
+
 Start a round
 
 - before 1.0, and then after each minor or major release;
@@ -101,6 +103,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 
 | Measure | How | Record |
 |---|---|---|
+| Quality | `go run ./tools/quality check`; mutants as in SPEC-quality section 7 | the level, and what the report shows as open |
 | Size | tracked files; Go lines of production and tests | also the files over 500 lines |
 | Static analysis | `gofmt -l`, `go vet` (Windows, Linux), `staticcheck` | findings |
 | Dead code | `deadcode ./...` and `deadcode -test ./...` | functions |
