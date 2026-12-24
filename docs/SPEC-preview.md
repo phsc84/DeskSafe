@@ -135,7 +135,7 @@ Same rules as SPEC-gui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI-1
 | `internal/ghostscript` | The compiled Ghostscript module, shared by `internal/pdfa` and `internal/preview` (moved out of `internal/pdfa`) |
 | `internal/heif` | Finds the `thmb` item (PI-3) |
 | `internal/core` | Previews for the pages |
-| `third_party/ghostscript/` | Module v0.2.0 with `ppmraw` |
+| `third_party/ghostscript/` | Module v0.3.0 with `ppmraw` |
 | `internal/app` (`views.go`), `internal/gui` (`tiles_windows.go`) | List, thumbnails and large view of the pages; the grid of tiles |
 
 ## 11. Test plan

@@ -165,7 +165,7 @@ from `third_party/`; [wazero](https://wazero.io) runs them, without CGo,
 DLLs or files unpacked to disk. To update one:
 
 ```
-third_party/update.sh ghostscript v0.2.0   # downloads, checks SHA-256
+third_party/update.sh ghostscript v0.3.0   # downloads, checks SHA-256
 go test ./...
 ```
 
