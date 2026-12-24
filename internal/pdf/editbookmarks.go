@@ -263,6 +263,9 @@ func (e *editor) form(root types.Dict) error {
 	}
 	form["Fields"] = left
 	delete(form, "XFA") // has the values of all fields once more
+	if err := e.fieldResources(form); err != nil {
+		return err
+	}
 	order, err := e.DereferenceArray(form["CO"])
 	if err != nil {
 		return err

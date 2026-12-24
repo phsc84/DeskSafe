@@ -8,7 +8,6 @@ import (
 	"log"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
@@ -112,6 +111,8 @@ type editor struct {
 	gone   map[int]bool // object numbers of deleted pages and their widgets
 	dests  map[string]types.Object
 	oldSty types.Dict // the catalog's Dests (PDF 1.1)
+	// what forms, patterns and fonts leave to the lists they are in, by object number (editresources.go)
+	trimmed map[int]names
 }
 
 type page struct {
@@ -128,7 +129,7 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 	if err != nil {
 		return err
 	}
-	e := &editor{Context: pc, gone: map[int]bool{}}
+	e := &editor{Context: pc, gone: map[int]bool{}, trimmed: map[int]names{}}
 	deleting := len(edits) < pc.PageCount
 	for i := 1; i <= pc.PageCount; i++ {
 		d, ref, inh, err := pc.PageDict(ctx, i, false)
@@ -223,7 +224,8 @@ func (e *editor) removeRest(ctx context.Context, root types.Dict) error {
 	// The structure tree and article threads can hold text of any page, and
 	// PieceInfo and the thumbnail in the metadata pictures of one. (pdfcpu
 	// writes no metadata stream anyway; title and author are kept elsewhere.)
-	for _, k := range []string{"StructTreeRoot", "MarkInfo", "Threads", "PieceInfo", "SpiderInfo", "Metadata"} {
+	// The parts of a document for printing say who their pages are for.
+	for _, k := range []string{"StructTreeRoot", "MarkInfo", "Threads", "PieceInfo", "SpiderInfo", "Metadata", "DPartRoot"} {
 		delete(root, k)
 	}
 	for _, k := range []string{"IDS", "URLS"} { // captured web pages
@@ -234,6 +236,7 @@ func (e *editor) removeRest(ctx context.Context, root types.Dict) error {
 			delete(p.d, "B") // article beads
 			delete(p.d, "StructParents")
 			delete(p.d, "PieceInfo")
+			delete(p.d, "DPart")
 			e.annotations(p.d)
 		} else {
 			clear(p.d)
@@ -298,112 +301,4 @@ func (e *editor) parts(d types.Dict) []int {
 func (e *editor) isGone(o types.Object) bool {
 	r, ok := o.(types.IndirectRef)
 	return ok && e.gone[int(r.ObjectNumber)]
-}
-
-// --- resources ----------------------------------------------------------------
-
-// trimResources removes the pictures and forms a page lists but doesn't use.
-// Many programs give all pages one list, which would keep the pictures of the
-// deleted pages in the file. A name counts as used when it appears anywhere
-// in the page's content or in that of one of its forms.
-func (e *editor) trimResources(p *page, nr int) error {
-	o, err := e.DereferenceDict(p.d["Resources"])
-	if err != nil || o == nil {
-		return err
-	}
-	res := o.Clone().(types.Dict)
-	p.d["Resources"] = res
-	content, err := e.PageContent(p.d, nr)
-	if err != nil && !errors.Is(err, model.ErrNoContent) {
-		return err
-	}
-	xobjects, err := e.DereferenceDict(res["XObject"])
-	if err != nil {
-		return err
-	}
-	used, content, err := e.usedObjects(xobjects, content)
-	if err != nil {
-		return err
-	}
-	for _, kind := range []string{"XObject", "Pattern", "Properties", "ExtGState"} {
-		d, err := e.DereferenceDict(res[kind])
-		if err != nil {
-			return err
-		}
-		if d == nil {
-			continue
-		}
-		left := types.Dict{}
-		for name, x := range d {
-			if used[name] || kind != "XObject" && mentions(content, name) || kind == "ExtGState" && !e.hasMask(x) {
-				left[name] = x
-			}
-		}
-		if len(left) == 0 {
-			delete(res, kind)
-		} else {
-			res[kind] = left
-		}
-	}
-	return nil
-}
-
-// hasMask reports whether the graphics state o draws a form as a mask, which can show what a page has.
-func (e *editor) hasMask(o types.Object) bool {
-	d, err := e.DereferenceDict(o)
-	if err != nil || d == nil {
-		return err != nil
-	}
-	mask, err := e.DereferenceDict(d["SMask"]) // or the name None
-	return err == nil && mask != nil
-}
-
-// usedObjects finds the pictures and forms that content mentions, and those that these forms mention: a form
-// without resources of its own uses the page's. all is content with that of the forms.
-func (e *editor) usedObjects(xobjects types.Dict, content []byte) (used map[string]bool, all []byte, err error) {
-	used = map[string]bool{}
-	for again := true; again; {
-		again = false
-		for name, x := range xobjects {
-			if used[name] || !mentions(content, name) {
-				continue
-			}
-			used[name], again = true, true
-			sd, _, err := e.DereferenceStreamDict(x)
-			if err != nil {
-				return nil, nil, err
-			}
-			if sd == nil || sd.Subtype() == nil || *sd.Subtype() != "Form" {
-				continue
-			}
-			c := *sd
-			if err := c.DecodeWithLimit(maxDecoded); err != nil {
-				return nil, nil, err
-			}
-			content = append(append(bytes.Clone(content), '\n'), c.Content...)
-		}
-	}
-	return used, content, nil
-}
-
-// mentions reports whether content has the name /name, possibly written with
-// #xx escapes: then it can't be told easily, and the answer is yes.
-func mentions(content []byte, name string) bool {
-	if strings.ContainsFunc(name, func(r rune) bool { return r <= ' ' || r > '~' || strings.ContainsRune("#()<>[]{}/%", r) }) {
-		return true
-	}
-	for rest := content; ; {
-		i := bytes.IndexByte(rest, '/')
-		if i < 0 {
-			return false
-		}
-		rest = rest[i+1:]
-		end := bytes.IndexAny(rest, "\x00\t\n\f\r ()<>[]{}/%")
-		if end < 0 {
-			end = len(rest)
-		}
-		if string(rest[:end]) == name || bytes.IndexByte(rest[:end], '#') >= 0 {
-			return true
-		}
-	}
 }

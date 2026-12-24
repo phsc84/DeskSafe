@@ -37,7 +37,8 @@ asks for it (`optimize`).
      lossless filters allowed), 8 bpc, Gray or RGB, no `/Decode`, no `/ImageMask`,
      no color-key `/Mask`, no `ColorTransform` other than 1 (the colours are stored
      differently then), no soft mask with `/Matte` (picture and mask must keep
-     their sizes then) are decoded, box-filter downscaled to the level's max
+     their sizes then), no colour table (`/Indexed`: the values are numbers of
+     colours then) are decoded, box-filter downscaled to the level's max
      dimension, re-encoded (parallel, one worker per CPU) and replaced only if
      smaller. Filter chain becomes plain `DCTDecode`.
   3. pdfcpu optimise (dedupe resources, drop unused objects, object/xref streams).
@@ -52,16 +53,20 @@ asks for it (`optimize`).
 - **PE-2** Nothing of a deleted page may stay in the file. People delete pages to
   get rid of what is on them. So these go with it:
   - the page, its content, pictures, thumbnail and annotations;
-  - pictures, forms, patterns, property lists and soft masks (`ExtGState` with
-    an `SMask`) that a list of resources shared by several pages names, but no
-    kept page uses. A name counts as used if it appears in the page's content or
-    in that of a form it uses;
+  - pictures, forms, patterns, fonts, property lists and soft masks (`ExtGState`
+    with an `SMask`) that a list of resources names, but nothing kept uses. This
+    holds for the list of each page and for those of everything drawn on it, on
+    all levels: forms, patterns, soft masks, fonts made of drawings (Type 3) and
+    the appearance of annotations. A name counts as used if it appears in the
+    content, or in that of something it draws that doesn't list it itself. The
+    list for form fields (`DR`) keeps its fonts and colours only;
   - bookmarks that lead to it. One with children that stay loses its target;
   - named destinations on it, and links on other pages that lead there;
   - form fields shown only on it, with their values, and `XFA`, which holds all
     values once more;
   - the structure tree (tags for screen readers, may hold the text of any page),
-    article threads, `PieceInfo`, captured web content, the metadata stream.
+    article threads, document parts (`DPart`, for whom each page is),
+    `PieceInfo`, captured web content, the metadata stream.
 - **PE-3** Attachments stay: they belong to the document, not to a page.
 - **PE-4** When a document can't be changed this way, all its pages are copied
   into a new one (`pdfcpu` Collect), which is changed then, so that PE-2 holds

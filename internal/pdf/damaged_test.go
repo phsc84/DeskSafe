@@ -34,7 +34,7 @@ func editorOf(t *testing.T) (e *editor, root types.Dict) {
 	if root, err = pc.Catalog(); err != nil {
 		t.Fatal(err)
 	}
-	return &editor{Context: pc, gone: map[int]bool{4: true, 43: true, 44: true, 47: true}, dests: map[string]types.Object{}}, root
+	return &editor{Context: pc, gone: map[int]bool{4: true, 43: true, 44: true, 47: true}, dests: map[string]types.Object{}, trimmed: map[int]names{}}, root
 }
 
 // add puts an object into the document.
