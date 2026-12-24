@@ -18,9 +18,18 @@ func losses(format string, b []byte) []string {
 		lost = append(lost, "the video in the picture is not kept")
 	}
 	switch format {
+	case BMP:
+		// The kind of colour space in a header of version 5: a profile in the file, or the name of one.
+		if len(b) >= 74 && b[14] == 124 && (string(b[70:74]) == "DEBM" || string(b[70:74]) == "KNIL") {
+			lost = append(lost, noProfile)
+		}
 	case GIF:
-		if gifFrames(b) > 1 {
+		frames, texts := gifContent(b)
+		if frames > 1 {
 			lost = append(lost, "only the first frame of the animation is converted")
+		}
+		if texts {
+			lost = append(lost, "GIF comment or XMP not kept")
 		}
 	case PNG:
 		if i := bytes.Index(b, []byte("acTL")); i >= 0 && i < bytes.Index(b, []byte("IDAT")) {
@@ -38,7 +47,11 @@ func losses(format string, b []byte) []string {
 	return lost
 }
 
-const noProfile = "colour profile not kept"
+const (
+	noProfile = "colour profile not kept"
+	noOthers  = "only the first of several pictures in the file is converted"
+	noOther   = "data of another program not kept"
+)
 
 // lossesOfHEIC is losses for a HEIC picture: a colour space that it names by a number only, not with a
 // profile, isn't carried over. iPhones write profiles.
@@ -46,6 +59,9 @@ func lossesOfHEIC(b []byte, im *heif.Image) []string {
 	var lost []string
 	if hasVideo(b) {
 		lost = append(lost, "the video in the picture is not kept")
+	}
+	if im.Others > 0 {
+		lost = append(lost, noOthers)
 	}
 	if c := im.NCLX; im.ICC == nil && c != nil && !likeSRGB(int(c.Primaries), int(c.Transfer)) {
 		lost = append(lost, noProfile)
@@ -113,10 +129,10 @@ func tiffHasMore(b []byte) bool {
 	return ok && second != 0
 }
 
-// gifFrames counts a GIF's pictures without decoding them, up to 2.
-func gifFrames(b []byte) int {
+// gifContent counts a GIF's pictures without decoding them, and tells whether it has a comment or XMP.
+func gifContent(b []byte) (frames int, texts bool) {
 	if len(b) < 13 {
-		return 0
+		return 0, false
 	}
 	table := func(flags byte) int { // size of a colour table
 		if flags&0x80 == 0 {
@@ -124,30 +140,62 @@ func gifFrames(b []byte) int {
 		}
 		return 3 << (flags&7 + 1)
 	}
-	pos, n := 13+table(b[10]), 0
+	pos := 13 + table(b[10])
 	blocks := func() { // skip data sub-blocks
 		for pos < len(b) && b[pos] != 0 {
 			pos += int(b[pos]) + 1
 		}
 		pos++
 	}
-	for pos < len(b) && n < 2 {
+	for pos < len(b) {
 		switch b[pos] {
 		case 0x21: // extension
+			texts = texts || bytes.HasPrefix(b[pos+1:], []byte{0xFE}) || bytes.HasPrefix(b[pos+1:], []byte("\xFF\x0BXMP Data"))
 			pos += 2
 			blocks()
 		case 0x2C: // picture
 			if pos+10 > len(b) || binary.LittleEndian.Uint16(b[pos+5:]) == 0 {
-				return n
+				return frames, texts
 			}
-			n++
+			frames++
 			pos += 10 + table(b[pos+9]) + 1 // descriptor, colour table, LZW code size
 			blocks()
 		default: // trailer or damaged
-			return n
+			return frames, texts
 		}
 	}
-	return n
+	return frames, texts
+}
+
+// pngKnown are the chunks that a new file has itself, that say how to show the picture, or that others name.
+// Any other can hold what matters, as the layers that Fireworks saves in its PNG files.
+var pngKnown = map[string]bool{
+	"IHDR": true, "PLTE": true, "IDAT": true, "tRNS": true, "cHRM": true, "gAMA": true, "iCCP": true, "sBIT": true,
+	"sRGB": true, "cICP": true, "mDCV": true, "mDCv": true, "cLLI": true, "cLLi": true, "bKGD": true, "hIST": true,
+	"pHYs": true, "sPLT": true, "eXIf": true, "tIME": true, "tEXt": true, "zTXt": true, "iTXt": true, "acTL": true,
+	"fcTL": true, "fdAT": true, "oFFs": true, "sCAL": true, "vpAg": true, "orNT": true, "iDOT": true, "CgBI": true,
+}
+
+// jpegOthers reports whether data, a segment with the list of all pictures in a JPEG (CIPA DC-007, "MPF"), names
+// others than the first and smaller versions of it: for the other eye, another angle, a panorama, an HDR map.
+func jpegOthers(data []byte) bool {
+	list, ok := bytes.CutPrefix(data, []byte("MPF\x00"))
+	t, err := parseTIFF(list)
+	if !ok || err != nil {
+		return false
+	}
+	const tagEntries = 0xB002
+	es, _, _ := t.ifd(t.ifd0())
+	e, _ := find(es, tagEntries)
+	at, _ := t.u32(e.at + 8)
+	for i := range min(int64(e.count)/16, 256) { // of 16 bytes: attributes, size, position, others that belong to it
+		attributes, there := t.u32(int(int64(at) + 16*i))
+		const primary, smaller = 0x030000, 0x01
+		if kind := attributes & 0xFFFFFF; there && i > 0 && kind != primary && kind>>16 != smaller {
+			return true
+		}
+	}
+	return false
 }
 
 // unkept names what of a JPEG's or PNG's metadata Meta doesn't have, so
@@ -155,39 +203,53 @@ func gifFrames(b []byte) int {
 func unkept(format string, b []byte) []string {
 	var lost []string
 	add := func(s string) {
-		if !slices.Contains(lost, s) {
+		if s != "" && !slices.Contains(lost, s) {
 			lost = append(lost, s)
 		}
 	}
 	switch format {
 	case PNG:
-		pngChunks(b, func(typ string, data []byte) {
-			key, _, _ := bytes.Cut(data, []byte{0})
-			switch {
-			case typ == "iTXt" && string(key) == pngXMP:
-				if len(pngMeta(b).XMP) == 0 {
-					add("damaged XMP, not kept")
-				}
-			case (typ == "tEXt" || typ == "zTXt" || typ == "iTXt") && string(key) != "Software": // the program that wrote it
-				add("PNG text not kept")
-			}
-		})
+		pngChunks(b, func(typ string, data []byte) { add(unkeptChunk(b, typ, data)) })
 	case JPEG:
 		for pos := 2; ; {
 			marker, seg, next := jpegSegment(b, pos)
 			if next == 0 {
 				break
 			}
-			switch {
-			case marker == 0xFE:
-				add("JPEG comment not kept")
-			case marker == 0xED && bytes.Contains(seg, []byte("8BIM\x04\x04")):
-				add("IPTC data not kept")
-			case marker == 0xE1 && bytes.HasPrefix(seg, []byte("http://ns.adobe.com/xmp/extension/\x00")):
-				add("extended XMP not kept")
-			}
+			add(unkeptSegment(marker, seg))
 			pos = next
 		}
 	}
 	return lost
+}
+
+// unkeptChunk is unkept for a chunk of the PNG b, "" when nothing of it is lost.
+func unkeptChunk(b []byte, typ string, data []byte) string {
+	key, _, _ := bytes.Cut(data, []byte{0})
+	switch {
+	case typ == "iTXt" && string(key) == pngXMP:
+		if len(pngMeta(b).XMP) == 0 {
+			return "damaged XMP, not kept"
+		}
+	case (typ == "tEXt" || typ == "zTXt" || typ == "iTXt") && string(key) != "Software": // the program that wrote it
+		return "PNG text not kept"
+	case !pngKnown[typ]:
+		return noOther
+	}
+	return ""
+}
+
+// unkeptSegment is unkept for a segment of a JPEG, "" when nothing of it is lost.
+func unkeptSegment(marker byte, data []byte) string {
+	switch {
+	case marker == 0xFE:
+		return "JPEG comment not kept"
+	case marker == 0xED && bytes.Contains(data, []byte("8BIM\x04\x04")):
+		return "IPTC data not kept"
+	case marker == 0xE1 && bytes.HasPrefix(data, []byte("http://ns.adobe.com/xmp/extension/\x00")):
+		return "extended XMP not kept"
+	case marker == 0xE2 && jpegOthers(data):
+		return noOthers
+	}
+	return ""
 }

@@ -28,10 +28,17 @@ func syncsafe(b []byte) int64 {
 
 func isSyncsafe(b []byte) bool { return b[0]|b[1]|b[2]|b[3] < 0x80 }
 
-// deunsync undoes unsynchronisation: every 0xFF 0x00 becomes 0xFF (AT-2).
+// deunsync undoes unsynchronisation: every 0xFF 0x00 becomes 0xFF (AT-2). Some programs set its flag without
+// doing it. Then b has what unsynchronisation removes, 0xFF with a byte from 0xE0 on, as at the start of every
+// JPEG, and stays as it is: the 0xFF 0x00 in it belong to the picture (SF-32).
 func deunsync(b []byte) []byte {
 	if !bytes.Contains(b, []byte{0xFF, 0}) {
 		return b
+	}
+	for i := 1; i < len(b); i++ {
+		if b[i-1] == 0xFF && b[i] >= 0xE0 {
+			return b
+		}
 	}
 	out := make([]byte, 0, len(b))
 	for i := 0; i < len(b); i++ {
@@ -66,7 +73,7 @@ func readID3v2At(rd *reader, pos int64) (*Tag, error) {
 	flags := h[5]
 	size := syncsafe(h[6:10])
 	total := 10 + size
-	if ver == 4 && flags&0x10 != 0 {
+	if ver == 4 && flags&0x10 != 0 && string(rd.peek(pos+total, 3)) == "3DI" { // else what follows is audio (SF-33)
 		total += 10
 	}
 	body, err := rd.read(pos+10, size)
@@ -132,6 +139,39 @@ func id3v2FooterEndingAt(rd *reader, start, end int64) (*Tag, error) {
 	return t, nil
 }
 
+// frameSize is the size of the frame at the start of b, without its header.
+func frameSize(b []byte, ver int) int {
+	if ver == 2 {
+		return int(b[3])<<16 | int(b[4])<<8 | int(b[5])
+	}
+	plain := int(binary.BigEndian.Uint32(b[4:]))
+	if ver == 3 || !isSyncsafe(b[4:8]) {
+		return plain
+	}
+	// iTunes and others wrote v2.4 with plain sizes: take the one
+	// after which the next frame or the padding starts.
+	ss := int(syncsafe(b[4:]))
+	fits := func(n int) bool { return n <= len(b)-10 && startsFrame(b[10+n:]) }
+	if ss != plain && !fits(ss) && fits(plain) {
+		return plain
+	}
+	return ss
+}
+
+// startsFrame reports whether b, behind a frame of v2.4, begins with another one or is padding. A zero alone
+// says nothing: pictures and texts in UTF-16 are full of them (SF-31).
+func startsFrame(b []byte) bool {
+	if onlyZeros(b) {
+		return true
+	}
+	return len(b) >= 10 && validFrameID(b[:4]) &&
+		min(int64(binary.BigEndian.Uint32(b[4:])), syncsafe(b[4:])) <= int64(len(b)-10)
+}
+
+func onlyZeros(b []byte) bool {
+	return !slices.ContainsFunc(b, func(c byte) bool { return c != 0 })
+}
+
 // parseFrames decodes the frames of body from off and returns where they
 // end (the rest is padding).
 func parseFrames(t *Tag, body []byte, off int, tagUnsync bool) (int, error) {
@@ -145,47 +185,24 @@ func parseFrames(t *Tag, body []byte, off int, tagUnsync bool) (int, error) {
 	if ver == 2 {
 		idLen = 3
 	}
-	frameSize := func(p int) int {
-		if ver == 2 {
-			b := body[p+3 : p+6]
-			return int(b[0])<<16 | int(b[1])<<8 | int(b[2])
-		}
-		b := body[p+4 : p+8]
-		plain := int(binary.BigEndian.Uint32(b))
-		if ver == 3 || !isSyncsafe(b) {
-			return plain
-		}
-		ss := int(syncsafe(b))
-		if ss == plain {
-			return ss
-		}
-		// iTunes and others wrote v2.4 with plain sizes: take the one
-		// after which the next frame or the padding starts.
-		fits := func(n int) bool {
-			q := p + hlen + n
-			return q == len(body) || q+hlen <= len(body) && (body[q] == 0 || validFrameID(body[q:q+4]))
-		}
-		if !fits(ss) && fits(plain) {
-			return plain
-		}
-		return ss
-	}
 	for off+hlen <= len(body) {
-		if body[off] == 0 {
-			break
-		}
 		id := body[off : off+idLen]
 		if !validFrameID(id) {
-			t.warnf("damaged ID3v2 frame after %d bytes; the rest was ignored", off)
+			if !onlyZeros(body[off:]) { // no padding
+				t.warnf("damaged ID3v2 frame after %d bytes; the rest was ignored and goes when the file is written", off)
+			}
 			break
 		}
-		n := frameSize(off)
+		n := frameSize(body[off:], ver)
 		if n < 0 || n > len(body)-off-hlen {
 			return 0, damaged("ID3v2 frame %s is longer than its tag", id)
 		}
 		var fl uint16
 		if ver > 2 {
 			fl = binary.BigEndian.Uint16(body[off+8:])
+		}
+		if ver == 4 && tagUnsync { // it holds for every frame, and a frame that is kept has to say so itself
+			fl |= 0x02
 		}
 		data := body[off+hlen : off+hlen+n]
 		off += hlen + n

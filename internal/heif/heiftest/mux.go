@@ -16,6 +16,7 @@ type Item struct {
 	ContentType string
 	Data        []byte
 	Props       []int // 1-based indexes into File.props; negative = essential
+	Hidden      bool
 }
 
 type File struct {
@@ -168,7 +169,11 @@ func (m *File) meta(base uint32) []byte {
 func (m *File) iinf() []byte {
 	var list []byte
 	for _, it := range m.Items {
-		infe := append(FullBox(2, 0), u16(uint16(it.ID))...)
+		flags := uint32(0)
+		if it.Hidden {
+			flags = 1
+		}
+		infe := append(FullBox(2, flags), u16(uint16(it.ID))...)
 		infe = append(infe, u16(0)...)
 		infe = append(infe, it.Typ...)
 		infe = append(infe, 0)

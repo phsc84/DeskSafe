@@ -307,3 +307,34 @@ func FuzzIsHEIF(f *testing.F) {
 	f.Add([]byte("\x00\x00\x00\x01ftypheic\x00\x00\x00\x00"))
 	f.Fuzz(func(_ *testing.T, b []byte) { IsHEIF(b) })
 }
+
+// TestOthers: pictures that stand for themselves beside the primary one are counted (SPEC-folders FC-5, SF-38).
+func TestOthers(t *testing.T) {
+	m := ht.Photo(readTile(t, "tile8"), 1, 2, 1000, 500)
+	add := func(id uint32, typ string, hidden bool, ref string) {
+		m.Items = append(m.Items, &ht.Item{ID: id, Typ: typ, Data: []byte{0}, Hidden: hidden})
+		if ref != "" {
+			m.Refs = append(m.Refs, ht.Ref{Typ: ref, From: id, To: []uint32{1}})
+		}
+	}
+	others := func() int {
+		im, err := Parse(m.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return im.Others
+	}
+	add(20, "hvc1", false, "thmb")
+	add(21, "grid", false, "auxl")
+	add(22, "hvc1", true, "")
+	add(23, "Exif", false, "cdsc")
+	add(24, "tmap", false, "dimg") // the picture with its HDR map
+	if n := others(); n != 0 {
+		t.Errorf("a photo of an iPhone: %d others", n)
+	}
+	add(25, "hvc1", false, "")
+	add(26, "jpeg", false, "")
+	if n := others(); n != 2 {
+		t.Errorf("%d others, want 2", n)
+	}
+}

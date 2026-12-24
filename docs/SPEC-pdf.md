@@ -28,6 +28,7 @@ asks for it (`optimize`).
 
 - `Merge(inputs, out, optimize)` – ≥ 2 inputs, order preserved; with
   `optimize` also the lossless optimizing of Compress step 3 (SPEC-gui MG-7).
+  Destinations with the number of a page are handled as in PE-1 (SF-40).
 - `Rearrange(in, out, pages)` – exactly the given pages (`{page, rotate}`) in
   the given order; each at most once, at least one. Covers sorting, deleting,
   turning and extracting. Section "Page editing".
@@ -51,6 +52,9 @@ asks for it (`optimize`).
   writes that document, so bookmarks, attachments, forms, title and author stay.
   Every page gets the attributes it inherited (`Resources`, `MediaBox`,
   `CropBox`, `Rotate`), then a new, flat `Pages` node lists the kept pages.
+  Links, bookmarks and named destinations of some programs name their page by its
+  number, not by reference; they get the reference first, as the number would be
+  another page in the new file (SF-40).
 - **PE-2** Nothing of a deleted page may stay in the file. People delete pages to
   get rid of what is on them. So these go with it:
   - the page, its content, pictures, thumbnail and annotations;

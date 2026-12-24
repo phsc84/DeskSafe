@@ -6,8 +6,8 @@ import (
 )
 
 // The properties with the location: exif:GPSLatitude and the like, and what cameras write in namespaces of
-// their own, e.g. drone-dji:GpsLatitude.
-const xmpGPS = `[\w.-]+:(?i:GPS\w*|Latitude|Longitude)`
+// their own, e.g. drone-dji:GpsLatitude or HomeLatitude, and geo:lat.
+const xmpGPS = `[\w.-]+:(?i:GPS\w*|\w*Latitude\w*|\w*Longitude\w*|lat|long?)`
 
 var (
 	xmpOrientationAttr = regexp.MustCompile(`(tiff:Orientation\s*=\s*["'])\d(["'])`)

@@ -89,5 +89,13 @@ func Merge(ctx context.Context, inputs []string, out string, optimize bool) erro
 	if optimize {
 		conf = Config()
 	}
+	dir, remove, err := mergeDir()
+	if err != nil {
+		return err
+	}
+	defer remove()
+	if inputs, err = withPageRefs(ctx, inputs, dir); err != nil {
+		return err
+	}
 	return api.MergeCreateFile(ctx, inputs, out, false, conf)
 }

@@ -7,6 +7,7 @@ type item struct {
 	contentType string
 	method      uint16 // iloc construction method: 0 file, 1 idat
 	baseOffset  uint64
+	hidden      bool        // not to be shown by itself
 	extents     [][2]uint64 // offset, length
 	props       []prop
 }
@@ -100,11 +101,11 @@ func (f *file) readIinf(b box) error {
 			continue
 		}
 		r := &reader{b: e.data, box: "infe"}
-		v, _ := r.fullBox()
+		v, flags := r.fullBox()
 		if v < 2 {
 			return unsupported("item info version %d", v)
 		}
-		it := &item{}
+		it := &item{hidden: flags&1 != 0}
 		if v == 2 {
 			it.id = uint32(r.u16())
 		} else {

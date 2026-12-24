@@ -146,6 +146,16 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 		e.pages = append(e.pages, page{d: d, ref: *ref})
 	}
 
+	refs := make([]types.IndirectRef, len(e.pages))
+	for i, p := range e.pages {
+		refs[i] = p.ref
+	}
+	found, err := findPageNumbers(ctx, pc)
+	if err != nil {
+		return err
+	}
+	numbersToPages(found, refs)
+
 	tree := types.Dict{"Type": types.Name("Pages"), "Count": types.Integer(len(edits))}
 	treeRef, err := pc.IndRefForNewObject(tree)
 	if err != nil {

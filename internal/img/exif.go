@@ -140,13 +140,19 @@ func (x Exif) Patch(width, height int, stripGPS bool) (out Exif, ok bool) {
 	if !ok {
 		return out, !stripGPS
 	}
+	all := es // the entries of every IFD
 	if e, ok := find(es, tagOrientation); ok {
 		t.setInline(e, 1)
+	}
+	if off, _ := t.u32(next); off != 0 {
+		thumb, _, _ := t.ifd(int(off))
+		all = append(all, thumb...)
 	}
 	t.bo.PutUint32(t.b[next:], 0) // IM-7b: thumbnail (IFD1) removed
 	if e, ok := find(es, tagExifIFD); ok {
 		if off, ok := t.u32(e.at + 8); ok {
 			if sub, _, ok := t.ifd(int(off)); ok {
+				all = append(all, sub...)
 				if p, ok := find(sub, tagPixelX); ok {
 					t.setInline(p, uint32(width))
 				}
@@ -157,8 +163,9 @@ func (x Exif) Patch(width, height int, stripGPS bool) (out Exif, ok bool) {
 		}
 	}
 	if stripGPS {
-		for _, e := range es {
-			if e.tag == tagGPSIFD && !t.empty(e) || e.tag == tagExifIFD && x.MakerNoteUnknown() && !t.emptyMakerNote(e) {
+		unknown := x.MakerNoteUnknown()
+		for _, e := range all { // some programs put the location into another IFD than the first (SF-39)
+			if e.tag == tagGPSIFD && !t.empty(e) || e.tag == tagExifIFD && unknown && !t.emptyMakerNote(e) {
 				return out, false
 			}
 		}

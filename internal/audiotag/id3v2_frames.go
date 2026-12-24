@@ -60,6 +60,7 @@ func (d *frameDecoder) decodeFrame(id string, fl uint16, data []byte, tagUnsync 
 		return err
 	}
 	if encrypted {
+
 		d.keep(Frame{ID: id, Data: data, Version: ver, Encrypted: true, Flags: fl})
 		return nil
 	}

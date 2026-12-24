@@ -29,3 +29,23 @@ func TestUnknownForms(t *testing.T) {
 		}
 	}
 }
+
+// TestUnknownListEntries: the same for lists whose entries have another form (PC-1, SF-41).
+func TestUnknownListEntries(t *testing.T) {
+	e, err := parse([]byte(`{"version":"9","vaults":{"a":{"name":"V","items":[
+		{"data":{"type":"login","metadata":{"name":"lists"},"content":{"urls":[{"address":"a"}],"autofillUrls":[{"url":"https://b"},{"address":"c"}],
+			"passkeys":[{"domain":"d"},{"site":"e"}]},"extraFields":[{"fieldName":"F","type":"new","value":"v"}]}},
+		{"data":{"type":"login","metadata":{"name":"types"},"content":{"passkeys":[{"domain":7}]},"extraFields":{"F":"v"}}}]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for title, want := range map[string][]string{
+		"lists": {"Websites=https://b", "Passkey=Stored for d", `Urls=*[{"address":"a"}]`, `Autofill urls=*[{"url":"https://b"},{"address":"c"}]`,
+			`Passkeys=*[{"domain":"d"},{"site":"e"}]`, `Extra fields=*[{"fieldName":"F","type":"new","value":"v"}]`},
+		"types": {`Passkeys=*[{"domain":7}]`, `Extra fields=*{"F":"v"}`},
+	} {
+		if got := show(t, e, find(t, e, title)); !slices.Equal(got, want) {
+			t.Errorf("%s:\n got %q\nwant %q", title, got, want)
+		}
+	}
+}

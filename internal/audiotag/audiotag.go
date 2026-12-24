@@ -397,7 +397,7 @@ func read(rd *reader) (*File, error) {
 		pos += t.Size
 	}
 	if n := countKind(f.Tags, ID3v2); n > 1 {
-		f.warn("duplicate tags: %d ID3v2 tags", n)
+		f.warn("duplicate tags: %d ID3v2 tags%s", n, becomeOne)
 	}
 
 	end, err := readTrailing(rd, f, pos)
@@ -447,11 +447,18 @@ func readTrailing(rd *reader, f *File, start int64) (int64, error) {
 	f.Tags = append(f.Tags, found...)
 	for _, k := range []Kind{APE, ID3v1, Lyrics3} {
 		if n := countKind(found, k); n > 1 {
-			f.warn("duplicate tags: %d %s tags", n, k)
+			after := becomeOne
+			if k == Lyrics3 { // they stay as they are, or all go
+				after = ""
+			}
+			f.warn("duplicate tags: %d %s tags%s", n, k, after)
 		}
 	}
 	return end, nil
 }
+
+// becomeOne tells what a write does with several tags of a kind (AT-1).
+const becomeOne = "; when the file is written they become one, in which the first counts"
 
 // trailingAt returns the tag that ends at end, if any. ID3v1 comes last: only its beginning tells it, and
 // that can be part of another tag, of the APETAGEX in front of an APE tag or of lyrics, while the others say at

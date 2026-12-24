@@ -67,6 +67,8 @@ type Image struct {
 	NCLX          *Colour // colr nclx, if present
 	Exif          []byte  // TIFF structure ("II*\0" or "MM\0*"), without the "Exif\0\0" prefix
 	XMP           []byte
+	// Others is how many more pictures the file has to show, as the one for the other eye in a spatial photo.
+	Others int
 	// Thumb is the file's own small version of the image (an item with a
 	// thmb reference to it), if there is one DeskSafe can decode. It has no
 	// metadata. Only previews use it (SPEC-preview PI-3).
@@ -144,7 +146,35 @@ func Parse(data []byte) (*Image, error) {
 		return nil, err
 	}
 	im.Thumb = f.thumbnail(im)
+	im.Others = f.others()
 	return im, nil
+}
+
+// others counts the pictures that stand for themselves beside the primary image: no thumbnails, no depth or
+// gain maps, no parts of another one, none that are marked as hidden.
+func (f *file) others() int {
+	part := map[uint32]bool{f.primary: true}
+	for from := range f.refs["thmb"] {
+		part[from] = true
+	}
+	for from := range f.refs["auxl"] {
+		part[from] = true
+	}
+	for _, tos := range f.refs["dimg"] {
+		for _, to := range tos {
+			part[to] = true
+		}
+	}
+	n := 0
+	for id, it := range f.items {
+		switch it.typ {
+		case "hvc1", "hev1", "grid", "iden", "iovl", "av01", "avc1", "jpeg":
+			if !it.hidden && !part[id] {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 func (f *file) primaryImage() (*Image, error) {

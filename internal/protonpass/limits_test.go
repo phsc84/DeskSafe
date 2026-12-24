@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 )
@@ -86,9 +87,9 @@ func TestCodeOfField(t *testing.T) {
 }
 
 func TestPasskeys(t *testing.T) {
-	got := passkeys([]byte(`[{"domain":"a.ch","rpId":"b.ch"},{"rpId":"b.ch","userName":"u"}]`))
-	if want := "Stored for a.ch\nStored for b.ch (u)"; got != want {
-		t.Errorf("%q", got)
+	got, known := passkeys([]byte(`[{"domain":"a.ch","rpId":"b.ch"},{"rpId":"b.ch","userName":"u"}]`))
+	if want := []string{"Stored for a.ch", "Stored for b.ch (u)"}; !slices.Equal(got, want) || !known {
+		t.Errorf("%q, known %v", got, known)
 	}
 	for _, bad := range []string{`{"vaults":{}`, `{"vaults":7}`, `{"version":"1"}`} {
 		if _, err := parse([]byte(bad)); err != ErrNotExport {

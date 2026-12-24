@@ -3,10 +3,13 @@ package audiotag
 import "bytes"
 
 // in is the content of a frame in a tag of version ver. Chapters and lists of chapters contain frames, and
-// these are written differently in v2.3 and v2.4 like all others; everything else is the same.
+// these are written differently in v2.3 and v2.4 like all others; of everything else only texts can differ.
 func (f Frame) in(ver int) []byte {
 	n, inner := f.inner(ver)
 	if inner == nil {
+		if ver == 3 && f.Version == 4 && !f.Encrypted {
+			return f.recoded()
+		}
 		return f.Data
 	}
 	frames := encodeFrames(inner, ver, nil)

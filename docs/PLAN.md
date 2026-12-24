@@ -16,14 +16,15 @@
 | RF-39 | Second full review, after the fixes | Developer | done 2026-12-24: 5 serious, SF-8 to SF-13 |
 | RF-40 | Third full review, after the fixes | Developer | done 2026-12-24: 4 serious, SF-14 to SF-17 |
 | RF-41 | Fourth full review, after the fixes | Developer | done 2026-12-24: 9 serious, SF-18 to SF-30 |
-| RF-42 | Fifth full review. Questions: are the fixes of SF-18 to SF-30 right themselves and complete at every place that does the same; what does each format (JPEG, PNG, WebP, HEIC, TIFF, PDF, ID3, APE, FLAC) allow in a file that no code here names; and what does the code assume about names, paths and links that Windows does not promise? | Developer | open |
+| RF-42 | Fifth full review, after the fixes | Developer | done 2026-12-24: 8 serious, SF-31 to SF-41 |
+| RF-43 | Sixth full review. Questions: are the fixes of SF-31 to SF-41 right themselves; what does a file say about itself that the code believes without looking (sizes, numbers, flags, types); and what does a write or a deletion take away that no row names? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-31, RF-43.
+Next free IDs: SF-42, RF-44.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -59,6 +60,17 @@ Next free IDs: SF-31, RF-43.
 | SF-28 | Low | The rows of the picture tools didn't say when XMP was too large for a JPEG, and showed only one of several notes. | They name all (IM-7c). | Done |
 | SF-29 | Low | After the PC had slept for more than a day, a second DeskSafe could delete the temporary folder of the first, with its Undo. | A running DeskSafe keeps its folder (AR-6a). | Done |
 | SF-30 | Low | *Compress* changed a JPEG whose two markers contradict each other on its colours; programs don't agree on what it looks like. | It stays as it is (CP-2). | Done |
+| SF-31 | Serious, rare | In an ID3v2.4 tag with plain frame sizes, as iTunes wrote it, a zero byte at the wrong place of a picture or text looked like the end of the frames. A write then cut that frame and lost those behind it, without a word. | What follows must be a frame that fits or nothing but zeros; if something else is left over, the row says so (AT-2). | Done |
+| SF-32 | Serious, rare | Some programs mark a tag as unsynchronised without doing it. DeskSafe removed the zeros behind each `FF` all the same, which damages a JPEG cover; a write kept the damaged one. | Such a tag is read as it is (AT-2). | Done |
+| SF-33 | Serious, rare | An APE tag that says it has a header but hasn't took 32 bytes of the audio for it, an ID3v2.4 tag without its footer 10; a write removed them. | DeskSafe looks whether they are there (AT-1). | Done |
+| SF-34 | Serious, very rare | FLAC comments beyond the number that their block gives, and data behind a picture in its block, went with a write (as SF-21 for APE). | The file counts as damaged and stays (AT-5). | Done |
+| SF-35 | Serious | *Clean up tags*: an empty title in the ID3v2 tag hid the one in the APE or ID3v1 tag, so that both went. And the preview didn't name the conflict of a field that gets its standard name at the same time. | An empty field doesn't count; the conflict is named (CL-3). | Done |
+| SF-36 | Low | Two comment blocks of a FLAC that say the same gave each value twice. The row didn't say that several tags of a kind become one when ReplayGain or Edit tags writes the file. | Once; the row says it (AT-1, AT-3). | Done |
+| SF-37 | Low | Comments with a description, links and other texts that DeskSafe copies kept an encoding that ID3v2.3 doesn't have when a v2.4 tag was converted. | They are converted (AT-11). | Done |
+| SF-38 | Serious, rare | A folder run deleted originals with a second picture (spatial photos of an iPhone, 3D photos, HDR maps in a JPEG), with data of other programs in a PNG, a comment in a GIF or a colour profile in a BMP, though the output lacks them. | The original stays, and the rows of the picture tools name it (FC-5). | Done |
+| SF-39 | Serious, very rare | *Remove location* left a location that the EXIF data lists elsewhere than in its first IFD, and some names for it in XMP. | It goes, too (IM-7d). | Done |
+| SF-40 | Serious, rare | Links and bookmarks that name their page by its number instead of a reference led to another page after sorting, deleting or merging, and the bookmarks of deleted pages stayed. | The numbers become references first (PE-1). | Done |
+| SF-41 | Low | Entries of websites, passkeys and extra fields of a Proton Pass export in a form that DeskSafe doesn't know were left out (as SF-7). | They are shown (PC-1). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -72,7 +84,7 @@ Next free IDs: SF-31, RF-43.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40) and 9 (RF-41), all fixed; RF-42 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41) and 8 (RF-42), all fixed; RF-43 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.

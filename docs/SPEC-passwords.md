@@ -67,7 +67,7 @@ The JSON is Proton's internal format and undocumented; the mapping follows Proto
 
 Every item shows its title, type, vault, folder, date of the last change and the names of attached files.
 
-- **PC-1** Parsing never fails on unknown fields or types: unknown types show as "Other" (row above); unknown fields of known types are listed in the details as secret name/value pairs.
+- **PC-1** Parsing never fails on unknown fields or types: unknown types show as "Other" (row above); unknown fields of known types are listed in the details as secret name/value pairs, and so is a list whose entries aren't all understood (SF-41).
 - **PC-2** Every item's note is secret. Extra fields and sections, of every type: text and date → shown, hidden → secret, TOTP → as TOTP, unknown kinds → secret.
 - **PC-3** Items not in the active state (trash) are hidden; **Show trash** shows them, marked. A passkey shows as "Stored for <site> (<user>)" and can't be used.
 - **PC-4** TOTP: `otpauth://totp/` URIs and bare Base32 secrets give RFC 6238 codes (SHA-1, SHA-256, SHA-512; 6–8 digits; any period up to an hour). Own implementation of a few dozen lines, tested with the RFC 6238 test vectors. A code is shown only while revealed, with the seconds remaining, and updates on its own.

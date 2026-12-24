@@ -79,8 +79,10 @@ func readBlock(rd *reader, off, end int64) (b Block, last bool, err error) {
 	return b, h[0]&0x80 != 0, err
 }
 
-// parseVorbis adds the comments of one VORBIS_COMMENT block to m.
-func parseVorbis(f *File, m *Metadata, b []byte) error {
+// parseVorbis adds the comments of one VORBIS_COMMENT block to all. A field that another block has with the
+// same values gets them once (SF-36).
+func parseVorbis(f *File, all *Metadata, b []byte) error {
+	m := &Metadata{}
 	next := func() ([]byte, error) {
 		if len(b) < 4 {
 			return nil, damaged("Vorbis comment")
@@ -97,8 +99,8 @@ func parseVorbis(f *File, m *Metadata, b []byte) error {
 	if err != nil {
 		return err
 	}
-	if m.Vendor == "" {
-		m.Vendor = string(vendor)
+	if all.Vendor == "" {
+		all.Vendor = string(vendor)
 	}
 	if len(b) < 4 {
 		return damaged("Vorbis comment")
@@ -122,6 +124,14 @@ func parseVorbis(f *File, m *Metadata, b []byte) error {
 			f.warn("invalid UTF-8 in Vorbis comment %s", name)
 		}
 		m.add(string(name), string(value))
+	}
+	for _, fl := range m.Fields {
+		if !slices.Equal(all.Get(fl.Name), fl.Values) {
+			all.add(fl.Name, fl.Values...)
+		}
+	}
+	if rest := bytes.Trim(b, "\x00"); len(rest) > 0 && !bytes.Equal(rest, []byte{1}) { // 1: the end, as in Ogg files
+		return damaged("Vorbis comment block with more than it says") // a write would leave it out (SF-34)
 	}
 	return nil
 }
@@ -154,7 +164,7 @@ func parseFLACPicture(b []byte) (Picture, error) {
 	d, ok6 := u32()
 	c, ok7 := u32()
 	data, ok8 := str()
-	if !(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8) || typ > 255 {
+	if !(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8) || typ > 255 || !onlyZeros(b) { // SF-34
 		return p, bad
 	}
 	return Picture{Type: uint8(typ), MIME: string(mime), Description: string(desc), Data: data,
