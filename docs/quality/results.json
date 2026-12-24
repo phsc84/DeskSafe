@@ -1,5 +1,5 @@
 {
-  "commit": "c2cb728",
+  "commit": "1f1dc07",
   "date": "2026-12-24",
   "checks": {
     "deadcode": [],
@@ -10,48 +10,13 @@
     "vet": []
   },
   "size": {
-    "files": 190,
-    "functions": 1576,
+    "files": 191,
+    "functions": 1648,
     "over": [
-      {
-        "name": "internal/app/tagpanel.go editTags.cover",
-        "measure": "complexity",
-        "value": 23
-      },
-      {
-        "name": "internal/audio/clean.go Clean",
-        "measure": "complexity",
-        "value": 35
-      },
-      {
-        "name": "internal/audio/clean.go Clean",
-        "measure": "lines",
-        "value": 106
-      },
-      {
-        "name": "internal/audio/clean.go tagChanges",
-        "measure": "complexity",
-        "value": 28
-      },
-      {
-        "name": "internal/audiodec/audiodec.go decode",
-        "measure": "complexity",
-        "value": 27
-      },
-      {
-        "name": "internal/audiodec/audiodec.go decode",
-        "measure": "lines",
-        "value": 107
-      },
-      {
-        "name": "internal/audiotag/flac.go readFLAC",
-        "measure": "complexity",
-        "value": 23
-      },
       {
         "name": "internal/audiotag/id3v2.go readID3v2At",
         "measure": "complexity",
-        "value": 22
+        "value": 21
       },
       {
         "name": "internal/audiotag/id3v2.go decodeFrame",
@@ -64,71 +29,6 @@
         "value": 143
       },
       {
-        "name": "internal/audiotag/id3v2_write.go encodeID3v2",
-        "measure": "complexity",
-        "value": 43
-      },
-      {
-        "name": "internal/audiotag/id3v2_write.go encodeID3v2",
-        "measure": "lines",
-        "value": 125
-      },
-      {
-        "name": "internal/audiotag/id3v2_write.go id3Targets",
-        "measure": "complexity",
-        "value": 31
-      },
-      {
-        "name": "internal/folderrun/run.go run.file",
-        "measure": "complexity",
-        "value": 28
-      },
-      {
-        "name": "internal/folderrun/scan.go Find",
-        "measure": "complexity",
-        "value": 25
-      },
-      {
-        "name": "internal/gui/focus_windows.go native.key",
-        "measure": "complexity",
-        "value": 38
-      },
-      {
-        "name": "internal/gui/input_windows.go builder.field",
-        "measure": "complexity",
-        "value": 37
-      },
-      {
-        "name": "internal/gui/input_windows.go builder.field",
-        "measure": "lines",
-        "value": 116
-      },
-      {
-        "name": "internal/gui/render_windows.go native.renderNow",
-        "measure": "complexity",
-        "value": 32
-      },
-      {
-        "name": "internal/gui/render_windows.go native.renderBody",
-        "measure": "complexity",
-        "value": 21
-      },
-      {
-        "name": "internal/gui/signature_windows.go signature",
-        "measure": "complexity",
-        "value": 30
-      },
-      {
-        "name": "internal/gui/widget/tiles.go",
-        "measure": "file",
-        "value": 505
-      },
-      {
-        "name": "internal/gui/widget/tiles.go TileView.paintTile",
-        "measure": "complexity",
-        "value": 27
-      },
-      {
         "name": "internal/gui/widget/tiles.go TileView.message",
         "measure": "complexity",
         "value": 61
@@ -139,9 +39,9 @@
         "value": 141
       },
       {
-        "name": "internal/heif/heiftest/mux.go File.Bytes",
-        "measure": "lines",
-        "value": 108
+        "name": "internal/gui/widget/tiles_paint.go TileView.paintTile",
+        "measure": "complexity",
+        "value": 27
       },
       {
         "name": "internal/heif/parse.go file.image",
@@ -154,44 +54,9 @@
         "value": 136
       },
       {
-        "name": "internal/img/meta.go jpegMeta",
-        "measure": "complexity",
-        "value": 26
-      },
-      {
-        "name": "internal/pdf/edit.go editor.removeRest",
-        "measure": "complexity",
-        "value": 23
-      },
-      {
-        "name": "internal/pdf/edit.go editor.trimResources",
-        "measure": "complexity",
-        "value": 23
-      },
-      {
-        "name": "internal/pdf/editbookmarks.go editor.outline",
-        "measure": "complexity",
-        "value": 21
-      },
-      {
-        "name": "internal/rename/names.go template",
-        "measure": "complexity",
-        "value": 27
-      },
-      {
         "name": "internal/rename/names.go Plan",
         "measure": "complexity",
         "value": 35
-      },
-      {
-        "name": "internal/rename/regex/class.go parser.character",
-        "measure": "complexity",
-        "value": 24
-      },
-      {
-        "name": "internal/rename/regex/class.go parser.class",
-        "measure": "complexity",
-        "value": 24
       }
     ]
   },
@@ -205,20 +70,20 @@
       "reached": 21
     },
     "internal/app": {
-      "statements": 2662,
-      "reached": 2304
+      "statements": 2660,
+      "reached": 2303
     },
     "internal/audio": {
-      "statements": 538,
-      "reached": 465
+      "statements": 540,
+      "reached": 524
     },
     "internal/audiodec": {
-      "statements": 117,
-      "reached": 92
+      "statements": 120,
+      "reached": 94
     },
     "internal/audiotag": {
-      "statements": 1317,
-      "reached": 1118
+      "statements": 1283,
+      "reached": 1272
     },
     "internal/audiotag/audiotest": {
       "statements": 234,
@@ -234,19 +99,19 @@
     },
     "internal/core": {
       "statements": 475,
-      "reached": 404
+      "reached": 459
     },
     "internal/dialog": {
       "statements": 146,
       "reached": 0
     },
     "internal/folderrun": {
-      "statements": 302,
-      "reached": 275
+      "statements": 310,
+      "reached": 282
     },
     "internal/fsutil": {
       "statements": 184,
-      "reached": 163
+      "reached": 175
     },
     "internal/ghostscript": {
       "statements": 2,
@@ -257,8 +122,8 @@
       "reached": 10
     },
     "internal/gui": {
-      "statements": 1524,
-      "reached": 1281
+      "statements": 1549,
+      "reached": 1304
     },
     "internal/gui/guitest": {
       "statements": 64,
@@ -281,12 +146,12 @@
       "reached": 524
     },
     "internal/heif/heiftest": {
-      "statements": 180,
+      "statements": 177,
       "reached": 0
     },
     "internal/img": {
       "statements": 661,
-      "reached": 539
+      "reached": 644
     },
     "internal/loudness": {
       "statements": 95,
@@ -294,7 +159,7 @@
     },
     "internal/pdf": {
       "statements": 583,
-      "reached": 449
+      "reached": 548
     },
     "internal/pdfa": {
       "statements": 165,
@@ -310,15 +175,15 @@
     },
     "internal/recycle": {
       "statements": 124,
-      "reached": 100
+      "reached": 116
     },
     "internal/rename": {
-      "statements": 376,
-      "reached": 353
+      "statements": 374,
+      "reached": 351
     },
     "internal/rename/regex": {
-      "statements": 445,
-      "reached": 426
+      "statements": 442,
+      "reached": 423
     },
     "internal/settings": {
       "statements": 30,
@@ -329,123 +194,98 @@
       "reached": 80
     },
     "tools/quality": {
-      "statements": 540,
-      "reached": 166
+      "statements": 543,
+      "reached": 168
     },
     "tools/quality/measure": {
-      "statements": 429,
-      "reached": 397
+      "statements": 435,
+      "reached": 403
     }
   },
   "profiles": null,
   "mutation": {
     "internal/audio": {
-      "source": "e5e5bd6b8b6834b9",
+      "source": "9b74ef0c38311ca8",
       "total": 453,
       "tried": 60,
-      "killed": 40,
+      "killed": 48,
       "survived": [
         "apply.go:131 writeTemp: without os.Remove(tmp)",
-        "apply.go:61 Apply: return nil for the error err (no test gets there)",
         "apply.go:77 Apply: without fsutil.SweepTemp(filepath.Dir(path))",
         "apply.go:80 Apply: without err = check(tmp, size, sum, f.Format, hash, p)",
-        "clean.go:186 Clean: without c.After = int64(p.PaddingBytes(f))",
-        "clean.go:233 tagChanges: without keep = true",
-        "clean.go:258 tagChanges: len(p.Meta.Fields) > 0 || len(p.Meta.Pictures) > 0 with && (no test gets there)",
-        "clean.go:258 tagChanges: not (len(p.Meta.Fields) > 0) (no test gets there)",
-        "clean.go:284 standardName: not (format == audiotag.FLAC)",
+        "clean.go:212 cleaner.remove: without m.Items = nil",
+        "clean.go:245 cleaner.tagTypes: f.Format == audiotag.FLAC && strings.Contains(strings.Join(f.Warnin... with ||",
+        "clean.go:316 standardName: not (format == audiotag.FLAC)",
         "edit.go:65 LoadCover: not (format != \"jpeg\")",
         "edit.go:90 EditPlan: without c.Type = audiotag.PictureFront",
         "list.go:61 List: err != nil || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 with &&",
         "replaygain.go:124 keepPlan: not (tag.Version == 4)",
-        "undo.go:142 Undo.Restore: e != nil && e.after != nil with ||",
-        "undo.go:158 Undo.Restore: without progress(i+1, len(list)) (no test gets there)",
         "undo.go:193 restore: return nil for the error err (no test gets there)",
-        "undo.go:239 restore: return nil for the error err (no test gets there)",
-        "undo.go:67 Undo.Clear: without u.entries = map[string]*undoEntry{} (no test gets there)",
-        "undo.go:68 Undo.Clear: without u.order = nil (no test gets there)",
         "undo.go:82 Undo.save: not (err == nil)"
       ]
     },
     "internal/audiotag": {
-      "source": "49059479fd8a8f9d",
-      "total": 1082,
+      "source": "48cc746b277f770d",
+      "total": 1081,
       "tried": 60,
-      "killed": 38,
+      "killed": 50,
       "survived": [
         "ape.go:121 apePicture: i < 0 with <=",
         "ape.go:235 lyrics3EndingAt: i >= 0 with >",
-        "audiotag.go:264 Metadata.Set: i >= 0 with > (no test gets there)",
-        "audiotag.go:264 Metadata.Set: not (i >= 0) (no test gets there)",
-        "audiotag.go:323 reader.read: off < 0 || n < 0 || off > rd.size with &&",
         "flac.go:133 parseFLACPicture: len(b) < 4 with <=",
-        "flac.go:195 vorbisName: r < 0x20 || r > 0x7D with &&",
-        "flac.go:244 encodeFLACHead: len(m.Fields) > 0 || m.Vendor != \"\" with &&",
-        "flac.go:28 readFLAC: off+4+n > end with >=",
-        "flac.go:28 readFLAC: typ == 127 || off+4+n > end with &&",
-        "flac.go:55 readFLAC: not (typ == BlockPicture)",
         "id3v1.go:26 readID3v1: without comment = comment[:28]",
-        "id3v2.go:108 readID3v2At: off > len(body) with >= (no test gets there)",
-        "id3v2.go:164 parseFrames: ver == 3 || !isSyncsafe(b) with &&",
-        "id3v2.go:196 parseFrames: ver > 2 with >=",
-        "id3v2.go:233 decodeFrame: skip-- for skip++ (no test gets there)",
+        "id3v1.go:42 encodeID3v1: without put(b[33:63], m.First(FieldArtist))",
+        "id3v2.go:172 parseFrames: ver == 3 || !isSyncsafe(b) with &&",
+        "id3v2.go:204 parseFrames: ver > 2 with >=",
         "id3v2.go:55 deunsync: i+1 < len(b) with <=",
-        "id3v2.go:86 readID3v2At: without total += 10 (no test gets there)",
-        "id3v2_write.go:212 id3Targets: without id = \"USLT\" (no test gets there)",
-        "mpeg.go:76 findMPEG: frameLen(rd.peek(next, 4)) > 0 with >=",
-        "text.go:58 fitsLatin1: not (r <= 0x9F)",
+        "id3v2_write.go:85 id3Writer.inPlaceOf: it.pic >= 0 with >",
         "verify.go:85 expected: return nil for the error err (no test gets there)"
       ]
     },
     "internal/core": {
-      "source": "0fc99fb3f61ac260",
+      "source": "6d59197ca8a36c66",
       "total": 292,
       "tried": 60,
-      "killed": 44,
+      "killed": 50,
       "survived": [
         "audio.go:151 ListAudio: without f.Error = sentence(err) (no test gets there)",
         "audio.go:152 ListAudio: p.Done-- for p.Done++",
-        "audio.go:182 readAudio: return nil for the error err",
-        "audio.go:203 CheckTags: o.Padding > audiotag.PadNone with >=",
         "audio.go:220 audioJob: without p.Current = files[i].Name()",
         "audio.go:221 audioJob: p.Done-- for p.Done++",
         "audio.go:228 audioJob: without *r = AudioRow{}",
         "audio.go:254 Core.PreviewClean: without o.Tags = CheckTags(o.Tags)",
         "audio.go:277 Core.Clean: without row.Changes = changes",
-        "audio.go:295 Core.Gain: not (gr.Measurement.NoMD5)",
-        "audio.go:296 Core.Gain: without row.Note = \"no MD5 to check\" (no test gets there)",
-        "audio.go:471 PictureName: without kind = \"Picture\" (no test gets there)",
-        "audio.go:85 Core.Renamed: without c.undo.mu.Lock() (no test gets there)",
         "folder.go:56 WriteReport: return nil for the error err (no test gets there)",
         "jobs.go:103 sum: without b.Before += r.Before",
         "passwords.go:23 ReadExport: return nil for the error errUnreadable (no test gets there)"
       ]
     },
     "internal/folderrun": {
-      "source": "9ea64ecc16c1dc5f",
+      "source": "974ca1343d38f1f0",
       "total": 226,
       "tried": 60,
-      "killed": 48,
+      "killed": 47,
       "survived": [
         "run.go:102 Run: return nil for the error err (no test gets there)",
         "run.go:147 Run: without r.p.Current, r.p.EtaMs = \"\", 0",
-        "run.go:165 run.file: without r.stop(errors.New(\"The output drive is full.\")) (no test gets there)",
-        "run.go:256 run.complete: return nil for the error err (no test gets there)",
-        "run.go:260 run.complete: without err = cerr",
-        "run.go:290 run.started: without r.p.Current = rel",
-        "run.go:295 run.finished: r.worked-- for r.worked++",
-        "run.go:297 run.finished: without r.p.EtaMs = eta(time.Since(r.start), r.worked, r.pending)",
-        "scan.go:179 Summarize: none && s.Files > 0 with ||",
-        "scan.go:191 sameDir: not (err1 == nil)",
-        "scan.go:93 Find: not (rel == \"\") (no test gets there)",
-        "scan.go:94 Find: return nil for the error errUnreachable (no test gets there)"
+        "run.go:226 run.convert: return nil for the error err (no test gets there)",
+        "run.go:249 run.place: return nil for the error err (no test gets there)",
+        "run.go:278 run.takeName: without row.Warnings = append(row.Warnings, \"couldn't be renamed to \"+final... (no test gets there)",
+        "run.go:291 run.complete: return nil for the error err (no test gets there)",
+        "run.go:295 run.complete: without err = cerr",
+        "run.go:325 run.started: without r.p.Current = rel",
+        "run.go:330 run.finished: r.worked-- for r.worked++",
+        "run.go:332 run.finished: without r.p.EtaMs = eta(time.Since(r.start), r.worked, r.pending)",
+        "scan.go:129 finder.folder: without f.found(len(f.files)) (no test gets there)",
+        "scan.go:154 finder.info: err != nil || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 with &&",
+        "scan.go:197 Summarize: none && s.Files > 0 with ||"
       ]
     },
     "internal/fsutil": {
-      "source": "93d049530bf26f61",
+      "source": "e265323a11194c08",
       "total": 118,
       "tried": 60,
-      "killed": 33,
+      "killed": 41,
       "survived": [
         "atomic.go:34 WriteAtomic: without done = true",
         "atomic.go:50 SameFile: not (a == b) (no test gets there)",
@@ -453,22 +293,14 @@
         "atomic.go:69 GoneError.Unwrap: return nil for the error e.Err",
         "info_windows.go:24 CopyTimes: not (ok)",
         "info_windows.go:25 CopyTimes: without created = windows.Filetime(d.CreationTime)",
-        "info_windows.go:29 CopyTimes: return nil for the error &os.PathError{Op: \"settime\", Path: path, Err: err} (no test gets there)",
         "info_windows.go:38 CopyTimes: return nil for the error &os.PathError{Op: \"settime\", Path: path, Err: err} (no test gets there)",
-        "names.go:39 Names.Place: not (!errors.Is(err, fs.ErrExist)) (no test gets there)",
-        "names.go:41 Names.Place: return nil for the error err (no test gets there)",
         "names.go:45 Names.Place: return nil for the error fmt.Errorf(\"no free name for %s\", name) (no test gets there)",
         "names.go:72 Names.reserve: return nil for the error err",
         "names.go:74 Names.reserve: without n.taken[key] = true",
-        "rename_windows.go:17 RenameNoReplace: return nil for the error &os.LinkError{Op: \"rename\", Old: from, New: to, Err: err} (no test gets there)",
-        "rename_windows.go:21 RenameNoReplace: return nil for the error &os.LinkError{Op: \"rename\", Old: from, New: to, Err: err} (no test gets there)",
         "replace_windows.go:104 keepCreation: not (!ok)",
         "replace_windows.go:109 keepCreation: not (err != nil)",
         "replace_windows.go:114 keepCreation: not (err != nil)",
         "replace_windows.go:118 keepCreation: without windows.SetFileTime(h, &created, nil, nil)",
-        "replace_windows.go:123 InUse: errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, w... with &&",
-        "replace_windows.go:42 replace: return nil for the error &os.LinkError{Op: \"replace\", Old: src, New: dst, Err: err} (no test gets there)",
-        "replace_windows.go:46 replace: return nil for the error &os.LinkError{Op: \"replace\", Old: src, New: dst, Err: err} (no test gets there)",
         "replace_windows.go:52 replace: errors.Is(e, windows.ERROR_SHARING_VIOLATION) || errors.Is(e, windo... with &&",
         "replace_windows.go:62 replace: return nil for the error &os.LinkError{Op: \"replace\", Old: src, New: dst, Err: err} (no test gets there)",
         "replace_windows.go:64 replace: not (statErr == nil)",
@@ -477,78 +309,39 @@
       ]
     },
     "internal/img": {
-      "source": "479196af9fbb0d65",
-      "total": 561,
+      "source": "1e642e7b43e22dae",
+      "total": 562,
       "tried": 60,
-      "killed": 29,
+      "killed": 52,
       "survived": [
-        "batch.go:112 processOne: without r.After = int64(len(out.Data))",
-        "batch.go:157 writeNew: not (err == nil)",
-        "batch.go:162 writeNew: return nil for the error err (no test gets there)",
-        "batch.go:55 Run: return nil for the error err (no test gets there)",
         "exif.go:29 parseTIFF: len(b) < 8 with <=",
-        "file.go:112 verifyFile: len(src.Exif) > 0 && len(m.Exif) == 0 with || (no test gets there)",
-        "file.go:115 verifyFile: not (len(m.XMP) == 0) (no test gets there)",
-        "file.go:116 verifyFile: without lost = append(lost, \"XMP too large, not kept\") (no test gets there)",
         "file.go:133 losses: i >= 0 with >",
-        "file.go:158 gifFrames: pos-- for pos++",
-        "file.go:166 gifFrames: pos+10 > len(b) || binary.LittleEndian.Uint16(b[pos+5:]) == 0 with &&",
-        "file.go:36 ConvertFile: not (f == JPEG) (no test gets there)",
-        "file.go:49 ConvertFile: without c.Losses = append(c.Losses, \"transparency is not kept\") (no test gets there)",
-        "file.go:59 ConvertFile: not (!verify) (no test gets there)",
-        "file.go:75 formatOf: not (err != nil) (no test gets there)",
-        "file.go:98 verifyFile: without im, err = jpeg.Decode(bytes.NewReader(b)) (no test gets there)",
-        "file.go:99 verifyFile: without m = jpegMeta(b) (no test gets there)",
         "img.go:245 toNRGBA: not (n.Rect.Min == (image.Point{}))",
-        "meta.go:103 pngMeta: not (j >= 0)",
-        "meta.go:121 webpMeta: len(b) < 12 with <=",
-        "meta.go:121 webpMeta: len(b) < 12 || string(b[:4]) != \"RIFF\" || string(b[8:12]) != \"WEBP\" with &&",
-        "meta.go:124 webpMeta: not (pos+8 <= len(b))",
-        "meta.go:133 webpMeta: without m.ICC = bytes.Clone(data) (no test gets there)",
-        "meta.go:136 webpMeta: without m.Exif = Exif(bytes.Clone(data)) (no test gets there)",
-        "meta.go:41 jpegMeta: marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0x01 with &&",
-        "meta.go:42 jpegMeta: pos-- for pos++ (no test gets there)",
-        "meta.go:49 jpegMeta: n < 2 || pos+2+n > len(b) with &&",
-        "meta.go:63 jpegMeta: len(icc) > 0 with >=",
-        "meta.go:64 jpegMeta: without sort.Slice(icc, func(i, j int) bool { return icc[i].seq < icc[j].se...",
+        "img.go:88 readFile: fi.Size() > maxFile with >=",
+        "meta.go:126 webpMeta: len(b) < 12 with <=",
+        "meta.go:126 webpMeta: len(b) < 12 || string(b[:4]) != \"RIFF\" || string(b[8:12]) != \"WEBP\" with &&",
         "ops.go:80 Process: without asPNG = p.Format == PNG",
         "thumb.go:34 Thumbnail: max(im.Thumb.Width, im.Thumb.Height) >= minThumb with >"
       ]
     },
     "internal/pdf": {
-      "source": "36573c7bf5adfbdf",
-      "total": 491,
+      "source": "31633d17c5c012b1",
+      "total": 493,
       "tried": 60,
-      "killed": 32,
+      "killed": 48,
       "survived": [
-        "compress.go:100 recompressJPEGs: ok && eligible(sd) with ||",
-        "compress.go:145 eligible: f.Name == \"DCTDecode\" || f.Name == \"JPXDecode\" with && (no test gets there)",
-        "compress.go:186 recompressOne: int64(c.Width)*int64(c.Height) > maxPixels with >=",
         "compress.go:87 Compress: return nil for the error err (no test gets there)",
         "compress.go:97 recompressJPEGs: e == nil || e.Free with &&",
         "compress.go:97 recompressJPEGs: e == nil || e.Free || e.Object == nil with &&",
-        "edit.go:143 rearrange: return nil for the error errors.New(\"the page tree lists a page twice\") (no test gets there)",
         "edit.go:171 rearrange: without pc.PageCount = len(edits)",
         "edit.go:180 own: d[\"MediaBox\"] == nil && inh.MediaBox != nil with ||",
         "edit.go:186 own: d[\"Rotate\"] == nil && inh.Rotate != 0 with ||",
-        "edit.go:247 editor.removeRest: without delete(p.d, \"PieceInfo\")",
-        "edit.go:330 editor.trimResources: return nil for the error err (no test gets there)",
-        "edit.go:374 mentions: bytes.IndexByte(rest[:end], '#') >= 0 with >",
-        "editbookmarks.go:103 editor.dropTree: without delete(e.Names, name)",
-        "editbookmarks.go:144 editor.annotations: without delete(a, \"Dest\")",
-        "editbookmarks.go:187 editor.outline: without seen[int(ref.ObjectNumber)] = true",
-        "editbookmarks.go:209 editor.outline: visible-- for visible++",
-        "editbookmarks.go:225 editor.outline: without link(it, \"Next\", i+1)",
-        "editbookmarks.go:258 editor.form: not (len(left) == 0)",
-        "editbookmarks.go:306 editor.fields: without d[\"Kids\"] = some",
-        "editbookmarks.go:62 editor.prune: not (err != nil)",
-        "editbookmarks.go:65 editor.prune: not (left)",
-        "editbookmarks.go:84 editor.prune: return nil for the error err (no test gets there)",
-        "ops.go:86 Merge: return nil for the error fmt.Errorf(\"merge needs at least two input files\") (no test gets there)",
-        "resize.go:15 downscale: not (h <= maxDim)",
-        "resize.go:65 boxFilter: not (x < x1) (no test gets there)",
-        "resize.go:71 boxFilter: without acc[c] = (acc[c] + n/2) / n (no test gets there)",
-        "resize.go:73 boxFilter: without write(dx, dy, acc) (no test gets there)"
+        "edit.go:225 editor.removeRest: without delete(p.d, \"PieceInfo\")",
+        "edit.go:228 editor.removeRest: without clear(p.d)",
+        "edit.go:384 mentions: bytes.IndexByte(rest[:end], '#') >= 0 with >",
+        "editbookmarks.go:237 chain: without it[\"Parent\"] = self",
+        "editbookmarks.go:307 editor.fields: without d[\"Kids\"] = some",
+        "editbookmarks.go:84 editor.prune: return nil for the error err"
       ]
     },
     "internal/protonpass": {
@@ -574,16 +367,16 @@
       ]
     },
     "internal/recycle": {
-      "source": "9ca6e9f9a4d9847f",
+      "source": "7c94a61526cbfd26",
       "total": 54,
       "tried": 54,
       "killed": 24,
       "survived": [
+        "recycle_windows.go:138 New: without runtime.LockOSThread()",
         "recycle_windows.go:140 New: int32(hr) >= 0 with >",
         "recycle_windows.go:140 New: not (int32(hr) >= 0)",
         "recycle_windows.go:151 Bin.Close: without b.once.Do(func() { close(b.requests) })",
         "recycle_windows.go:151 Bin.Close: without close(b.requests)",
-        "recycle_windows.go:167 recycleFile: return nil for the error err (no test gets there)",
         "recycle_windows.go:171 recycleFile: return nil for the error err (no test gets there)",
         "recycle_windows.go:176 recycleFile: return nil for the error fail(\"starting\", hr) (no test gets there)",
         "recycle_windows.go:181 recycleFile: return nil for the error fail(\"options\", hr) (no test gets there)",
@@ -612,19 +405,18 @@
       ]
     },
     "internal/rename": {
-      "source": "f8fab5f4dd09c143",
-      "total": 282,
+      "source": "7b5fecb7390a0c24",
+      "total": 268,
       "tried": 60,
-      "killed": 47,
+      "killed": 48,
       "survived": [
         "list.go:30 Stat: return nil for the error err (no test gets there)",
         "list.go:50 List: d != nil && d.IsDir() with || (no test gets there)",
         "list.go:60 List: not (d.IsDir())",
         "names.go:104 match.group: 2*n+1 >= len(m.loc) || m.loc[2*n] < 0 with &&",
         "names.go:131 curly: without n = min(n, MaxName)",
-        "names.go:190 template: without add(func(b *strings.Builder, m *match) { b.WriteString(m.group(0)) })",
-        "names.go:190 template: without b.WriteString(m.group(0))",
-        "names.go:343 replacer.find: at <= len(texts[i]) with <",
+        "names.go:205 variable: end > 1 with >=",
+        "names.go:351 replacer.find: at <= len(texts[i]) with <",
         "rename.go:133 Execute: without errs[i] = describe(err) (no test gets there)",
         "rename.go:172 patience.setAside: err == nil || !errors.Is(err, fs.ErrExist) || n >= 1000 with &&",
         "rename.go:172 patience.setAside: n >= 1000 with >",
@@ -634,16 +426,16 @@
     }
   },
   "sources": {
-    "internal/audio": "e5e5bd6b8b6834b9",
-    "internal/audiotag": "49059479fd8a8f9d",
-    "internal/core": "0fc99fb3f61ac260",
-    "internal/folderrun": "9ea64ecc16c1dc5f",
-    "internal/fsutil": "93d049530bf26f61",
-    "internal/img": "479196af9fbb0d65",
-    "internal/pdf": "36573c7bf5adfbdf",
+    "internal/audio": "9b74ef0c38311ca8",
+    "internal/audiotag": "56ce6983e7711196",
+    "internal/core": "6d59197ca8a36c66",
+    "internal/folderrun": "974ca1343d38f1f0",
+    "internal/fsutil": "e265323a11194c08",
+    "internal/img": "1e642e7b43e22dae",
+    "internal/pdf": "31633d17c5c012b1",
     "internal/protonpass": "84f69ae8c5d9cf9e",
-    "internal/recycle": "9ca6e9f9a4d9847f",
-    "internal/rename": "f8fab5f4dd09c143"
+    "internal/recycle": "7c94a61526cbfd26",
+    "internal/rename": "7b5fecb7390a0c24"
   },
   "tests": [
     "internal/app TestArchiveAndCancel",
