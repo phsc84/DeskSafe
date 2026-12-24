@@ -1,0 +1,184 @@
+package pdf
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"math"
+	"path/filepath"
+	"testing"
+
+	"github.com/pdfcpu/pdfcpu/pkg/filter"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+)
+
+func TestParseLevel(t *testing.T) {
+	for s, want := range map[string]Level{"lossless": Lossless, "medium": Medium, "": Medium, "high": High} {
+		if l, err := ParseLevel(s); err != nil || l != want {
+			t.Errorf("%q: %v %v", s, l, err)
+		}
+	}
+	if _, err := ParseLevel("extreme"); err == nil {
+		t.Error("an unknown level")
+	}
+}
+
+// picture is a JPEG picture in a PDF, w×h, with some detail; quality 100.
+func picture(t *testing.T, w, h int, gray bool) types.StreamDict {
+	t.Helper()
+	var im image.Image
+	at := func(x, y int) uint8 {
+		return uint8(128 + 90*math.Sin(float64(x)/9)*math.Cos(float64(y)/7) + float64((x*7+y*13)%16))
+	}
+	if gray {
+		g := image.NewGray(image.Rect(0, 0, w, h))
+		for y := range h {
+			for x := range w {
+				g.SetGray(x, y, color.Gray{Y: at(x, y)})
+			}
+		}
+		im = g
+	} else {
+		c := image.NewRGBA(image.Rect(0, 0, w, h))
+		for y := range h {
+			for x := range w {
+				c.SetRGBA(x, y, color.RGBA{at(x, y), at(y, x), 200, 255})
+			}
+		}
+		im = c
+	}
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, im, &jpeg.Options{Quality: 100}); err != nil {
+		t.Fatal(err)
+	}
+	return types.StreamDict{Dict: types.Dict{"Subtype": types.Name("Image"), "Width": types.Integer(w), "Height": types.Integer(h), "BitsPerComponent": types.Integer(8)},
+		Raw: b.Bytes(), FilterPipeline: []types.PDFFilter{{Name: "DCTDecode"}}}
+}
+
+func TestEligible(t *testing.T) { // CP-2
+	dct := types.PDFFilter{Name: "DCTDecode"}
+	for name, c := range map[string]struct {
+		change func(sd *types.StreamDict)
+		want   bool
+	}{
+		"a photo":          {func(*types.StreamDict) {}, true},
+		"packed once more": {func(sd *types.StreamDict) { sd.FilterPipeline = []types.PDFFilter{{Name: "FlateDecode"}, dct} }, true},
+		"no picture":       {func(sd *types.StreamDict) { sd.Dict["Subtype"] = types.Name("Form") }, false},
+		"no filter":        {func(sd *types.StreamDict) { sd.FilterPipeline = nil }, false},
+		"no JPEG":          {func(sd *types.StreamDict) { sd.FilterPipeline = []types.PDFFilter{{Name: "FlateDecode"}} }, false},
+		"JPEG in JPEG":     {func(sd *types.StreamDict) { sd.FilterPipeline = []types.PDFFilter{dct, dct} }, false},
+		"empty":            {func(sd *types.StreamDict) { sd.Raw = nil }, false},
+		"1 bit":            {func(sd *types.StreamDict) { sd.Dict["BitsPerComponent"] = types.Integer(1) }, false},
+		"decode array":     {func(sd *types.StreamDict) { sd.Dict["Decode"] = types.Array{types.Integer(1), types.Integer(0)} }, false},
+		"image mask":       {func(sd *types.StreamDict) { sd.Dict["ImageMask"] = types.Boolean(true) }, false},
+		"colour-key mask":  {func(sd *types.StreamDict) { sd.Dict["Mask"] = types.Array{types.Integer(0), types.Integer(5)} }, false},
+	} {
+		sd := picture(t, 8, 8, true)
+		if c.change(&sd); eligible(sd) != c.want {
+			t.Errorf("%s: %v", name, !c.want)
+		}
+	}
+}
+
+func TestRecompress(t *testing.T) {
+	for name, gray := range map[string]bool{"colour": false, "grey": true} {
+		sd := picture(t, 300, 200, gray)
+		before := len(sd.Raw)
+		if !recompressOne(&sd, 55, 100) {
+			t.Fatalf("%s: left as it is", name)
+		}
+		c, err := jpeg.DecodeConfig(bytes.NewReader(sd.Raw))
+		if err != nil || c.Width != 100 || c.Height != 66 || (c.ColorModel == color.GrayModel) != gray || len(sd.Raw) >= before {
+			t.Errorf("%s: %+v %v, %d bytes of %d", name, c, err, len(sd.Raw), before)
+		}
+		if *sd.StreamLength != int64(len(sd.Raw)) || sd.Dict["Width"] != types.Integer(100) || sd.Dict["Height"] != types.Integer(66) || sd.Dict["Length"] != types.Integer(len(sd.Raw)) {
+			t.Errorf("%s: %v", name, sd.Dict)
+		}
+		if again := sd; recompressOne(&again, 100, 0) { // would be larger
+			t.Errorf("%s: replaced by a larger one", name)
+		}
+	}
+
+	// Packed once more: unpacked first.
+	sd := picture(t, 100, 100, true)
+	jpg := sd.Raw
+	f, err := filter.NewFilter(filter.Flate, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := f.Encode(bytes.NewReader(jpg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var packed bytes.Buffer
+	packed.ReadFrom(r)
+	sd.Raw, sd.FilterPipeline = packed.Bytes(), []types.PDFFilter{{Name: "FlateDecode"}, {Name: "DCTDecode"}}
+	if got, err := jpegBytes(&sd); err != nil || !bytes.Equal(got, jpg) {
+		t.Errorf("unpacked %d of %d bytes, %v", len(got), len(jpg), err)
+	}
+	if !recompressOne(&sd, 55, 0) || len(sd.FilterPipeline) != 1 {
+		t.Error("a packed picture was left as it is")
+	}
+
+	huge := picture(t, 8, 8, true)
+	sof := bytes.Index(huge.Raw, []byte{0xFF, 0xC0})
+	copy(huge.Raw[sof+5:], []byte{0xFF, 0xFF, 0xFF, 0xFF}) // the header says 65535×65535
+	broken := picture(t, 100, 100, true)
+	broken.Raw = broken.Raw[:len(broken.Raw)/2]
+	noFlate := picture(t, 8, 8, true)
+	noFlate.FilterPipeline = []types.PDFFilter{{Name: "FlateDecode"}, {Name: "DCTDecode"}}
+	for name, sd := range map[string]types.StreamDict{"gigapixels": huge, "half a picture": broken, "wrong filter": noFlate} {
+		raw := bytes.Clone(sd.Raw)
+		if recompressOne(&sd, 1, 4) || !bytes.Equal(raw, sd.Raw) {
+			t.Errorf("%s: changed", name)
+		}
+	}
+}
+
+func TestDownscale(t *testing.T) {
+	// Halves: each pixel is the average of four.
+	g := image.NewGray(image.Rect(0, 0, 4, 2))
+	copy(g.Pix, []uint8{10, 20, 100, 101, 30, 40, 102, 103})
+	if got := downscale(g, 2).(*image.Gray); got.Rect.Size() != image.Pt(2, 1) || got.Pix[0] != 25 || got.Pix[1] != 102 {
+		t.Errorf("%v %v", got.Rect, got.Pix)
+	}
+	for _, c := range []struct{ w, h, limit, nw, nh int }{
+		{300, 200, 100, 100, 66}, {200, 300, 100, 66, 100}, {100, 100, 100, 100, 100}, {300, 1, 100, 100, 1}, {1, 300, 100, 1, 100}, {50, 60, 0, 50, 60},
+	} {
+		if s := downscale(image.NewGray(image.Rect(0, 0, c.w, c.h)), c.limit).Bounds().Size(); s != image.Pt(c.nw, c.nh) {
+			t.Errorf("%d×%d to %d: %v", c.w, c.h, c.limit, s)
+		}
+	}
+	y := image.NewYCbCr(image.Rect(0, 0, 40, 40), image.YCbCrSubsampleRatio420)
+	for i := range y.Y {
+		y.Y[i] = 76
+	}
+	for i := range y.Cb {
+		y.Cb[i], y.Cr[i] = 85, 255 // red
+	}
+	if c := downscale(y, 10).(*image.RGBA).RGBAAt(5, 5); c.R < 250 || c.G > 5 || c.B > 5 || c.A != 255 {
+		t.Errorf("red became %v", c)
+	}
+	if other := image.NewCMYK(image.Rect(0, 0, 9, 9)); downscale(other, 3) != image.Image(other) {
+		t.Error("a kind of picture that it doesn't know was changed")
+	}
+}
+
+func TestCompressProgress(t *testing.T) {
+	var steps [][2]int
+	out := filepath.Join(t.TempDir(), "out.pdf")
+	if _, err := Compress(t.Context(), "testdata/photo.pdf", out, Medium, func(done, total int) { steps = append(steps, [2]int{done, total}) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) != 1 || steps[0] != [2]int{1, 1} {
+		t.Errorf("%v", steps)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	if _, err := Compress(ctx, "testdata/photo.pdf", out, Medium, func(int, int) { cancel() }); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: %v", err)
+	}
+}
