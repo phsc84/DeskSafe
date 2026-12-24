@@ -77,15 +77,18 @@ func CheckNames(ops []rename.Op) map[string]string {
 	return problems
 }
 
-// Rename renames as many items as possible (RN-9). It returns the new names of what was renamed, and
-// what failed, by the path before.
+// Rename renames as many items as possible (RN-9). It returns the names of all that are called otherwise
+// now, and what failed, by the path before.
 func Rename(ops []rename.Op) (moves Moves, failed map[string]string) {
 	moves, failed = Moves{}, map[string]string{}
-	for i, err := range rename.Execute(ops) {
+	now, errs := rename.Execute(ops)
+	for i, err := range errs {
+		from := ops[i].From
 		if err != nil {
-			failed[ops[i].From] = sentence(err)
-		} else {
-			moves[strings.ToLower(ops[i].From)] = filepath.Base(ops[i].To)
+			failed[from] = sentence(err)
+		}
+		if now[i] != filepath.Base(from) { // also a failed one that couldn't get its old name back
+			moves[strings.ToLower(from)] = now[i]
 		}
 	}
 	return moves, failed

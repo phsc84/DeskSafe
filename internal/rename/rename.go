@@ -4,17 +4,13 @@
 package rename
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 	"unicode/utf16"
 
@@ -106,12 +102,12 @@ func Order(ops []Op) []int {
 	return idx
 }
 
-// Execute renames, in Order, and returns each op's error, or nil when it
-// was done. It never replaces an existing item. Items whose name another
-// op of the same depth wants (swaps, chains) first get a temporary name.
-// A failure doesn't stop the others.
-func Execute(ops []Op) []error {
-	errs := make([]error, len(ops))
+// Execute renames, in Order. It returns what each item is called now and each op's error, or nil when it was
+// done. It never replaces an existing item. Items whose name another op of the same depth wants (swaps,
+// chains) first get a temporary name; should one have to keep it, that is its name now. A failure doesn't
+// stop the others.
+func Execute(ops []Op) (now []string, errs []error) {
+	now, errs = make([]string, len(ops)), make([]error, len(ops))
 	pause := patience(time.Second)
 	order := Order(ops)
 	for start := 0; start < len(order); {
@@ -127,36 +123,74 @@ func Execute(ops []Op) []error {
 		for _, i := range level {
 			wanted[key(ops[i].To)] = true
 		}
-		current := map[int]string{}
 		for _, i := range level { // phase 1: free names other ops want
-			current[i] = ops[i].From
+			now[i] = filepath.Base(ops[i].From)
 			if !wanted[key(ops[i].From)] || key(ops[i].From) == key(ops[i].To) {
 				continue
 			}
-			tmp := filepath.Join(filepath.Dir(ops[i].From), ".desksafe-rename-"+randomHex())
-			if err := pause.rename(ops[i].From, tmp); err != nil {
+			tmp, err := pause.setAside(ops[i].From, wanted)
+			if err != nil {
 				errs[i] = describe(err)
 				continue
 			}
-			current[i] = tmp
+			now[i] = tmp
 		}
 		for _, i := range level { // phase 2: the new names
 			if errs[i] != nil {
 				continue
 			}
-			err := pause.rename(current[i], ops[i].To)
+			from := ops[i].From
+			current := filepath.Join(filepath.Dir(from), now[i])
+			err := pause.rename(current, ops[i].To)
 			if err == nil {
+				now[i] = filepath.Base(ops[i].To)
 				continue
 			}
 			errs[i] = describe(err)
-			if current[i] != ops[i].From { // put the temporary name back
-				if pause.rename(current[i], ops[i].From) != nil {
-					errs[i] = fmt.Errorf("%v The item is now named %s.", errs[i], filepath.Base(current[i]))
-				}
+			if current == from {
+				continue
+			}
+			if pause.rename(current, from) == nil { // the temporary name back
+				now[i] = filepath.Base(from)
+			} else {
+				errs[i] = fmt.Errorf("%v The item is now named %s.", errs[i], now[i])
 			}
 		}
 	}
-	return errs
+	return now, errs
+}
+
+// setAside gives an item a temporary name that still tells which one it is, should the PC stop now:
+// "photo (renaming).jpg", or with a number. It avoids the names that are wanted.
+func (p *patience) setAside(path string, wanted map[string]bool) (string, error) {
+	for n := 1; ; n++ {
+		name := asideName(filepath.Base(path), n)
+		to := filepath.Join(filepath.Dir(path), name)
+		if wanted[key(to)] {
+			continue
+		}
+		if err := p.rename(path, to); err == nil || !errors.Is(err, fs.ErrExist) || n >= 1000 {
+			return name, err
+		}
+	}
+}
+
+// asideName puts the mark before the extension and shortens the name if Windows wouldn't take it.
+func asideName(name string, n int) string {
+	units := func(s string) int { return len(utf16.Encode([]rune(s))) }
+	stem, ext, has := Split(name, false)
+	if ext = "." + ext; !has || units(ext) > 20 { // that isn't an extension
+		stem, ext = name, ""
+	}
+	mark := " (renaming)"
+	if n > 1 {
+		mark = fmt.Sprintf(" (renaming %d)", n)
+	}
+	r := []rune(stem)
+	for len(utf16.Encode(r))+len(mark)+units(ext) > MaxName {
+		r = r[:len(r)-1]
+	}
+	return string(r) + mark + ext
 }
 
 // patience is how long all renames together may wait for files that are in use: often only for a moment, by a
@@ -177,26 +211,15 @@ func (p *patience) rename(from, to string) error {
 
 // describe turns a rename error into one sentence for the user.
 func describe(err error) error {
-	var errno syscall.Errno
 	switch {
 	case errors.Is(err, fs.ErrExist):
 		return errors.New("An item with this name already exists.")
 	case errors.Is(err, fs.ErrNotExist):
 		return errors.New("The item no longer exists.")
-	case runtime.GOOS == "windows" && errors.As(err, &errno) && (errno == 32 || errno == 33): // sharing or lock violation
+	case fsutil.InUse(err):
 		return errors.New("The item is in use by another program.")
 	case errors.Is(err, fs.ErrPermission):
 		return errors.New("Access denied. The item may be in use or protected.")
 	}
-	var le *os.LinkError
-	if errors.As(err, &le) {
-		return le.Err
-	}
-	return err
-}
-
-func randomHex() string {
-	b := make([]byte, 6)
-	rand.Read(b) //nolint:errcheck // never fails (crypto/rand)
-	return hex.EncodeToString(b)
+	return errors.New(fsutil.Reason(err) + ".")
 }

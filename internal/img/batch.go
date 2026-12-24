@@ -127,7 +127,7 @@ func Message(err error) string {
 	case errors.Is(err, heif.ErrInvalid):
 		return "Damaged or invalid HEIC file"
 	}
-	return err.Error()
+	return fsutil.Reason(err)
 }
 
 // OutputName is the output file name for an input (OUT-3), before IM-11.

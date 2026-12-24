@@ -20,3 +20,6 @@ func CopyTimes(from fs.FileInfo, path string) error {
 
 // DiskFull reports whether err means that a drive has no space left.
 func DiskFull(err error) bool { return errors.Is(err, syscall.ENOSPC) }
+
+// systemReason is only about Windows errors.
+func systemReason(error) string { return "" }
