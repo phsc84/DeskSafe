@@ -2,7 +2,9 @@ package audio
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -37,6 +39,7 @@ type undoEntry struct {
 	hash       [32]byte    // audio region
 	orig       fs.FileInfo // the original's times
 	after      fs.FileInfo // the changed file, to notice changes by others
+	sum        [32]byte    // its content: a change can keep its size and time (SF-19)
 }
 
 // NewUndo keeps its data in dir, which must exist (SEC-7's temp folder).
@@ -113,13 +116,13 @@ func (u *Undo) drop(path string) {
 	}
 }
 
-// written records the changed file's size and time.
-func (u *Undo) written(path string) {
+// written records the changed file's size and time, and the SHA-256 of its content.
+func (u *Undo) written(path string, sum [32]byte) {
 	fi, err := os.Stat(path)
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if e := u.entries[path]; e != nil && err == nil {
-		e.after = fi
+		e.after, e.sum = fi, sum
 	}
 }
 
@@ -179,21 +182,21 @@ func restore(ctx context.Context, e *undoEntry) error {
 		}
 		return err
 	}
-	in, err := os.Open(e.path)
+	in, err := openHeld(e.path)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, in); err != nil {
+		return err
+	}
+	if !bytes.Equal(h.Sum(nil), e.sum[:]) {
+		return errChangedSince
+	}
 	f, err := audiotag.Read(in, e.after.Size())
 	if err != nil {
 		return err
-	}
-	hash, err := audiotag.AudioHash(in, f)
-	if err != nil {
-		return err
-	}
-	if hash != e.hash {
-		return fmt.Errorf("%w: the audio data differs", audiotag.ErrCheck)
 	}
 	saved, err := os.Open(e.data)
 	if err != nil {
