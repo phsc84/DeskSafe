@@ -199,8 +199,6 @@ const (
 	SS_NOTIFY      = 0x0100
 )
 
-var ()
-
 var procIsWindow = user32.NewProc("IsWindow")
 
 // IsWindow reports whether hwnd is an existing window.
