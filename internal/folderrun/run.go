@@ -155,61 +155,33 @@ func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func
 // was written and it has no result.
 func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	row = Row{Path: f.Rel, Before: f.Info.Size(), Warnings: []string{}}
-	in := filepath.Join(r.o.Root, f.Rel)
 	fail := func(err error) (Row, bool) {
 		if ctx.Err() != nil {
 			return row, false
 		}
 		row.Outcome, row.Reason = Failed, fsutil.Reason(err)
-		if fsutil.DiskFull(err) {
-			r.stop(errors.New("The output drive is full."))
-		} else if !reachable(r.o.Root) || (r.o.OutDir != "" && !reachable(r.o.OutDir)) {
-			r.stop(errUnreachable)
-		}
+		r.stopIfHopeless(err)
 		return row, true
 	}
 
 	// The file as it is now: the output gets its times, and it is only
 	// deleted if it is still the same then.
+	in := filepath.Join(r.o.Root, f.Rel)
 	before, err := os.Stat(in)
 	if err != nil {
 		return fail(err)
 	}
 	row.Before = before.Size()
-	dir := r.o.outDir(f.Rel)
-	tmpDir := dir
-	if !r.o.beside() { // subfolders are only made for files that are written
-		tmpDir = r.o.OutDir
-	}
-	tf, err := fsutil.CreateTemp(tmpDir)
+	tmp, res, err := r.convert(ctx, in, f.Rel, before)
 	if err != nil {
 		return fail(err)
 	}
-	tmp := tf.Name()
-	tf.Close()
-
-	var res Outcome
-	err = guard.Call(func() (err error) { res, err = r.t.Convert(ctx, in, tmp, r.o.DeleteOriginals); return err })
-	if err == nil && res.Skip == "" {
-		err = r.complete(tmp, before)
-	}
-	if err == nil {
-		err = ctx.Err()
-	}
-	if err != nil || res.Skip != "" {
-		os.Remove(tmp)
-		if err != nil {
-			return fail(err)
-		}
+	if res.Skip != "" {
 		row.Outcome, row.Reason = Skipped, res.Skip
 		return row, true
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		os.Remove(tmp)
-		return fail(err)
-	}
 	row.After = size(tmp)
-	out, err := r.names.Place(tmp, dir, r.t.OutputName(filepath.Base(f.Rel)))
+	out, err := r.place(tmp, f.Rel)
 	if err != nil {
 		return fail(err)
 	}
@@ -219,14 +191,8 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	}
 
 	keep := res.Keep
-	switch now, err := os.Stat(in); {
-	case keep != "":
-	case ctx.Err() != nil:
-		keep = "cancelled before it was deleted"
-	case size(out) != row.After: // renamed into place and complete (FR-9)
-		keep = "the output is incomplete"
-	case err != nil || now.Size() != before.Size() || !now.ModTime().Equal(before.ModTime()):
-		keep = "changed during the conversion"
+	if keep == "" {
+		keep = r.whyKeep(ctx, in, before, out, row.After)
 	}
 	if keep == "" {
 		row.Original, keep = r.delete(in)
@@ -235,16 +201,85 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 		row.Original, row.Reason = Kept, keep
 		return row, true
 	}
-	if final := r.t.FinalName(filepath.Base(f.Rel)); final != r.t.OutputName(filepath.Base(f.Rel)) { // FP-3
-		to := filepath.Join(dir, final)
-		if err := fsutil.RenameNoReplace(out, to); err != nil {
-			row.Warnings = append(row.Warnings, "couldn't be renamed to "+final+": "+fsutil.Reason(err))
-		} else {
-			fsutil.CopyTimes(before, to) //nolint:errcheck // Windows may keep other times for a reused name
-			row.Output = final
-		}
-	}
+	r.takeName(&row, out, before)
 	return row, true
+}
+
+// stopIfHopeless ends the run after an error that every other file would have, too.
+func (r *run) stopIfHopeless(err error) {
+	if fsutil.DiskFull(err) {
+		r.stop(errors.New("The output drive is full."))
+	} else if !reachable(r.o.Root) || (r.o.OutDir != "" && !reachable(r.o.OutDir)) {
+		r.stop(errUnreachable)
+	}
+}
+
+// convert writes the output of in to a temporary file, which is left only
+// when there is neither an error nor a reason to skip the file.
+func (r *run) convert(ctx context.Context, in, rel string, before fs.FileInfo) (tmp string, res Outcome, err error) {
+	dir := r.o.outDir(rel)
+	if !r.o.beside() { // subfolders are only made for files that are written
+		dir = r.o.OutDir
+	}
+	tf, err := fsutil.CreateTemp(dir)
+	if err != nil {
+		return "", res, err
+	}
+	tmp = tf.Name()
+	tf.Close()
+
+	err = guard.Call(func() (err error) { res, err = r.t.Convert(ctx, in, tmp, r.o.DeleteOriginals); return err })
+	if err == nil && res.Skip == "" {
+		err = r.complete(tmp, before)
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil || res.Skip != "" {
+		os.Remove(tmp)
+	}
+	return tmp, res, err
+}
+
+// place gives a finished output its folder and name; on error it is removed.
+func (r *run) place(tmp, rel string) (out string, err error) {
+	dir := r.o.outDir(rel)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	return r.names.Place(tmp, dir, r.t.OutputName(filepath.Base(rel)))
+}
+
+// whyKeep is the reason not to delete the original in, "" if there is none
+// (FR-9): out must be complete, and in what was converted.
+func (r *run) whyKeep(ctx context.Context, in string, before fs.FileInfo, out string, written int64) string {
+	now, err := os.Stat(in)
+	switch {
+	case ctx.Err() != nil:
+		return "cancelled before it was deleted"
+	case size(out) != written: // renamed into place and complete
+		return "the output is incomplete"
+	case err != nil || now.Size() != before.Size() || !now.ModTime().Equal(before.ModTime()):
+		return "changed during the conversion"
+	}
+	return ""
+}
+
+// takeName gives an output its final name after the original is gone, if it has another one (FP-3).
+func (r *run) takeName(row *Row, out string, before fs.FileInfo) {
+	name := filepath.Base(row.Path)
+	final := r.t.FinalName(name)
+	if final == r.t.OutputName(name) {
+		return
+	}
+	to := filepath.Join(filepath.Dir(out), final)
+	if err := fsutil.RenameNoReplace(out, to); err != nil {
+		row.Warnings = append(row.Warnings, "couldn't be renamed to "+final+": "+fsutil.Reason(err))
+		return
+	}
+	fsutil.CopyTimes(before, to) //nolint:errcheck // Windows may keep other times for a reused name
+	row.Output = final
 }
 
 // complete gives a written output the original's times (FR-7a) and, before
