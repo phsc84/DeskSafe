@@ -128,10 +128,11 @@ func start(t *testing.T, change ...func(*Env)) *window {
 
 func (w *window) screen() view.Screen { return w.a.Screen() }
 
-// until runs what is posted until ok.
+// until runs what is posted until ok. The limit is only there to end a test that hangs: it says nothing about
+// speed, and a busy PC must not reach it (3,000 renames took over 20 s beside other builds).
 func (w *window) until(what string, ok func() bool) {
 	w.t.Helper()
-	late := time.After(20 * time.Second)
+	late := time.After(2 * time.Minute)
 	for !ok() {
 		select {
 		case f := <-w.posts:
@@ -151,7 +152,7 @@ func (w *window) settle() {
 	w.t.Helper()
 	w.until("the end of the work", func() bool {
 		f := w.a.page().shared().foot
-		return w.a.job == nil && !w.a.modal && (f == nil || !f.Running) && len(w.posts) == 0
+		return w.a.job == nil && w.a.besides == 0 && !w.a.modal && (f == nil || !f.Running) && len(w.posts) == 0
 	})
 }
 
@@ -193,7 +194,6 @@ func (w *window) press(key string) {
 func (w *window) drop(paths ...string) {
 	w.t.Helper()
 	w.screen().Drop(paths)
-	w.step()
 	w.settle()
 }
 

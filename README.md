@@ -131,7 +131,8 @@ WebAssembly in a sandbox. Details: [docs/SPEC-gui.md](docs/SPEC-gui.md).
 The window opens where you last closed it: size, position and maximized
 state are kept in `%LOCALAPPDATA%\DeskSafe\settings.json`. Deleting
 the folder resets all of it; nothing else is stored. (A folder `Chrome` in it is left
-over from versions before the native window and can be deleted.)
+over from versions before the native window and can be deleted. So can `%APPDATA%\pdfcpu`, which
+older versions made, unless you use the program pdfcpu yourself.)
 **Settings file** at the bottom of the sidebar shows the file in Explorer.
 
 ## Build
@@ -204,7 +205,8 @@ third_party/         embedded WebAssembly modules (Ghostscript, libde265)
 winres/              manifest, icon, version info
 docs/                SPEC-gui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-images.md, SPEC-folders.md,
                      SPEC-preview.md, SPEC-audio.md, SPEC-passwords.md, SPEC-thirdparty.md, PLAN.md,
-                     SPEC-refactoring.md, PLAN-refactoring.md (refactoring rounds)
+                     SPEC-refactoring.md, PLAN-refactoring.md (refactoring rounds),
+                     SPEC-quality.md, quality/ (levels of quality, report)
 ```
 
 ## License

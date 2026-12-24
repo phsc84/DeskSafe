@@ -59,6 +59,7 @@ type App struct {
 	closing bool // the window closes when the job has ended
 	gone    bool // Closed was called
 	busy    atomic.Bool
+	besides int             // answers of beside that are still to come
 	ctx     context.Context // ends with the window
 	end     context.CancelFunc
 }
@@ -284,10 +285,12 @@ func (a *App) switchTo(id string) {
 // beside runs f beside the window's thread and then done on it. It is for small things that don't block
 // other tools (API-5); f must not touch the state of a page.
 func (a *App) beside(f func() error, done func(error)) {
+	a.besides++
 	go func() {
 		err := guard.Call(f)
 		a.front.Post(func() {
 			done(err)
+			a.besides--
 			a.front.Render()
 		})
 	}()

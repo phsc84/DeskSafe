@@ -1,0 +1,31 @@
+{
+  "reviews": [
+    {"date": "2026-12-24", "what": "Refactoring round 1", "serious": 2, "items": "RF-1, RF-11"},
+    {"date": "2026-12-24", "what": "Refactoring round 2", "serious": 2, "items": "RF-20, RF-23"}
+  ],
+  "realUseSince": "",
+  "defects": [],
+  "checklist": {"file": "docs/TEST-CHECKLIST.md", "passed": ""},
+  "operations": [
+    {"name": "Write a new file", "tests": {
+      "crash": "internal/fsutil TestSweepTemp",
+      "disk full": "internal/fsutil TestWriteAtomic",
+      "drive missing": "",
+      "cancel": "internal/app TestArchiveAndCancel"}},
+    {"name": "Rename files", "tests": {
+      "crash": "",
+      "disk full": "n/a: renaming writes no content",
+      "drive missing": "",
+      "cancel": ""}},
+    {"name": "Save audio tags", "tests": {
+      "crash": "internal/fsutil TestSweepTemp",
+      "disk full": "internal/audio TestApplyLeavesOriginal",
+      "drive missing": "",
+      "cancel": "internal/audio TestApplyLeavesOriginal"}},
+    {"name": "Folder run with Delete originals", "tests": {
+      "crash": "",
+      "disk full": "",
+      "drive missing": "internal/folderrun TestFolderDisappears",
+      "cancel": "internal/folderrun TestRunCancel"}}
+  ]
+}
