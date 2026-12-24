@@ -170,8 +170,9 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	var held *os.File // nobody changes it before it goes
 	var heldErr error
 	if r.o.DeleteOriginals {
-		held, heldErr = openHeld(in)
-		defer held.Close() //nolint:errcheck // only read, and closed already before it goes; nil is fine, too
+		if held, heldErr = openHeld(in); heldErr == nil {
+			defer held.Close() //nolint:errcheck // only read, and closed already before it goes
+		}
 	}
 	before, err := os.Stat(in)
 	if err != nil {
