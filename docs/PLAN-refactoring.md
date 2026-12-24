@@ -22,7 +22,7 @@ First the missing tests, written against the unchanged code; then the functions,
 | Critical packages with 90 % coverage | 3 of 10 | 10 of 10 |
 | Coverage of the program | 76.9 % | 80.9 % |
 | Deliberate bugs noticed (level 3) | 63.3 % | 81.0 %, 1 packages missing or out of date % |
-| Tracked files | 339 | 351 |
+| Tracked files | 339 | 352 |
 | Go lines, production / tests | 33,410 / 11,744 | 33,700 / 14,111 |
 
 Coverage of each critical package and the mutants that no test noticed: [quality/REPORT.md](quality/REPORT.md).
@@ -35,7 +35,7 @@ Coverage of each critical package and the mutants that no test noticed: [quality
 
 **RF-32 (P3) Functions that did several things at once.** Evidence: 22 functions with a complexity over 20, up to 43 (`encodeID3v2`). Change: the steps have names. State that closures shared is now in a small type for the time of one operation: `id3Writer`, `targetList`, `cleaner`, `finder`, `decoder`, `signer`. In `folderrun`, the reasons to keep an original stand together in `whyKeep`. No behaviour or text changed. Acceptance: `quality guard`, the tests of each package before and after. **Done**
 
-**RF-33 (P3) `widget/tiles.go` had 505 lines.** Change: painting is in `tiles_paint.go`; moves only. TidySafe has no tiles, so there is no copy to keep in step. **Done**
+**RF-33 (P3) Two files above 500 lines:** `widget/tiles.go` (505) and, after RF-32, `audiotag/id3v2.go` (501). Change: painting is in `tiles_paint.go`, the content of the frames in `id3v2_frames.go`; moves only. TidySafe has no tiles, so there is no copy to keep in step. **Done**
 
 **RF-34 (P3) `folderrun.sameDir` did what `fsutil.SameFile` does already.** Change: removed. **Done**
 

@@ -21,8 +21,8 @@
     "internal/rename"
   ],
   "exceptions": [
-    {"name": "internal/audiotag/id3v2.go decodeFrame", "measure": "complexity", "value": 34, "reason": "One list or sequence (SPEC-refactoring section 6)"},
-    {"name": "internal/audiotag/id3v2.go decodeFrame", "measure": "lines", "value": 143, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/audiotag/id3v2_frames.go decodeFrame", "measure": "complexity", "value": 34, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/audiotag/id3v2_frames.go decodeFrame", "measure": "lines", "value": 143, "reason": "One list or sequence (SPEC-refactoring section 6)"},
     {"name": "internal/heif/parse.go file.image", "measure": "complexity", "value": 45, "reason": "One list or sequence (SPEC-refactoring section 6)"},
     {"name": "internal/heif/parse.go file.image", "measure": "lines", "value": 136, "reason": "One list or sequence (SPEC-refactoring section 6)"},
     {"name": "internal/gui/widget/tiles.go TileView.message", "measure": "complexity", "value": 61, "reason": "One list or sequence (SPEC-refactoring section 6)"},
