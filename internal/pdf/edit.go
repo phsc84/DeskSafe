@@ -17,8 +17,8 @@ import (
 // PageEdit is a page of the new file: its number in the old one, and by how
 // many degrees it is turned clockwise (0, 90, 180 or 270).
 type PageEdit struct {
-	Page   int `json:"page"`
-	Rotate int `json:"rotate,omitempty"`
+	Page   int
+	Rotate int
 }
 
 // Rearrange writes in to out containing exactly the given pages in the given
@@ -326,7 +326,7 @@ func (e *editor) trimResources(p *page, nr int) error {
 				continue
 			}
 			c := *sd
-			if err := c.Decode(); err != nil {
+			if err := c.DecodeWithLimit(maxDecoded); err != nil {
 				return err
 			}
 			content = append(append(bytes.Clone(content), '\n'), c.Content...)

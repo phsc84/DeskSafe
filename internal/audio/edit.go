@@ -21,8 +21,8 @@ const MaxPicture = 16 << 20
 
 // FieldEdit sets a field to values; no values removes it (ED-2, ED-3).
 type FieldEdit struct {
-	Name   string   `json:"name"`
-	Values []string `json:"values"`
+	Name   string
+	Values []string
 }
 
 // Edit is what Edit tags changes in one file. Everything else stays as it

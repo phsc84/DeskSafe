@@ -90,10 +90,11 @@ func Apply(ctx context.Context, path string, change Change, keepModTime bool, un
 	}
 	in.Close() // ReplaceFile needs the original closed
 	if err == nil {
-		err = fsutil.ReplaceFile(tmp, path)
+		err = fsutil.ReplaceFile(tmp, path) // removes tmp itself, if it may
+	} else {
+		os.Remove(tmp)
 	}
 	if err != nil {
-		os.Remove(tmp)
 		if undo != nil {
 			undo.drop(path)
 		}
@@ -183,9 +184,12 @@ func (c *ctxWriter) Write(b []byte) (int, error) {
 
 // describe turns system errors into the reasons of AU-10.
 func describe(err error) error {
+	var gone *fsutil.GoneError
 	switch {
 	case err == nil:
 		return nil
+	case errors.As(err, &gone):
+		return gone
 	case fsutil.InUse(err):
 		return ErrInUse
 	case fsutil.DiskFull(err):

@@ -233,11 +233,9 @@ func restore(ctx context.Context, e *undoEntry) error {
 	}
 	in.Close()
 	if err == nil {
-		err = fsutil.ReplaceFile(tmp, e.path)
+		return fsutil.ReplaceFile(tmp, e.path) // removes tmp itself, if it may
 	}
-	if err != nil {
-		os.Remove(tmp)
-	}
+	os.Remove(tmp)
 	return err
 }
 

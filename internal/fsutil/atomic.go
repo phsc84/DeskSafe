@@ -56,3 +56,14 @@ func SameFile(a, b string) bool {
 	y, err2 := os.Stat(bb)
 	return err1 == nil && err2 == nil && os.SameFile(x, y)
 }
+
+// GoneError is a replacement in which the original is gone and the new file couldn't get its name.
+type GoneError struct {
+	At  string // where the new, complete file is
+	Err error
+}
+
+func (e *GoneError) Error() string {
+	return "Windows couldn't give the new file its name; the complete file is " + e.At
+}
+func (e *GoneError) Unwrap() error { return e.Err }

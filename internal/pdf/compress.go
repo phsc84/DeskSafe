@@ -65,7 +65,7 @@ type CompressStats struct {
 // the number of pictures done and to do.
 func Compress(ctx context.Context, in, out string, level Level, progress func(done, total int)) (CompressStats, error) {
 	var st CompressStats
-	conf := newConf()
+	conf := Config()
 
 	pc, err := api.ReadContextFile(ctx, in)
 	if err != nil {
@@ -218,7 +218,7 @@ func jpegBytes(sd *types.StreamDict) ([]byte, error) {
 	}
 	tmp := *sd
 	tmp.CSComponents = 0 // force pdfcpu to stop at DCTDecode
-	if err := tmp.Decode(); err != nil {
+	if err := tmp.DecodeWithLimit(maxDecoded); err != nil {
 		return nil, err
 	}
 	return tmp.Content, nil

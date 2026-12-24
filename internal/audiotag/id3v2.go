@@ -139,7 +139,6 @@ func id3v2FooterEndingAt(rd *reader, start, end int64) (*Tag, error) {
 	if t == nil || t.Offset+t.Size != end {
 		return nil, damaged("ID3v2 footer")
 	}
-	t.Footer = true
 	return t, nil
 }
 

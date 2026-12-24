@@ -54,6 +54,14 @@ jobs:
       - name: Build (vet, test, build)
         shell: pwsh
         run: .\build.ps1
+      - name: The program starts, shows its window and ends (SPEC-gui section 9)
+        shell: pwsh
+        run: .\scripts\check-start.ps1
+      - name: staticcheck
+        shell: pwsh
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          & "$(go env GOPATH)\bin\staticcheck.exe" ./...
       - uses: actions/upload-artifact@v7
         with:
           name: DeskSafe
