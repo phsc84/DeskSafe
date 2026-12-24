@@ -91,14 +91,7 @@ func (n *native) renderNow() {
 		}
 	}
 	n.filling = true
-	caption := c.Caption
-	if caption == "" {
-		caption = c.Title
-	}
-	if caption != appName {
-		caption += " – " + appName
-	}
-	setText(n.w.hwnd, caption)
+	setText(n.w.hwnd, caption(c))
 	if i := slices.IndexFunc(n.items, func(v view.NavItem) bool { return v.ID == c.Nav && v.ID != "" }); i >= 0 {
 		n.nav.Select(i)
 	}
@@ -108,17 +101,12 @@ func (n *native) renderNow() {
 	n.filling = false
 	want := n.control(n.want)
 	if want == 0 && old.Busy && !c.Busy {
-		if h := n.control(n.back); h != 0 && win32.IsEnabled(h) && (n.focused() == n.w.hwnd || !win32.IsWindow(n.focused()) || win32.Parent(n.focused()) == n.foot.HWND()) {
-			n.setFocus(h)
-		}
-		n.back = ""
+		n.giveBack()
 	}
 	if want != 0 && win32.IsEnabled(want) {
 		n.setFocus(want)
 	}
-	if h := n.focused(); h != n.w.hwnd && h != 0 && (!win32.IsWindow(h) || !win32.IsEnabled(h)) || had != 0 && h == 0 && !n.away {
-		n.setFocus(n.w.hwnd) // its control is gone or can't be used now: the keys of the window keep working
-	}
+	n.keepFocus(had)
 	n.layout()
 	if fresh {
 		n.body.ScrollTo(n.scroll[c.Key])
@@ -130,6 +118,42 @@ func (n *native) renderNow() {
 		}
 	}
 	n.want = ""
+}
+
+// caption is the text of the title bar.
+func caption(c view.Screen) string {
+	s := c.Caption
+	if s == "" {
+		s = c.Title
+	}
+	if s != appName {
+		s += " – " + appName
+	}
+	return s
+}
+
+// giveBack returns the focus, after a job, to the control that had it before, unless the user moved it.
+func (n *native) giveBack() {
+	now := n.focused()
+	if h := n.control(n.back); h != 0 && win32.IsEnabled(h) && (now == n.w.hwnd || !win32.IsWindow(now) || win32.Parent(now) == n.foot.HWND()) {
+		n.setFocus(h)
+	}
+	n.back = ""
+}
+
+// keepFocus puts the focus on the window when its control is gone or can't be used now: the keys of the
+// window keep working. had is what had it before.
+func (n *native) keepFocus(had win32.HWND) {
+	h := n.focused()
+	if h == 0 {
+		if had != 0 && !n.away {
+			n.setFocus(n.w.hwnd)
+		}
+		return
+	}
+	if h != n.w.hwnd && (!win32.IsWindow(h) || !win32.IsEnabled(h)) {
+		n.setFocus(n.w.hwnd)
+	}
 }
 
 func (n *native) renderHead(c view.Screen) {
@@ -232,17 +256,9 @@ func (n *native) renderBody(c view.Screen, fresh bool) {
 		return
 	}
 	n.bodySig = sig
-	had, from, to, inBody := "", 0, 0, false
-	tops := map[string][2]int{}
+	var was place
 	if n.bodyB != nil && !fresh {
-		h := n.focused()
-		if had, inBody = n.bodyB.keys[h]; inBody && n.bodyB.fields[h] != nil && isText(n.bodyB.fields[h].v.Kind) {
-			from, to = win32.Selection(h)
-		}
-		for _, g := range n.bodyB.grids {
-			top, page := win32.ListTop(g.hwnd)
-			tops[g.v.ID] = [2]int{top, page}
-		}
+		was = n.bodyB.place(n.focused())
 	}
 	win32.SendMessage(n.body.HWND(), win32.WM_SETREDRAW, 0, 0)
 	n.body.Clear()
@@ -253,21 +269,41 @@ func (n *native) renderBody(c view.Screen, fresh bool) {
 	n.bodyB.blocks(n.bodySt, c.Blocks)
 	win32.SendMessage(n.body.HWND(), win32.WM_SETREDRAW, 1, 0)
 	for _, g := range n.bodyB.grids {
-		if t, ok := tops[g.v.ID]; ok && t[0] > 0 && g.v.Count > 0 {
+		if t, ok := was.tops[g.v.ID]; ok && t[0] > 0 && g.v.Count > 0 {
 			win32.ListShow(g.hwnd, min(t[0]+max(t[1]-1, 0), g.v.Count-1))
 			win32.ListShow(g.hwnd, min(t[0], g.v.Count-1))
 		}
 	}
-	switch h := n.bodyB.focus[had]; {
-	case h != 0 && inBody && win32.IsEnabled(h):
+	switch h := n.bodyB.focus[was.key]; {
+	case h != 0 && was.inBody && win32.IsEnabled(h):
 		n.setFocus(h)
 		if f := n.bodyB.fields[h]; f != nil && isText(f.v.Kind) {
-			win32.SetSelection(h, from, to)
+			win32.SetSelection(h, was.from, was.to)
 		}
-	case inBody || fresh && n.focused() != n.nav.HWND():
+	case was.inBody || fresh && n.focused() != n.nav.HWND():
 		n.focusPage()
 	}
 	win32.RedrawAll(n.body.HWND())
+}
+
+// place is where the user is on a page: it survives when the page gets new controls.
+type place struct {
+	key      string // of the control with the focus
+	inBody   bool   // it is on the page
+	from, to int    // the selection in a text field
+	tops     map[string][2]int
+}
+
+func (b *builder) place(focus win32.HWND) place {
+	p := place{tops: map[string][2]int{}}
+	if p.key, p.inBody = b.keys[focus]; p.inBody && b.fields[focus] != nil && isText(b.fields[focus].v.Kind) {
+		p.from, p.to = win32.Selection(focus)
+	}
+	for _, g := range b.grids {
+		top, page := win32.ListTop(g.hwnd)
+		p.tops[g.v.ID] = [2]int{top, page}
+	}
+	return p
 }
 
 func (n *native) layout() {
