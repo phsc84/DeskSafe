@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"io"
-	"slices"
 	"sort"
 )
 
@@ -147,48 +146,6 @@ func inflate(b []byte) ([]byte, bool) {
 		return nil, false
 	}
 	return out, true
-}
-
-// unkept names what of a JPEG's or PNG's metadata Meta doesn't have, so
-// that no output gets it (FC-5).
-func unkept(format string, b []byte) []string {
-	var lost []string
-	add := func(s string) {
-		if !slices.Contains(lost, s) {
-			lost = append(lost, s)
-		}
-	}
-	switch format {
-	case PNG:
-		pngChunks(b, func(typ string, data []byte) {
-			key, _, _ := bytes.Cut(data, []byte{0})
-			switch {
-			case typ == "iTXt" && string(key) == pngXMP:
-				if len(pngMeta(b).XMP) == 0 {
-					add("damaged XMP, not kept")
-				}
-			case (typ == "tEXt" || typ == "zTXt" || typ == "iTXt") && string(key) != "Software": // the program that wrote it
-				add("PNG text not kept")
-			}
-		})
-	case JPEG:
-		for pos := 2; ; {
-			marker, seg, next := jpegSegment(b, pos)
-			if next == 0 {
-				break
-			}
-			switch {
-			case marker == 0xFE:
-				add("JPEG comment not kept")
-			case marker == 0xED && bytes.Contains(seg, []byte("8BIM\x04\x04")):
-				add("IPTC data not kept")
-			case marker == 0xE1 && bytes.HasPrefix(seg, []byte("http://ns.adobe.com/xmp/extension/\x00")):
-				add("extended XMP not kept")
-			}
-			pos = next
-		}
-	}
-	return lost
 }
 
 // webpMeta reads the ICCP, EXIF and XMP chunks of an extended WebP.

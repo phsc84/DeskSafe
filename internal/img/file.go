@@ -3,7 +3,6 @@ package img
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -116,64 +115,7 @@ func verifyFile(path string, w, h int, src Meta) (lost []string, err error) {
 		lost = append(lost, "XMP too large, not kept") // IM-7c
 	}
 	if !bytes.Equal(src.ICC, m.ICC) {
-		lost = append(lost, "colour profile not kept")
+		lost = append(lost, noProfile)
 	}
 	return lost, nil
-}
-
-// losses names what Load leaves out of a file (FC-5): GIF, PNG and TIFF
-// files can hold more than one picture, TIFF metadata isn't carried over, and
-// of JPEG and PNG only EXIF, XMP and the colour profile.
-func losses(format string, b []byte) []string {
-	lost := unkept(format, b)
-	switch format {
-	case GIF:
-		if gifFrames(b) > 1 {
-			lost = append(lost, "only the first frame of the animation is converted")
-		}
-	case PNG:
-		if i := bytes.Index(b, []byte("acTL")); i >= 0 && i < bytes.Index(b, []byte("IDAT")) {
-			lost = append(lost, "only the first frame of the animation is converted")
-		}
-	case TIFF:
-		lost = append(lost, "TIFF metadata and further pages are not kept")
-	}
-	return lost
-}
-
-// gifFrames counts a GIF's pictures without decoding them, up to 2.
-func gifFrames(b []byte) int {
-	if len(b) < 13 {
-		return 0
-	}
-	table := func(flags byte) int { // size of a colour table
-		if flags&0x80 == 0 {
-			return 0
-		}
-		return 3 << (flags&7 + 1)
-	}
-	pos, n := 13+table(b[10]), 0
-	blocks := func() { // skip data sub-blocks
-		for pos < len(b) && b[pos] != 0 {
-			pos += int(b[pos]) + 1
-		}
-		pos++
-	}
-	for pos < len(b) && n < 2 {
-		switch b[pos] {
-		case 0x21: // extension
-			pos += 2
-			blocks()
-		case 0x2C: // picture
-			if pos+10 > len(b) || binary.LittleEndian.Uint16(b[pos+5:]) == 0 {
-				return n
-			}
-			n++
-			pos += 10 + table(b[pos+9]) + 1 // descriptor, colour table, LZW code size
-			blocks()
-		default: // trailer or damaged
-			return n
-		}
-	}
-	return n
 }
