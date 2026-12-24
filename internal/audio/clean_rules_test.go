@@ -95,10 +95,10 @@ func TestSplit(t *testing.T) {
 		if want[1] != "" {
 			m.Set("TOTALTRACKS", want[1])
 		}
-		said := 0
-		split(m, "TRACKNUMBER", "TOTALTRACKS", func(string, ...any) { said++ })
-		if m.First("TRACKNUMBER") != want[0] || m.First("TOTALTRACKS") != want[2] || said != 0 != (in != "3") {
-			t.Errorf("%q: %+v, %d changes", in, m.Fields, said)
+		c := &cleaner{m: m}
+		c.split("TRACKNUMBER", "TOTALTRACKS")
+		if m.First("TRACKNUMBER") != want[0] || m.First("TOTALTRACKS") != want[2] || (len(c.changes) > 0) != (in != "3") {
+			t.Errorf("%q: %+v, %q", in, m.Fields, c.changes)
 		}
 	}
 }

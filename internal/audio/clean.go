@@ -90,77 +90,13 @@ type Cleanup struct {
 // Clean works out what Clean up tags does to file f (CL-1 to CL-6).
 func Clean(f *audiotag.File, o CleanOptions) Cleanup {
 	m, conflicts := f.Merged()
-	var changes []string
-	note := func(format string, args ...any) { changes = append(changes, fmt.Sprintf(format, args...)) }
-
-	// CL-1: rules on every field.
-	var fields []audiotag.Field
-	for _, fl := range m.Fields {
-		values := slices.Clone(fl.Values)
-		if o.Trim {
-			for i, v := range values {
-				values[i] = strings.TrimSpace(v)
-			}
-		}
-		if o.RemoveEmpty {
-			values = slices.DeleteFunc(values, func(v string) bool { return v == "" })
-		}
-		if o.Dedupe {
-			values = dedupe(values)
-		}
-		name := fl.Name
-		if o.StandardNames {
-			name = standardName(f.Format, name)
-		}
-		if name != fl.Name {
-			note("%s renamed to %s", fl.Name, name)
-		}
-		if len(values) == 0 {
-			if o.RemoveEmpty {
-				note("%s removed (empty)", fl.Name)
-				continue
-			}
-			values = fl.Values
-		}
-		if !slices.Equal(values, fl.Values) {
-			note("%s: %s → %s", name, quote(fl.Values), quote(values))
-		}
-		// Merge fields that now have the same name.
-		if i := slices.IndexFunc(fields, func(g audiotag.Field) bool { return strings.EqualFold(g.Name, name) }); i >= 0 {
-			fields[i].Values = append(fields[i].Values, values...)
-			if o.Dedupe {
-				fields[i].Values = dedupe(fields[i].Values)
-			}
-			continue
-		}
-		fields = append(fields, audiotag.Field{Name: name, Values: values})
-	}
-	m.Fields = fields
+	c := &cleaner{f: f, o: o, m: m}
+	c.fields()
 	if o.SplitNumbers && f.Format == audiotag.FLAC {
-		split(m, audiotag.FieldTrack, audiotag.FieldTotalTracks, note)
-		split(m, audiotag.FieldDisc, audiotag.FieldTotalDiscs, note)
+		c.split(audiotag.FieldTrack, audiotag.FieldTotalTracks)
+		c.split(audiotag.FieldDisc, audiotag.FieldTotalDiscs)
 	}
-
-	// CL-2: removals.
-	for _, name := range o.RemoveFields {
-		name = strings.TrimSpace(name)
-		if name != "" && m.Get(name) != nil {
-			m.Delete(name)
-			note("%s removed", strings.ToUpper(name))
-		}
-	}
-	if o.RemovePictures && len(m.Pictures) > 0 {
-		note("%d picture(s) removed", len(m.Pictures))
-		m.Pictures = nil
-	}
-	if o.RemoveBinaryFrames {
-		n := len(m.Frames) + len(m.Items)
-		m.Frames = slices.DeleteFunc(m.Frames, binaryFrame)
-		m.Items = nil
-		if k := n - len(m.Frames); k > 0 {
-			note("%d binary frame(s) removed", k)
-		}
-	}
+	c.remove()
 
 	// CL-3, CL-4: tag types.
 	p := audiotag.Plan{Meta: m, Padding: o.Tags.Padding}
@@ -169,30 +105,115 @@ func Clean(f *audiotag.File, o CleanOptions) Cleanup {
 		p.APE = o.APE == APEWrite || o.APE == APEKeep && f.Has(audiotag.APE)
 		p.ID3v1 = o.ID3v1
 	}
-	tagChanges(f, p, conflicts, note)
+	c.tagTypes(p)
+	c.conflicts(conflicts)
 
 	// CL-5: smallest file.
-	c := Cleanup{Before: f.Padding()}
+	padding, unordered := f.Padding(), f.Format == audiotag.FLAC && !f.InOrder()
 	if o.Smallest {
 		p.Padding = audiotag.PadNone
-		if f.Padding() > 0 {
-			note("padding %s → 0", Size(f.Padding()))
+		if padding > 0 {
+			c.note("padding %s → 0", Size(padding))
 		}
-		if f.Format == audiotag.FLAC && !f.InOrder() {
-			note("metadata blocks put in order")
+		if unordered {
+			c.note("metadata blocks put in order")
 		}
 	}
-	c.Plan = p
-	c.After = int64(p.PaddingBytes(f))
-	c.Changes = changes
-	c.Changed = !f.Matches(p) || o.Smallest && (f.Padding() > 0 || f.Format == audiotag.FLAC && !f.InOrder())
-	if !c.Changed {
-		c.Changes = nil
-		c.After = c.Before
-	} else if len(c.Changes) == 0 {
-		c.Changes = []string{"tags rewritten"}
+	if f.Matches(p) && !(o.Smallest && (padding > 0 || unordered)) {
+		return Cleanup{Plan: p, Before: padding, After: padding}
 	}
-	return c
+	if len(c.changes) == 0 {
+		c.note("tags rewritten")
+	}
+	return Cleanup{Plan: p, Changed: true, Changes: c.changes, Before: padding, After: int64(p.PaddingBytes(f))}
+}
+
+// cleaner applies the rules to m, the merged tags of f, and notes what changes.
+type cleaner struct {
+	f       *audiotag.File
+	o       CleanOptions
+	m       *audiotag.Metadata
+	changes []string
+}
+
+func (c *cleaner) note(format string, args ...any) {
+	c.changes = append(c.changes, fmt.Sprintf(format, args...))
+}
+
+// fields applies the rules for every field (CL-1).
+func (c *cleaner) fields() {
+	var fields []audiotag.Field
+	for _, fl := range c.m.Fields {
+		name := fl.Name
+		if c.o.StandardNames {
+			name = standardName(c.f.Format, name)
+		}
+		if name != fl.Name {
+			c.note("%s renamed to %s", fl.Name, name)
+		}
+		values := c.values(fl.Values)
+		if len(values) == 0 {
+			if c.o.RemoveEmpty {
+				c.note("%s removed (empty)", fl.Name)
+				continue
+			}
+			values = fl.Values
+		}
+		if !slices.Equal(values, fl.Values) {
+			c.note("%s: %s → %s", name, quote(fl.Values), quote(values))
+		}
+		// Merge fields that now have the same name.
+		if i := slices.IndexFunc(fields, func(g audiotag.Field) bool { return strings.EqualFold(g.Name, name) }); i >= 0 {
+			fields[i].Values = append(fields[i].Values, values...)
+			if c.o.Dedupe {
+				fields[i].Values = dedupe(fields[i].Values)
+			}
+			continue
+		}
+		fields = append(fields, audiotag.Field{Name: name, Values: values})
+	}
+	c.m.Fields = fields
+}
+
+// values returns the values of a field as the rules want them.
+func (c *cleaner) values(old []string) []string {
+	values := slices.Clone(old)
+	if c.o.Trim {
+		for i, v := range values {
+			values[i] = strings.TrimSpace(v)
+		}
+	}
+	if c.o.RemoveEmpty {
+		values = slices.DeleteFunc(values, func(v string) bool { return v == "" })
+	}
+	if c.o.Dedupe {
+		values = dedupe(values)
+	}
+	return values
+}
+
+// remove takes out what the user doesn't want to keep (CL-2).
+func (c *cleaner) remove() {
+	m := c.m
+	for _, name := range c.o.RemoveFields {
+		name = strings.TrimSpace(name)
+		if name != "" && m.Get(name) != nil {
+			m.Delete(name)
+			c.note("%s removed", strings.ToUpper(name))
+		}
+	}
+	if c.o.RemovePictures && len(m.Pictures) > 0 {
+		c.note("%d picture(s) removed", len(m.Pictures))
+		m.Pictures = nil
+	}
+	if c.o.RemoveBinaryFrames {
+		n := len(m.Frames) + len(m.Items)
+		m.Frames = slices.DeleteFunc(m.Frames, binaryFrame)
+		m.Items = nil
+		if k := n - len(m.Frames); k > 0 {
+			c.note("%d binary frame(s) removed", k)
+		}
+	}
 }
 
 // targetVersion is the ID3v2 version a write uses (CL-4): the chosen one,
@@ -212,8 +233,9 @@ func targetVersion(f *audiotag.File, o CleanOptions) int {
 	return want
 }
 
-// tagChanges describes how the tag types change.
-func tagChanges(f *audiotag.File, p audiotag.Plan, conflicts []audiotag.Conflict, note func(string, ...any)) {
+// tagTypes notes how the tag types change.
+func (c *cleaner) tagTypes(p audiotag.Plan) {
+	f := c.f
 	var id3 []*audiotag.Tag
 	for _, t := range f.Tags {
 		if t.Kind == audiotag.ID3v2 {
@@ -221,55 +243,65 @@ func tagChanges(f *audiotag.File, p audiotag.Plan, conflicts []audiotag.Conflict
 		}
 	}
 	if len(id3) > 1 || f.Format == audiotag.FLAC && strings.Contains(strings.Join(f.Warnings, ";"), "Vorbis comment blocks") {
-		note("duplicate tags merged")
+		c.note("duplicate tags merged")
 	}
 	removed := map[audiotag.Kind]bool{}
 	for _, t := range f.Tags {
-		keep := false
-		switch {
-		case f.Format == audiotag.FLAC:
-			keep = t.Kind == audiotag.Vorbis
-		case t.Kind == audiotag.ID3v2:
-			keep = true
-			if t.Version != p.ID3v2Version && t == id3[0] {
-				note("ID3v2.%d → ID3v2.%d", t.Version, p.ID3v2Version)
+		if keeps(f.Format, p, t.Kind) {
+			if t.Kind == audiotag.ID3v2 && t == id3[0] && t.Version != p.ID3v2Version {
+				c.note("ID3v2.%d → ID3v2.%d", t.Version, p.ID3v2Version)
 			}
-		case t.Kind == audiotag.APE:
-			keep = p.APE
-		case t.Kind == audiotag.ID3v1:
-			keep = p.ID3v1
+			continue
 		}
-		if !keep && !removed[t.Kind] {
-			removed[t.Kind] = true
-			if t.Kind == audiotag.Lyrics3 {
-				note("Lyrics3 removed")
-			} else {
-				note("%s removed (fields merged)", t.Label())
-			}
+		if removed[t.Kind] {
+			continue
+		}
+		removed[t.Kind] = true
+		if t.Kind == audiotag.Lyrics3 {
+			c.note("Lyrics3 removed")
+		} else {
+			c.note("%s removed (fields merged)", t.Label())
 		}
 	}
 	if f.Format == audiotag.MP3 {
-		if p.APE && !f.Has(audiotag.APE) {
-			note("APE added")
-		}
-		if p.ID3v1 && !f.Has(audiotag.ID3v1) {
-			note("ID3v1 added")
-		}
-		if len(id3) == 0 && (len(p.Meta.Fields) > 0 || len(p.Meta.Pictures) > 0) {
-			note("ID3v2.%d added", p.ID3v2Version)
-		}
+		c.added(p, len(id3) > 0)
 	}
-	for _, c := range conflicts {
-		kept := p.Meta.Get(c.Field) // after the rules
-		dropped := make([]string, len(c.Dropped))
-		for i, v := range c.Dropped {
+}
+
+// added notes the tag types that an MP3 gets.
+func (c *cleaner) added(p audiotag.Plan, hasID3v2 bool) {
+	if p.APE && !c.f.Has(audiotag.APE) {
+		c.note("APE added")
+	}
+	if p.ID3v1 && !c.f.Has(audiotag.ID3v1) {
+		c.note("ID3v1 added")
+	}
+	if !hasID3v2 && (len(p.Meta.Fields) > 0 || len(p.Meta.Pictures) > 0) {
+		c.note("ID3v2.%d added", p.ID3v2Version)
+	}
+}
+
+// keeps reports whether a file of the format has a tag of this kind after p.
+func keeps(format audiotag.Format, p audiotag.Plan, kind audiotag.Kind) bool {
+	if format == audiotag.FLAC {
+		return kind == audiotag.Vorbis
+	}
+	return kind == audiotag.ID3v2 || kind == audiotag.APE && p.APE || kind == audiotag.ID3v1 && p.ID3v1
+}
+
+// conflicts notes the values that tags of one file didn't agree on.
+func (c *cleaner) conflicts(conflicts []audiotag.Conflict) {
+	for _, x := range conflicts {
+		kept := c.m.Get(x.Field) // after the rules
+		dropped := make([]string, len(x.Dropped))
+		for i, v := range x.Dropped {
 			dropped[i] = strings.TrimSpace(v)
 		}
 		if kept == nil || slices.Equal(kept, dropped) {
 			continue
 		}
-		note("conflict: %s %s (%s) vs %s (%s), %s kept", strings.ToUpper(c.Field), quote(kept), c.KeptIn,
-			quote(c.Dropped), c.DroppedIn, c.KeptIn)
+		c.note("conflict: %s %s (%s) vs %s (%s), %s kept", strings.ToUpper(x.Field), quote(kept), x.KeptIn,
+			quote(x.Dropped), x.DroppedIn, x.KeptIn)
 	}
 }
 
@@ -288,20 +320,20 @@ func standardName(format audiotag.Format, name string) string {
 }
 
 // split turns "3/12" in a Vorbis number field into number and total (CL-1).
-func split(m *audiotag.Metadata, nf, tf string, note func(string, ...any)) {
-	v := m.First(nf)
+func (c *cleaner) split(nf, tf string) {
+	v := c.m.First(nf)
 	n, tot, ok := strings.Cut(v, "/")
 	if !ok {
 		return
 	}
 	n, tot = strings.TrimSpace(n), strings.TrimSpace(tot)
-	m.Set(nf, n)
-	if tot != "" && m.Get(tf) == nil {
-		m.Set(tf, tot)
-		note("%s: %q → %s, %s: %s", nf, v, n, tf, tot)
+	c.m.Set(nf, n)
+	if tot != "" && c.m.Get(tf) == nil {
+		c.m.Set(tf, tot)
+		c.note("%s: %q → %s, %s: %s", nf, v, n, tf, tot)
 		return
 	}
-	note("%s: %q → %s", nf, v, n)
+	c.note("%s: %q → %s", nf, v, n)
 }
 
 // binaryFrame reports whether an ID3v2 frame holds data of other programs
