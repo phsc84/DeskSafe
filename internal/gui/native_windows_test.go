@@ -269,8 +269,7 @@ func TestPagesFit(t *testing.T) {
 		for _, dpi := range []widget.Scale{96, 144, 192} {
 			n.w.setScale(dpi)
 			for _, size := range [][2]int32{{1000, 760}, {820, 600}} {
-				r := win32.WindowRectForClient(win32.Rect{Right: dpi.Px(size[0]), Bottom: dpi.Px(size[1])}, frameStyle, frameEx, uint32(dpi))
-				win32.SetWindowPos(n.w.hwnd, win32.Rect{Right: r.Width(), Bottom: r.Height()})
+				resize(t, n.w, dpi, size[0], size[1])
 				n.layout()
 				where := fmt.Sprint(page, "-", int(dpi)*100/96, "-", size[0])
 				checkLayout(t, n, where)
@@ -426,9 +425,10 @@ func TestPlaceAndClose(t *testing.T) {
 	n, s := newTest(t)
 	var got []Place
 	n.opt.SavePlace = func(p Place) { got = append(got, p) }
-	win32.SetWindowPos(n.w.hwnd, win32.Rect{Left: 30, Top: 40, Right: 1030, Bottom: 740})
+	width, height := n.w.theme.Scale.Px(1000), n.w.theme.Scale.Px(700)
+	win32.SetWindowPos(n.w.hwnd, win32.Rect{Left: 30, Top: 40, Right: 30 + width, Bottom: 40 + height})
 	n.savePlace()
-	if len(got) != 1 || got[0].Width != 1000 || got[0].Height != 700 || got[0].Maximized {
+	if len(got) != 1 || got[0].Width != int(width) || got[0].Height != int(height) || got[0].Maximized {
 		t.Fatalf("%+v", got)
 	}
 	n.opt.Place = &Place{X: 90000, Y: 90000, Width: 900, Height: 700}

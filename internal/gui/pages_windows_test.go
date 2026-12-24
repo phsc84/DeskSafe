@@ -126,19 +126,27 @@ func listed(n int) func(view.Screen) bool {
 	}
 }
 
+type size struct {
+	dpi  widget.Scale
+	w, h int32
+}
+
+var (
+	allSizes = []size{{96, 1000, 760}, {96, 820, 600}, {144, 1000, 760}, {144, 820, 600}, {192, 820, 600}}
+	fewSizes = []size{{96, 1000, 760}, {192, 820, 600}}
+)
+
 // fits checks the page at every scale and in a large and a small window.
-func (p *pageTest) fits(where string) {
+func (p *pageTest) fits(where string) { p.t.Helper(); p.fitsAt(where, allSizes) }
+
+func (p *pageTest) fitsAt(where string, sizes []size) {
 	p.t.Helper()
 	if g, ok := view.BlockOf[view.Tiles](p.a.Screen(), "tiles"); ok && g.Count > 0 {
 		p.until(p.t, "the first thumbnail", func() bool { return p.pics.get(g.Tile(0).Key).Shown() })
 	}
-	for _, c := range []struct {
-		dpi  widget.Scale
-		w, h int32
-	}{{96, 1000, 760}, {96, 820, 600}, {144, 1000, 760}, {144, 820, 600}, {192, 820, 600}} {
+	for _, c := range sizes {
 		p.w.setScale(c.dpi)
-		r := win32.WindowRectForClient(win32.Rect{Right: c.dpi.Px(c.w), Bottom: c.dpi.Px(c.h)}, frameStyle, frameEx, uint32(c.dpi))
-		win32.SetWindowPos(p.w.hwnd, win32.Rect{Right: r.Width(), Bottom: r.Height()})
+		resize(p.t, p.w, c.dpi, c.w, c.h)
 		p.layout()
 		at := fmt.Sprint(where, "-", int(c.dpi)*100/96, "-", c.w)
 		checkLayout(p.t, p.native, at)
@@ -166,7 +174,7 @@ func TestEmptyPagesFit(t *testing.T) {
 	for _, i := range p.a.Nav() {
 		if i.ID != "" {
 			p.open(i.ID)
-			p.fits(i.ID + "-empty")
+			p.fitsAt(i.ID+"-empty", fewSizes) // the filled pages are looked at in every size
 		}
 	}
 }
