@@ -134,107 +134,113 @@ func (m *File) Bytes() []byte {
 		brand = "heic"
 	}
 	ftyp := Box("ftyp", []byte(brand), u32(0), []byte("mif1"), []byte(brand))
-
-	build := func(base uint32) []byte {
-		var iinf []byte
-		for _, it := range m.Items {
-			infe := append(FullBox(2, 0), u16(uint16(it.ID))...)
-			infe = append(infe, u16(0)...)
-			infe = append(infe, it.Typ...)
-			infe = append(infe, 0)
-			if it.ContentType != "" {
-				infe = append(infe, it.ContentType...)
-				infe = append(infe, 0)
-			}
-			iinf = append(iinf, Box("infe", infe)...)
-		}
-		iinfBox := Box("iinf", FullBox(0, 0), u16(uint16(len(m.Items))), iinf)
-
-		v := uint8(m.Iloc)
-		iloc := FullBox(v, 0)
-		iloc = append(iloc, 0x44, 0x00) // 4-byte offsets and lengths, no base, no index
-		if v < 2 {
-			iloc = append(iloc, u16(uint16(len(m.Items)))...)
-		} else {
-			iloc = append(iloc, u32(uint32(len(m.Items)))...)
-		}
-		var payload []byte
-		for _, it := range m.Items {
-			if v < 2 {
-				iloc = append(iloc, u16(uint16(it.ID))...)
-			} else {
-				iloc = append(iloc, u32(it.ID)...)
-			}
-			method := uint16(0)
-			off := base + uint32(len(payload))
-			if m.Idat {
-				method, off = 1, uint32(len(payload))
-			}
-			if v >= 1 {
-				iloc = append(iloc, u16(method)...)
-			}
-			iloc = append(iloc, u16(0)...) // data reference
-			iloc = append(iloc, u16(1)...)
-			iloc = append(iloc, u32(off)...)
-			iloc = append(iloc, u32(uint32(len(it.Data)))...)
-			payload = append(payload, it.Data...)
-		}
-
-		var iref []byte
-		for _, r := range m.Refs {
-			x := append(u16(uint16(r.From)), u16(uint16(len(r.To)))...)
-			for _, t := range r.To {
-				x = append(x, u16(uint16(t))...)
-			}
-			iref = append(iref, Box(r.Typ, x)...)
-		}
-
-		var ipco []byte
-		for _, p := range m.Props {
-			ipco = append(ipco, p.Box...)
-		}
-		ipma := append(FullBox(0, 0), u32(uint32(len(m.Items)))...)
-		for _, it := range m.Items {
-			ipma = append(ipma, u16(uint16(it.ID))...)
-			ipma = append(ipma, byte(len(it.Props)))
-			for _, p := range it.Props {
-				x := byte(p)
-				if p < 0 {
-					x = byte(-p) | 0x80
-				}
-				ipma = append(ipma, x)
-			}
-		}
-
-		parts := [][]byte{
-			FullBox(0, 0),
-			Box("hdlr", FullBox(0, 0), u32(0), []byte("pict"), make([]byte, 12), []byte{0}),
-			Box("pitm", FullBox(0, 0), u16(uint16(m.Primary))),
-			iinfBox,
-			Box("iloc", iloc),
-		}
-		if len(iref) > 0 {
-			parts = append(parts, Box("iref", FullBox(0, 0), iref))
-		}
-		parts = append(parts, Box("iprp", Box("ipco", ipco), Box("ipma", ipma)))
-		if m.Idat {
-			parts = append(parts, Box("idat", payload))
-		}
-		meta := Box("meta", parts...)
-		if !m.Idat {
-			meta = append(meta, Box("mdat", payload)...)
-		}
-		return meta
-	}
-
-	first := build(0)
+	first := m.meta(0)
 	// Offsets don't change the size, so the second pass is exact. The
 	// mdat payload starts after ftyp, meta and the mdat header.
 	metaLen := len(first) - (8 + payloadLen(m))
 	if m.Idat {
 		metaLen = len(first)
 	}
-	return append(ftyp, build(uint32(len(ftyp)+metaLen+8))...)
+	return append(ftyp, m.meta(uint32(len(ftyp)+metaLen+8))...)
+}
+
+// meta returns the meta box and, unless the data is in idat, the mdat box, whose payload is at base in the file.
+func (m *File) meta(base uint32) []byte {
+	iloc, payload := m.iloc(base)
+	parts := [][]byte{
+		FullBox(0, 0),
+		Box("hdlr", FullBox(0, 0), u32(0), []byte("pict"), make([]byte, 12), []byte{0}),
+		Box("pitm", FullBox(0, 0), u16(uint16(m.Primary))),
+		m.iinf(),
+		iloc,
+	}
+	if len(m.Refs) > 0 {
+		parts = append(parts, m.iref())
+	}
+	parts = append(parts, m.iprp())
+	if m.Idat {
+		return Box("meta", append(parts, Box("idat", payload))...)
+	}
+	return append(Box("meta", parts...), Box("mdat", payload)...)
+}
+
+// iinf lists the items with their types.
+func (m *File) iinf() []byte {
+	var list []byte
+	for _, it := range m.Items {
+		infe := append(FullBox(2, 0), u16(uint16(it.ID))...)
+		infe = append(infe, u16(0)...)
+		infe = append(infe, it.Typ...)
+		infe = append(infe, 0)
+		if it.ContentType != "" {
+			infe = append(infe, it.ContentType...)
+			infe = append(infe, 0)
+		}
+		list = append(list, Box("infe", infe)...)
+	}
+	return Box("iinf", FullBox(0, 0), u16(uint16(len(m.Items))), list)
+}
+
+// iloc says where the data of the items is, and returns the data.
+func (m *File) iloc(base uint32) (box, payload []byte) {
+	v := uint8(m.Iloc)
+	id := func(n uint32) []byte {
+		if v < 2 {
+			return u16(uint16(n))
+		}
+		return u32(n)
+	}
+	b := append(FullBox(v, 0), 0x44, 0x00) // 4-byte offsets and lengths, no base, no index
+	b = append(b, id(uint32(len(m.Items)))...)
+	for _, it := range m.Items {
+		b = append(b, id(it.ID)...)
+		method, off := uint16(0), base+uint32(len(payload))
+		if m.Idat {
+			method, off = 1, uint32(len(payload))
+		}
+		if v >= 1 {
+			b = append(b, u16(method)...)
+		}
+		b = append(b, u16(0)...) // data reference
+		b = append(b, u16(1)...)
+		b = append(b, u32(off)...)
+		b = append(b, u32(uint32(len(it.Data)))...)
+		payload = append(payload, it.Data...)
+	}
+	return Box("iloc", b), payload
+}
+
+func (m *File) iref() []byte {
+	var list []byte
+	for _, r := range m.Refs {
+		x := append(u16(uint16(r.From)), u16(uint16(len(r.To)))...)
+		for _, t := range r.To {
+			x = append(x, u16(uint16(t))...)
+		}
+		list = append(list, Box(r.Typ, x)...)
+	}
+	return Box("iref", FullBox(0, 0), list)
+}
+
+// iprp has the properties and which item has which.
+func (m *File) iprp() []byte {
+	var ipco []byte
+	for _, p := range m.Props {
+		ipco = append(ipco, p.Box...)
+	}
+	ipma := append(FullBox(0, 0), u32(uint32(len(m.Items)))...)
+	for _, it := range m.Items {
+		ipma = append(ipma, u16(uint16(it.ID))...)
+		ipma = append(ipma, byte(len(it.Props)))
+		for _, p := range it.Props {
+			x := byte(p)
+			if p < 0 {
+				x = byte(-p) | 0x80
+			}
+			ipma = append(ipma, x)
+		}
+	}
+	return Box("iprp", Box("ipco", ipco), Box("ipma", ipma))
 }
 
 func payloadLen(m *File) int {

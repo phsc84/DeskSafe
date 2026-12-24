@@ -25,52 +25,53 @@ var (
 // jpegMeta reads APP1 (Exif, XMP) and APP2 (ICC, possibly in chunks).
 func jpegMeta(b []byte) Meta {
 	var m Meta
-	type chunk struct {
-		seq  int
-		data []byte
-	}
-	var icc []chunk
 	if len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 {
 		return m
 	}
-	for pos := 2; pos+4 <= len(b); {
-		if b[pos] != 0xFF {
+	var icc [][]byte // beginning with the number of the chunk
+	for pos := 2; ; {
+		marker, seg, next := jpegSegment(b, pos)
+		if next == 0 {
 			break
 		}
-		marker := b[pos+1]
-		if marker == 0xFF { // a fill byte
-			pos++
-			continue
-		}
-		if marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0x01 { // markers without a segment
-			pos += 2
-			continue
-		}
-		if marker == 0xDA || marker == 0xD9 { // start of scan: metadata comes before
-			break
-		}
-		n := int(binary.BigEndian.Uint16(b[pos+2:]))
-		if n < 2 || pos+2+n > len(b) {
-			break
-		}
-		seg := b[pos+4 : pos+2+n]
 		switch {
 		case marker == 0xE1 && bytes.HasPrefix(seg, exifHeader) && m.Exif == nil:
 			m.Exif = Exif(bytes.Clone(seg[len(exifHeader):]))
 		case marker == 0xE1 && bytes.HasPrefix(seg, xmpHeader) && m.XMP == nil:
 			m.XMP = bytes.Clone(seg[len(xmpHeader):])
 		case marker == 0xE2 && bytes.HasPrefix(seg, iccHeader) && len(seg) > len(iccHeader)+2:
-			icc = append(icc, chunk{int(seg[len(iccHeader)]), seg[len(iccHeader)+2:]})
+			icc = append(icc, seg[len(iccHeader):])
 		}
-		pos += 2 + n
+		pos = next
 	}
-	if len(icc) > 0 {
-		sort.Slice(icc, func(i, j int) bool { return icc[i].seq < icc[j].seq })
-		for _, c := range icc {
-			m.ICC = append(m.ICC, c.data...)
-		}
+	sort.SliceStable(icc, func(i, j int) bool { return icc[i][0] < icc[j][0] })
+	for _, c := range icc {
+		m.ICC = append(m.ICC, c[2:]...) // the number and how many there are
 	}
 	return m
+}
+
+// jpegSegment reads the next segment of a JPEG from pos on. next is where to go on; 0 at the start of the
+// scan, which comes after all metadata, and where the file is damaged.
+func jpegSegment(b []byte, pos int) (marker byte, data []byte, next int) {
+	for pos+4 <= len(b) && b[pos] == 0xFF {
+		marker = b[pos+1]
+		switch {
+		case marker == 0xFF: // a fill byte
+			pos++
+		case marker == 0xD8 || marker >= 0xD0 && marker <= 0xD7 || marker == 0x01: // no segment
+			pos += 2
+		case marker == 0xDA || marker == 0xD9: // scan, end
+			return 0, nil, 0
+		default:
+			n := int(binary.BigEndian.Uint16(b[pos+2:]))
+			if n < 2 || pos+2+n > len(b) {
+				return 0, nil, 0
+			}
+			return marker, b[pos+4 : pos+2+n], pos + 2 + n
+		}
+	}
+	return 0, nil, 0
 }
 
 // pngMeta reads iCCP, eXIf and iTXt (XML:com.adobe.xmp).

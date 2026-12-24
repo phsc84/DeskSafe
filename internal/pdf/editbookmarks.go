@@ -212,6 +212,20 @@ func (e *editor) outline(self types.IndirectRef, d types.Dict, seen map[int]bool
 		}
 		refs, items = append(refs, ref), append(items, it)
 	}
+	chain(self, d, refs, items)
+	switch c := d.IntEntry("Count"); {
+	case len(refs) == 0:
+		delete(d, "Count")
+	case c != nil && *c < 0:
+		d["Count"] = types.Integer(-visible)
+	case c != nil || depth == 0:
+		d["Count"] = types.Integer(visible)
+	}
+	return len(refs), visible, nil
+}
+
+// chain makes items the children of d: each names its neighbours, and d the first and the last.
+func chain(self types.IndirectRef, d types.Dict, refs []types.IndirectRef, items []types.Dict) {
 	link := func(d types.Dict, key string, i int) {
 		if i < 0 || i >= len(refs) {
 			delete(d, key)
@@ -224,21 +238,8 @@ func (e *editor) outline(self types.IndirectRef, d types.Dict, seen map[int]bool
 		link(it, "Prev", i-1)
 		link(it, "Next", i+1)
 	}
-	if len(refs) == 0 {
-		delete(d, "First")
-		delete(d, "Last")
-		delete(d, "Count")
-		return 0, 0, nil
-	}
 	link(d, "First", 0)
 	link(d, "Last", len(refs)-1)
-	switch c := d.IntEntry("Count"); {
-	case c != nil && *c < 0:
-		d["Count"] = types.Integer(-visible)
-	case c != nil || depth == 0:
-		d["Count"] = types.Integer(visible)
-	}
-	return len(refs), visible, nil
 }
 
 // form removes the fields that were only on deleted pages, with their values.
