@@ -83,7 +83,7 @@ func Compress(ctx context.Context, in, out string, level Level, progress func(do
 		}
 	}
 
-	if err := api.OptimizeContext(ctx, pc); err != nil {
+	if err := optimizeContext(ctx, pc); err != nil {
 		return st, err
 	}
 	return st, api.WriteContextFile(ctx, pc, out)

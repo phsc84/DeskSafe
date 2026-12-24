@@ -95,6 +95,7 @@
 - [ ] Photos are upright, also front camera, rotated and edited ones.
 - [ ] Colours look like in the Windows Photos app.
 - [ ] Explorer (Properties → Details) and Photos show date, camera and place. With *Remove location (GPS)* the place is gone, the rest stays.
+- [ ] No row says that a file is damaged, not kept or has other data that isn't kept, for photos that look right in the Photos app (IM-4c, FC-5). Else send Claude the row's text and the photo's model of phone.
 - [ ] Converting a 12 MP photo feels fast enough (target: about 1 s).
 
 ## 3. Archive (PDF/A)

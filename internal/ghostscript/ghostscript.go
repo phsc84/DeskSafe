@@ -5,6 +5,7 @@ package ghostscript
 
 import (
 	"context"
+	"io"
 
 	"github.com/phsc84/desksafe/internal/wasmrt"
 	module "github.com/phsc84/desksafe/third_party/ghostscript"
@@ -31,13 +32,19 @@ type Job struct {
 	Dir      string   // private work folder, the only one it can reach (TP-9)
 	ReadOnly map[string]string
 	Closed   func(name string)
+	// Said gets what Ghostscript says while it works; without it, it only says what stops it.
+	Said io.Writer
 }
 
 // Run runs Ghostscript in a fresh instance, as a sandboxed batch job.
 func Run(ctx context.Context, j Job) error {
+	args := []string{"gs", "-dSAFER", "-dBATCH", "-dNOPAUSE", "--permit-file-read=/work/"}
+	if j.Said == nil {
+		args = append(args, "-dQUIET")
+	}
 	return gs.Run(ctx, wasmrt.Command{
-		Args:    append([]string{"gs", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dQUIET", "--permit-file-read=/work/"}, j.Args...),
+		Args:    append(args, j.Args...),
 		Env:     map[string]string{"TMPDIR": "/work"},
-		HostDir: j.Dir, GuestDir: "/work", ReadOnly: j.ReadOnly, Closed: j.Closed,
+		HostDir: j.Dir, GuestDir: "/work", ReadOnly: j.ReadOnly, Closed: j.Closed, Stdout: j.Said, Stderr: j.Said,
 	})
 }

@@ -150,13 +150,30 @@ func decode(f string, b []byte) (image.Image, error) {
 	case GIF:
 		return gif.Decode(r)
 	case BMP:
-		return bmp.Decode(r)
+		im, err := bmp.Decode(r)
+		if n, ok := im.(*image.NRGBA); ok {
+			showUnused(n)
+		}
+		return im, err
 	case TIFF:
 		return tiff.Decode(r)
 	case WebP:
 		return webp.Decode(r)
 	}
 	return nil, ErrUnknownFormat
+}
+
+// showUnused makes a picture opaque that would be invisible as a whole: many programs write zeros where a BMP
+// can have transparency and mean nothing by it. Browsers do the same (SF-57).
+func showUnused(n *image.NRGBA) {
+	for i := 3; i < len(n.Pix); i += 4 {
+		if n.Pix[i] != 0 {
+			return
+		}
+	}
+	for i := 3; i < len(n.Pix); i += 4 {
+		n.Pix[i] = 0xFF
+	}
 }
 
 // orientationOf is the EXIF orientation of every format but HEIC (IM-5). WebP and PNG have one, too, when a

@@ -193,8 +193,7 @@ func newFile(path string) File {
 // there (SPEC-preview VU-3), and what a new file made from it can't keep.
 type PDF struct {
 	File
-	Pages                     []pdf.Size
-	Protected, Signed, Tagged bool
+	pdf.Info
 }
 
 // OpenPDF reads what is shown of a PDF. What is wrong with it is in Error.
@@ -202,7 +201,7 @@ func (c *Core) OpenPDF(ctx context.Context, path string) *PDF {
 	f := &PDF{File: newFile(path)}
 	err := guard.Call(func() error {
 		info, err := c.pdf.Open(ctx, path)
-		f.Pages, f.Protected, f.Signed, f.Tagged = info.Pages, info.Protected, info.Signed, info.Tagged
+		f.Info = info
 		return err
 	})
 	if err != nil {

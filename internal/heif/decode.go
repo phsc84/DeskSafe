@@ -14,7 +14,7 @@ import (
 
 // abiVersion is the libde265 shim interface this package speaks
 // (wazero-libde265 shim/de265_shim.h).
-const abiVersion = 2
+const abiVersion = 3
 
 const (
 	frameSize = 76 // ds_frame: 19 x int32
@@ -40,7 +40,8 @@ func NewDecoder(wasm []byte) *Decoder {
 
 // Decode decodes the image to 8-bit RGB with the transforms applied
 // (IM-4, IM-4b, IM-5). The ICC profile is not applied; it travels with the
-// pixels (IM-6).
+// pixels (IM-6). What of a damaged picture can be decoded is returned, and
+// im.Damaged is set (SF-56).
 func (d *Decoder) Decode(ctx context.Context, im *Image) (*image.RGBA, error) {
 	mod, err := d.mod.Instantiate(ctx)
 	if err != nil {
@@ -67,6 +68,7 @@ func (d *Decoder) Decode(ctx context.Context, im *Image) (*image.RGBA, error) {
 		if fr.w[0] < im.TileW || fr.h[0] < im.TileH {
 			return nil, invalid("tile %d decodes to %dx%d, expected %dx%d", i+1, fr.w[0], fr.h[0], im.TileW, im.TileH)
 		}
+		im.Damaged = im.Damaged || fr.damaged
 		x0, y0 := (i%im.Cols)*im.TileW, (i/im.Cols)*im.TileH
 		toRGB(canvas, x0, y0, im.TileW, im.TileH, fr, colourFor(im.NCLX, fr))
 	}
@@ -106,6 +108,7 @@ type frame struct {
 	fullRange, matrix  int
 	primaries, transfr int
 	planes             [3][]byte
+	damaged            bool // a part of the picture is wrong or missing
 }
 
 func (s *shim) decode(in []byte) (*frame, error) {
@@ -139,7 +142,7 @@ func (s *shim) decode(in []byte) (*frame, error) {
 		return nil, invalid("%s", msg)
 	}
 	defer s.call("ds_frame_free", uint64(fp)) //nolint:errcheck
-	fr := &frame{bits: v(9), chroma: v(10), fullRange: v(15), matrix: v(16), primaries: v(17), transfr: v(18)}
+	fr := &frame{bits: v(9), chroma: v(10), damaged: v(14) != 0, fullRange: v(15), matrix: v(16), primaries: v(17), transfr: v(18)}
 	planes := 3
 	if fr.chroma == 0 {
 		planes = 1

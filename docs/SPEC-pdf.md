@@ -34,7 +34,15 @@ asks for it (`optimize`).
   the catalog) are replaced by the place they stand for, as two files can have the
   same name (SF-42). Attachments with the same name all stay (SF-48). The lists of
   layers (`OCProperties`) are joined so that each layer is shown or hidden as in
-  its own file (SF-43).
+  its own file (SF-43). When equal things are stored once, two layers with the
+  same name still count as different (SF-51).
+  What was said of the first file isn't true of all pages, so it goes: the
+  description (XMP, with the mark as PDF/A, SF-50), the tags for screen readers
+  and the page labels (SF-53). Fields of a second form with a name that the first
+  one has get another name. Its scripts would still use the old one and calculate
+  with the fields of the first, so scripts that name fields go from the second
+  form on, also when the first document has no such field; the values stay as they
+  are (SF-52). The info line names what goes (SPEC-gui MG-6).
 - `Rearrange(in, out, pages)` – exactly the given pages (`{page, rotate}`) in
   the given order; each at most once, at least one. Covers sorting, deleting,
   turning and extracting. Section "Page editing".
@@ -49,7 +57,8 @@ asks for it (`optimize`).
      colours then) are decoded, box-filter downscaled to the level's max
      dimension, re-encoded (parallel, one worker per CPU) and replaced only if
      smaller. Filter chain becomes plain `DCTDecode`.
-  3. pdfcpu optimise (dedupe resources, drop unused objects, object/xref streams).
+  3. pdfcpu optimise (dedupe resources, drop unused objects, object/xref streams);
+     layers with the same name stay apart (SF-51).
 - `PageCount(in)`.
 
 ## Page editing

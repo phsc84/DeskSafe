@@ -101,11 +101,11 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | Upstream | `ghostpdl-10.08.1` | `v1.1.3` |
 | Patches | 0 (`build/wasi-stubs.c`: `popen`/`pclose` fail cleanly, counter-based `mktemp`; `build/arch-wasm32.h` replaces `genarch`) | 1: `0001-remove-unused-signal-include.patch` (unused `<signal.h>` in `motion.cc` and `slice.cc`). Upstream: none found (checked 2026-12-10: no issue or PR in strukturag/libde265; the includes are still in `master` at `4fb298e`). Kept as DeskSafe's own patch; no upstream PR is opened (decision 12). Patch header in the TP-1a form since wazero-libde265#5 (2026-12-10) |
 | Exception handling | yes (setjmp/longjmp); `exnref` pattern safe for #2522 (TP-8a); checked in CI on every build since wazero-ghostscript#6 (TP-8b: `test/exnref`, wasm-tools 1.264.0; 8 sites) | no |
-| Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`, ABI 2) |
+| Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`, ABI 3) |
 | Reproducible | yes, same SHA-256 locally, in CI and in the release | yes, same SHA-256 locally, in CI and in the release |
-| Verified in wazero v1.12.0 | PDF → PDF/A-2b; veraPDF 1.28.2 PASS; second run in a fresh instance; cancel; refusal without exception handling; in DeskSafe's tests on Linux and Windows | 8- and 10-bit tiles bit-exact with FFmpeg; malformed input rejected; instantiated in DeskSafe's `wasmrt` test |
+| Verified in wazero v1.12.0 | PDF → PDF/A-2b; veraPDF 1.28.2 PASS; second run in a fresh instance; cancel; refusal without exception handling; in DeskSafe's tests on Linux and Windows | 8- and 10-bit tiles bit-exact with FFmpeg; malformed input rejected; damaged tiles reported; instantiated in DeskSafe's `wasmrt` test |
 | Speed (GitHub runner, wazero) | 6-page sample PDF about 3.4–4.0 s (Node/V8: 0.5 s) | about 11 ms per 512×512 tile, so about 0.5 s per 12 MP photo; DeskSafe runs it uninterruptible (SPEC-images IPERF-3) |
-| Release | `v0.1.0` (SHA-256 `f1d3affd…`); `v0.2.0` with `ppmraw` (2026-12-14); `v0.3.0` with Ghostscript 10.08.1 (SHA-256 `3fe18062…`, 2026-12-24) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`) |
+| Release | `v0.1.0` (SHA-256 `f1d3affd…`); `v0.2.0` with `ppmraw` (2026-12-14); `v0.3.0` with Ghostscript 10.08.1 (SHA-256 `3fe18062…`, 2026-12-24) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`); `v0.3.0` with ABI 3, which reports damaged tiles (SHA-256 `f66060a1…`, 2026-12-25) |
 | In DeskSafe | `third_party/ghostscript`, run by `internal/ghostscript` for `internal/pdfa` and `internal/preview` | `third_party/libde265`, used by `internal/heif` |
 
 ### Audio forks (2026-12-20)

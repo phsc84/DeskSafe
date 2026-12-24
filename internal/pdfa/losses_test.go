@@ -18,13 +18,18 @@ import (
 // withAnnotations writes a PDF of one page with these annotations; more is for its catalog.
 func withAnnotations(t *testing.T, more string, annotations ...string) string {
 	t.Helper()
-	objs := []string{
-		"<</Type/Catalog/Pages 2 0 R" + more + ">>",
+	return withObjects(t,
+		"<</Type/Catalog/Pages 2 0 R"+more+">>",
 		"<</Type/Pages/Count 1/Kids[3 0 R]>>",
-		"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots[" + strings.Join(annotations, "") + "]>>",
+		"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots["+strings.Join(annotations, "")+"]>>",
 		"<</Type/StructTreeRoot/K[5 0 R]>>",
 		"<</Type/StructElem/S/P/P 4 0 R/Pg 3 0 R/K 0>>",
-	}
+	)
+}
+
+// withObjects writes a PDF with these objects, the first of which is the catalog.
+func withObjects(t *testing.T, objs ...string) string {
+	t.Helper()
 	var b bytes.Buffer
 	b.WriteString("%PDF-1.7\n")
 	xref := fmt.Sprintf("xref\n0 %d\n0000000000 65535 f \n", len(objs)+1)
@@ -105,5 +110,94 @@ func TestGhostscriptKeepsTheOthers(t *testing.T) {
 	slices.Sort(kinds)
 	if !slices.Equal(kinds, []string{"Link", "Text", "Text"}) {
 		t.Errorf("the output has %q", kinds)
+	}
+}
+
+// stream is the source of a stream.
+func stream(dict, data string) string {
+	return fmt.Sprintf("<<%s/Length %d>>stream\n%s\nendstream", dict, len(data), data)
+}
+
+// page writes a PDF of one page with this content; x is a picture that it can draw as X.
+func page(t *testing.T, content, x string) string {
+	t.Helper()
+	return withObjects(t, "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+		"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Resources<</XObject<</X 5 0 R>>>>>>", content, x)
+}
+
+// TestDamagedContentNamed: Ghostscript leaves out what it can't read and goes on; the result must say so, which
+// also keeps the original in a folder run (SF-55).
+func TestDamagedContentNamed(t *testing.T) {
+	const picture = "/Type/XObject/Subtype/Image/Width 10/Height 10/BitsPerComponent 8/ColorSpace/DeviceGray"
+	draw := stream("", "q 50 0 0 50 0 0 cm /X Do Q")
+	for name, c := range map[string]struct {
+		file   string
+		failed int
+	}{
+		"good":            {page(t, draw, stream(picture, strings.Repeat("x", 100))), 0},
+		"page":            {page(t, stream("/Filter/FlateDecode", "damaged"), "null"), 1},
+		"picture":         {page(t, draw, stream(picture+"/Filter/FlateDecode", "damaged")), 1},
+		"photo":           {page(t, draw, stream(picture+"/Filter/DCTDecode", "damaged")), 1},
+		"picture cut off": {page(t, draw, stream(picture, "xxx")), 1},
+	} {
+		r, err := Convert(t.Context(), c.file, filepath.Join(t.TempDir(), "out.pdf"), t.TempDir())
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if len(r.Failed) != c.failed {
+			t.Errorf("%s: %q", name, r.Failed)
+		}
+	}
+}
+
+// TestWhatGhostscriptSays: only what is known to be harmless doesn't count.
+func TestWhatGhostscriptSays(t *testing.T) {
+	const errors, warnings = "The following errors were encountered at least once while processing this file:\n",
+		"The following warnings were encountered at least once while processing this file:\n"
+	const end = "\n   **** This file had errors that were repaired or ignored.\n   **** Please notify the author\n"
+	for text, want := range map[string]bool{
+		"Processing pages 1 through 5.\nPage 1\n":                                                    false,
+		errors + "\tcircular reference to indirect object\n" + end:                                   false,
+		errors + "\tcircular reference to indirect object\n\terror reading a stream\n" + end:         true,
+		warnings + "\tgarbage left on stack\n\n" + errors + "\terror executing PDF token\n" + end:    true,
+		warnings + "\tgarbage left on stack\r\n\r\n" + errors + "\tobject lacks an endobj\r\n" + end: false,
+		errors + "\t\n" + end: true, // it has no words for some
+		end:                   true,
+		"   **** Error: Page drawing error occurred.\n               Output may be incorrect.\n":                                    true,
+		"Requested glyph not present in source font,\n not permitted in PDF/A or PDF/X, glyph will not be present in output file\n": true,
+	} {
+		if got := (&said{b: []byte(text)}).incomplete(); got != want {
+			t.Errorf("%q: %v", text, got)
+		}
+	}
+}
+
+// TestEndOfOutput: what Ghostscript says last is kept, however much it says.
+func TestEndOfOutput(t *testing.T) {
+	e := &said{}
+	for range 50_000 {
+		if n, err := e.Write([]byte("Page 1\n")); n != 7 || err != nil {
+			t.Fatal(n, err)
+		}
+	}
+	fmt.Fprint(e, "last")
+	if !bytes.HasSuffix(e.b, []byte("Page 1\nlast")) || len(e.b) > 128<<10+4 {
+		t.Errorf("%d bytes, %q", len(e.b), e.b[len(e.b)-20:])
+	}
+}
+
+// TestClaimOfAnother: a picture that says it comes from a PDF/A file doesn't make the document one (SF-54).
+func TestClaimOfAnother(t *testing.T) {
+	xmp := stream("/Type/Metadata/Subtype/XML", `<rdf:Description pdfaid:part="2" pdfaid:conformance="B"/>`)
+	picture := stream("/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray/Metadata 4 0 R", "x")
+	for catalog, want := range map[string]bool{"": false, "/Metadata 4 0 R": true} {
+		a, err := Analyze(t.Context(), withObjects(t, "<</Type/Catalog/Pages 2 0 R"+catalog+">>", "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+			"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Resources<</XObject<</X 5 0 R>>>>>>", xmp, picture))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (a.PDFA != nil) != want {
+			t.Errorf("%q: %v", catalog, a.PDFA)
+		}
 	}
 }

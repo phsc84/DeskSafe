@@ -173,25 +173,19 @@ func read(ctx context.Context, path string) (*facts, error) {
 		if d, err := pc.DereferenceDict(root["StructTreeRoot"]); err == nil && d["K"] != nil {
 			f.tagged = true
 		}
+		// Only what the document says of itself: a picture or a page from another file can say it, too (SF-54).
+		if sd, _, err := pc.DereferenceStreamDict(root["Metadata"]); err == nil && sd != nil && sd.DecodeWithLimit(maxMetadata) == nil {
+			f.claim = parseClaim(sd.Content)
+		}
 	}
 	for _, e := range pc.XRefTable.Table {
 		if e == nil || e.Free || e.Object == nil {
 			continue
 		}
 		walk(e.Object, f, 0)
-		if sd, ok := e.Object.(types.StreamDict); ok && f.claim == nil {
-			f.claim = claimIn(&sd)
-		}
+
 	}
 	return f, nil
-}
-
-// claimIn returns what a stream says about PDF/A, nil when it isn't metadata.
-func claimIn(sd *types.StreamDict) *Claim {
-	if t := sd.Dict.Type(); t == nil || *t != "Metadata" || sd.DecodeWithLimit(maxMetadata) != nil {
-		return nil
-	}
-	return parseClaim(sd.Content)
 }
 
 // walk looks through one object for scripts, embedded files and print

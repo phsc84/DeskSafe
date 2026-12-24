@@ -46,6 +46,10 @@ func losses(format string, b []byte) []string {
 			lost = append(lost, "only the first page is converted")
 		}
 		lost = append(lost, "TIFF metadata not kept")
+	case WebP:
+		if webpEndsEmpty(b) {
+			lost = append(lost, damaged)
+		}
 	}
 	return lost
 }
@@ -54,7 +58,21 @@ const (
 	noProfile = "colour profile not kept"
 	noOthers  = "only the first of several pictures in the file is converted"
 	noOther   = "data of another program not kept"
+	damaged   = "the file is damaged: a part of the picture is wrong or missing"
 )
+
+// webpEndsEmpty reports whether the data of the picture ends with many zeros, as in a file whose copying was
+// interrupted. The decoder goes on with them without an error, and the rest of the picture is grey (SF-56).
+// Compressed data doesn't end like that.
+func webpEndsEmpty(b []byte) (empty bool) {
+	const many = 256
+	webpChunks(b, func(typ string, data []byte) {
+		if typ == "VP8 " || typ == "VP8L" || typ == "ALPH" {
+			empty = empty || len(data)-len(bytes.TrimRight(data, "\x00")) >= many
+		}
+	})
+	return empty
+}
 
 // lossesOfHEIC is losses for a HEIC picture: a colour space that it names by a number only, not with a
 // profile, isn't carried over. iPhones write profiles.
@@ -65,6 +83,15 @@ func lossesOfHEIC(b []byte, im *heif.Image) []string {
 	}
 	if im.Others > 0 {
 		lost = append(lost, noOthers)
+	}
+	if im.Damaged {
+		lost = append(lost, damaged)
+	}
+	if im.Unreadable {
+		lost = append(lost, "damaged EXIF or XMP, not kept")
+	}
+	if len(lost) == 0 && (im.Extra > fewBehind || im.Items > fewUnknown) { // as hasMore
+		lost = append(lost, noOther)
 	}
 	if c := im.NCLX; im.ICC == nil && c != nil && !likeSRGB(int(c.Primaries), int(c.Transfer)) {
 		lost = append(lost, noProfile)

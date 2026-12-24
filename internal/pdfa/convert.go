@@ -57,7 +57,9 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
+	told := &said{}
 	err = ghostscript.Run(ctx, ghostscript.Job{
+		Said: told,
 		Args: []string{
 			"-sDEVICE=pdfwrite", "-dPDFA=2", "-dPDFACompatibilityPolicy=1",
 			"-sColorConversionStrategy=RGB",
@@ -80,7 +82,11 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 	if err := deliver(filepath.Join(work, "out.pdf"), out); err != nil {
 		return nil, err
 	}
-	return check(ctx, in, out)
+	r, err := check(ctx, in, out)
+	if err == nil && told.incomplete() {
+		r.Failed = append(r.Failed, "the PDF has errors, so something may be missing")
+	}
+	return r, err
 }
 
 // conversionError is "Conversion failed (Ghostscript error)" plus

@@ -124,7 +124,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **MG-3** (Or as thumbnails, SPEC-preview.) Rows `# · File · Pages · Size · Folder`. Move up / Move down move the selection by one, blocks together; Remove removes the selection; Clear empties the list.
 - **MG-4** Enabled: Move up/down and Remove with a selection; Clear with rows; **Merge…** with at least two rows.
 - **MG-5** Merge… opens the Save dialog with `merged.pdf` in the first file's folder.
-- **MG-6** Info line: `N files · M pages`.
+- **MG-6** Info line: `N files · M pages`, then how many of them have something that the merged file won't: a digital signature, the mark as PDF/A (SF-50), tags for screen readers (SF-53), calculations in a form that isn't the first (SF-52).
 - **MG-7** Checkbox **Optimize losslessly** (Alt+O) left of Merge…, off by default; the choice is remembered (AR-9): off, Merge only merges; on, the result is also optimized as Compress does at Lossless (identical fonts and images stored once, unused objects dropped, object streams). Off by default because the optimizing, though lossless, is extra processing that could go wrong on unusual files. Disabled while busy (UI-6).
 
 ### 6.2 Edit pages
@@ -135,7 +135,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **PG-4** Deleting every page is refused ("At least one page must stay.").
 - **PG-5** Enabled: moves and Delete with a selection; Reverse all with two or more pages; Reset when the list differs from the original; **Save as…** when a file is open.
 - **PG-6** Save as… proposes `<name>-edited.pdf` next to the original and writes exactly the listed pages in list order (`pdf.Rearrange`).
-- **PG-6a** The rest of the document stays (SPEC-pdf PE-1). Below the file's name, the page says what the new file won't have: a valid digital signature and, once pages are deleted, the tags for screen readers. If the document could only be copied page by page, the result line names what is missing (PE-4). The signature note is also on Compress, and Merge counts signed files in its info line.
+- **PG-6a** The rest of the document stays (SPEC-pdf PE-1). Below the file's name, the page says what the new file won't have: a valid digital signature, the mark as PDF/A (SF-50) and, once pages are deleted, the tags for screen readers. If the document could only be copied page by page, the result line names what is missing (PE-4). The notes on signatures and PDF/A are also on Compress; Merge has its own (MG-6).
 - **PG-7** Info line: `X of N pages`, then ` · k deleted`, ` · order changed` and/or ` · k rotated`, or ` · unchanged`.
 - **PG-8** **Rotate left** and **Rotate right** turn the selected pages by 90°, added to the page's own rotation. Change and the tile's badge say `rotated`; tiles turn at once, without a new preview.
 - **PG-9** **Save selection as…** writes only the selected pages (`<name>-pages.pdf`) and leaves the list as it is.

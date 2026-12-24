@@ -18,14 +18,15 @@
 | RF-41 | Fourth full review, after the fixes | Developer | done 2026-12-24: 9 serious, SF-18 to SF-30 |
 | RF-42 | Fifth full review, after the fixes | Developer | done 2026-12-24: 8 serious, SF-31 to SF-41 |
 | RF-43 | Sixth full review. Questions: are the fixes of SF-31 to SF-41 right themselves; what does a file say about itself that the code believes without looking (sizes, numbers, flags, types); and what does a write or a deletion take away that no row names? | Developer | done 2026-12-24: 7 serious, SF-42 to SF-49 |
-| RF-44 | Seventh full review. Questions: are the fixes of SF-42 to SF-49 right themselves; what do the libraries (pdfcpu, Ghostscript, the picture decoders) leave out or change without an error; and what happens when two inputs have the same name, number or key? | Developer | open |
+| RF-44 | Seventh full review. Questions: are the fixes of SF-42 to SF-49 right themselves; what do the libraries (pdfcpu, Ghostscript, the picture decoders) leave out or change without an error; and what happens when two inputs have the same name, number or key? | Developer | done 2026-12-25: 8 serious, SF-50 to SF-58 |
+| RF-45 | Eighth full review. Questions: are the fixes of SF-50 to SF-58 right themselves; what does DeskSafe say to the user that isn't so (a result line, an info line, a report) or not say; and what happens at the borders: an empty file, one of a page, a frame or a sample, the largest one? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-50, RF-45.
+Next free IDs: SF-59, RF-46.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -80,6 +81,15 @@ Next free IDs: SF-50, RF-45.
 | SF-47 | Serious | Converting to PDF/A leaves out notes and links that aren't marked for printing, as those of LaTeX, films, and links that start programs; nothing named them, and a folder run deleted the original. The tags for screen readers go, too. | The analysis names them; the original stays, except for the tags (AN-3, FP-5). | Done |
 | SF-48 | Serious | When files that are merged have attachments of the same name, only the first stayed, as with two electronic invoices (`factur-x.xml`). | All stay (SPEC-pdf, Merge). | Done |
 | SF-49 | Low | Since SF-40, a merged file with numbers of pages in its links stood in the bookmarks as "2.pdf" instead of by its name. The row of a FLAC with a comment without a name didn't say that a write removes it. | Its own name; the row says it. | Done |
+| SF-50 | Serious | A merged file kept the description of the first one, so it said that it is PDF/A when only the first was. Folder runs skip such files, and an archive would take it. | A merged file says nothing of itself; the info line names it (SPEC-pdf, Merge). | Done |
+| SF-51 | Serious, rare | With *Optimize losslessly*, and in Compress, two layers with the same name counted as one: a drawing on the hidden one could become visible, or the other way round. | Each layer stays its own (SPEC-pdf, Merge). | Done |
+| SF-52 | Serious, rare | Merging files with forms: the calculations of the second form name their fields, whose names change; they calculated with the fields of the first. | They go; the amounts stay as they are, and the info line names it (SPEC-pdf, Merge). | Done |
+| SF-53 | Low | The tags for screen readers and the page labels of the first file counted for the pages of all. | They go; the info line names the tags. | Done |
+| SF-54 | Serious, rare | A PDF with a picture or a page from a PDF/A file counted as PDF/A: a folder run skipped it. | Only what the document says of itself counts (AN-1). | Done |
+| SF-55 | Serious | Ghostscript leaves out what it can't read, such as a damaged picture or the content of a page, and reports success. The result line said "basic checks passed", and a folder run deleted the original. | What Ghostscript says is read; the check fails, and the original stays (CK-1, FP-4). | Done |
+| SF-56 | Serious | Of a damaged HEIC photo, the decoder shows wrong or empty parts without an error, and of a WebP whose copying was interrupted a grey rest. A folder run deleted the original. | The decoder reports it (shim ABI 3); the row says it, and the original stays (IM-4c). | Done |
+| SF-57 | Serious, rare | A BMP with 32 bits whose fourth value isn't used, as many programs write it, became a white JPEG or an invisible PNG. | It is opaque, as browsers show it (IM-8). | Done |
+| SF-58 | Serious, rare | As SF-46, for HEIC: EXIF or XMP that can't be read disappeared without a word, and so did large data of other programs, such as the proof of origin (C2PA). | The row names it, and the original stays (FC-5). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -93,7 +103,7 @@ Next free IDs: SF-50, RF-45.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42) and 7 (RF-43), all fixed; RF-44 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43) and 8 (RF-44), all fixed; RF-45 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.

@@ -1,6 +1,9 @@
 package pdf
 
 import (
+	"context"
+
+	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
@@ -15,6 +18,37 @@ func layersOf(pc *model.Context) (types.Dict, error) {
 		return nil, err
 	}
 	return pc.DereferenceDict(root["OCProperties"])
+}
+
+// optimizeContext is pdfcpu's lossless optimizing, which stores what is equal once. Two layers with the same name
+// are equal for it, though one may be hidden: what is drawn on it would get the other one (SF-51). So each has a
+// number of its own meanwhile.
+func optimizeContext(ctx context.Context, pc *model.Context) error {
+	const number = "DeskSafeNumber"
+	list, err := layersOf(pc)
+	if err != nil {
+		return err
+	}
+	groups, err := pc.DereferenceArray(list["OCGs"])
+	if err != nil {
+		return err
+	}
+	var layers []types.Dict
+	for i, o := range groups {
+		d, err := pc.DereferenceDict(o)
+		if err != nil {
+			return err
+		}
+		if d != nil {
+			d[number] = types.Integer(i)
+			layers = append(layers, d)
+		}
+	}
+	err = api.OptimizeContext(ctx, pc)
+	for _, d := range layers {
+		delete(d, number)
+	}
+	return err
 }
 
 // addLayers adds the layers of another file, whose objects pc has already.

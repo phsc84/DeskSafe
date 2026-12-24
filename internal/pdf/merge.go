@@ -16,7 +16,7 @@ import (
 // the result is also optimized losslessly, as Compress does at Lossless.
 //
 // It does what pdfcpu's own merging does, and before and after each file what that lacks: destinations keep
-// their page (SF-40, SF-42), and layers their state (SF-43).
+// their page (SF-40, SF-42), and layers their state (SF-43), and nothing says of all pages what was true of some.
 func Merge(ctx context.Context, inputs []string, out string, optimize bool) error {
 	if len(inputs) < 2 {
 		return fmt.Errorf("merge needs at least two input files")
@@ -33,6 +33,9 @@ func Merge(ctx context.Context, inputs []string, out string, optimize bool) erro
 	if err := pdfcpu.EnsureOutlines(ctx, all, filepath.Base(inputs[0]), false); err != nil {
 		return err
 	}
+	if err := onlyFirst(all); err != nil {
+		return err
+	}
 	if all.XRefTable.Version() < model.V20 {
 		all.EnsureVersionForWriting()
 	}
@@ -42,11 +45,24 @@ func Merge(ctx context.Context, inputs []string, out string, optimize bool) erro
 		}
 	}
 	if optimize {
-		if err := api.OptimizeContext(ctx, all); err != nil {
+		if err := optimizeContext(ctx, all); err != nil {
 			return err
 		}
 	}
 	return api.WriteContextFile(ctx, all, out)
+}
+
+// onlyFirst removes what holds for all pages of a document, but was only said of the first file's: that it is
+// PDF/A (SF-50), what a screen reader reads, and the names of its pages (SF-53).
+func onlyFirst(pc *model.Context) error {
+	root, err := pc.Catalog()
+	if err != nil {
+		return err
+	}
+	for _, k := range []string{"Metadata", "StructTreeRoot", "MarkInfo", "PageLabels"} {
+		delete(root, k)
+	}
+	return nil
 }
 
 func readForMerge(ctx context.Context, in string, conf *model.Configuration) (*model.Context, error) {
@@ -76,6 +92,13 @@ func appendFile(ctx context.Context, all *model.Context, in string, conf *model.
 	}
 	if err := ownNames(ctx, all, pc); err != nil {
 		return err
+	}
+	if _, first := hasForm(all); first {
+		if form, second := hasForm(pc); second {
+			if err := dropScripts(ctx, pc, form); err != nil {
+				return err
+			}
+		}
 	}
 	if err := pdfcpu.MergeXRefTables(ctx, filepath.Base(in), pc, all, false, false); err != nil {
 		return err

@@ -20,7 +20,7 @@ func TestReactor(t *testing.T) {
 			t.Fatal(err)
 		}
 		res, err := mod.ExportedFunction("ds_abi_version").Call(ctx)
-		if err != nil || res[0] != 2 {
+		if err != nil || res[0] != 3 {
 			t.Fatalf("ds_abi_version = %v, %v", res, err)
 		}
 		mod.Close(ctx)

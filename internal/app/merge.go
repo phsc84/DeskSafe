@@ -215,14 +215,39 @@ func (p *mergePage) info() string { // MG-6
 	if len(p.list) == 0 {
 		return ""
 	}
-	pages, signed := 0, 0
+	pages, form := 0, false
+	var l losses
 	for _, f := range p.list {
 		pages += len(f.Pages)
-		if f.Signed {
-			signed++
+		l.add(f)
+		if f.Tagged {
+			l.tagged++
 		}
+		if form && f.Calculates { // the first form keeps its scripts (SPEC-pdf, Merge)
+			l.calculating++
+		}
+		form = form || f.Form
 	}
-	return join(" · ", plural(len(p.list), "file"), plural(pages, "page"), signedNote(signed))
+	return join(" · ", plural(len(p.list), "file"), plural(pages, "page"), l.note())
+}
+
+// losses counts the files with something that a new file doesn't keep (PG-6a).
+type losses struct{ signed, archives, tagged, calculating int }
+
+// add counts what no new file keeps, whatever is done.
+func (l *losses) add(f *core.PDF) {
+	if f.Signed {
+		l.signed++
+	}
+	if f.Archive {
+		l.archives++
+	}
+}
+
+func (l *losses) note() string {
+	lost := func(n int, what string) string { return when(n > 0, plural(n, "file")+" "+what) }
+	return join(" · ", signedNote(l.signed), lost(l.archives, "marked as PDF/A: the mark is lost"),
+		lost(l.tagged, "with tags for screen readers: the tags are lost"), lost(l.calculating, "with calculations in the form: they are lost"))
 }
 
 // signedNote says that signatures don't survive (PG-6a).
@@ -394,7 +419,7 @@ func (p *editPages) show(s *view.Screen) {
 		name = join(" · ", p.file.Name(), plural(len(p.file.Pages), "page"), size(p.file.Size))
 		path = p.file.Path
 		notes = join(" ", when(n < len(p.file.Pages) && p.file.Tagged, "Deleting pages also removes this PDF's tags for screen readers."),
-			when(p.file.Signed, signedOne)) // PG-6a
+			when(p.file.Archive, "Marked as PDF/A: the new file isn't."), when(p.file.Signed, signedOne)) // PG-6a
 	}
 	rows := [][]view.Button{{choose}, {}, {up, down},
 		{button("top", "To &top", "Move to the top", none, moveTop[E]), button("bottom", "To &bottom", "Move to the bottom", none, moveBottom[E])}, {},
