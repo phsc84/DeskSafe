@@ -100,12 +100,7 @@ func readID3v2At(rd *reader, pos int64) (*Tag, error) {
 	}
 	off := 0
 	if ver > 2 && flags&0x40 != 0 && len(body) >= 4 {
-		if ver == 3 {
-			off = 4 + int(binary.BigEndian.Uint32(body))
-		} else {
-			off = int(syncsafe(body))
-		}
-		if off < 0 || off > len(body) {
+		if off = extendedHeader(body, ver); off < 0 || off > len(body) {
 			return nil, damaged("ID3v2 extended header")
 		}
 	}
@@ -117,6 +112,14 @@ func readID3v2At(rd *reader, pos int64) (*Tag, error) {
 	t.Padding = int64(len(body) - end)
 	t.id3 = src
 	return t, nil
+}
+
+// extendedHeader returns the length of the extended header with which body begins.
+func extendedHeader(body []byte, ver int) int {
+	if ver == 3 {
+		return 4 + int(binary.BigEndian.Uint32(body))
+	}
+	return int(syncsafe(body))
 }
 
 // id3v2FooterEndingAt reads an ID3v2.4 tag with footer that ends at end.
