@@ -231,6 +231,11 @@ func (e *editor) removeRest(ctx context.Context, root types.Dict) error {
 	for _, k := range []string{"IDS", "URLS"} { // captured web pages
 		e.dropTree(root, k)
 	}
+	for _, x := range e.Table {
+		if x != nil {
+			dropStructureDests(x.Object)
+		}
+	}
 	for _, p := range e.pages {
 		if p.keep {
 			delete(p.d, "B") // article beads

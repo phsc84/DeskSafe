@@ -13,6 +13,7 @@ import (
 
 	"github.com/phsc84/desksafe/internal/audiotag"
 	at "github.com/phsc84/desksafe/internal/audiotag/audiotest"
+	"github.com/phsc84/desksafe/internal/fsutil"
 )
 
 // saved changes the title of a new file and returns its path, its old content and the Undo with its data.
@@ -50,7 +51,7 @@ func TestUndoChecks(t *testing.T) {
 			b[len(b)-100] ^= 1
 			os.WriteFile(path, b, 0o644)
 			os.Chtimes(path, fi.ModTime(), fi.ModTime())
-		}, audiotag.ErrCheck},
+		}, errChangedSince},
 		"saved data gone":    {func(t *testing.T, _, data string) { os.Remove(data) }, fs.ErrNotExist},
 		"saved data shorter": {func(t *testing.T, _, data string) { os.Truncate(data, 5) }, audiotag.ErrCheck},
 		"saved data damaged": {func(t *testing.T, _, data string) {
@@ -62,7 +63,7 @@ func TestUndoChecks(t *testing.T) {
 			fi, _ := os.Stat(path)
 			os.WriteFile(path, make([]byte, fi.Size()), 0o644)
 			os.Chtimes(path, fi.ModTime(), fi.ModTime())
-		}, audiotag.ErrNotAudio},
+		}, errChangedSince},
 		"no temporary file possible": {func(t *testing.T, path, _ string) {
 			writeFile(t, TempName(path), "in the way", nil)
 			t.Cleanup(func() { os.RemoveAll(TempName(path)) })
@@ -79,8 +80,8 @@ func TestUndoChecks(t *testing.T) {
 			if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
 				t.Error("the file was changed")
 			}
-			if u.Len() != 1 {
-				t.Error("the saved data was given up")
+			if want := c.want != errChangedSince; (u.Len() == 1) != want {
+				t.Errorf("the saved data is there: %v, want %v", !want, want)
 			}
 		})
 	}
@@ -198,8 +199,11 @@ func TestApplyFails(t *testing.T) {
 	}
 }
 
-// TestApplyChangedMeanwhile: another program saves the file while it is processed; its version wins.
+// TestApplyChangedMeanwhile: another program saves the file while it is processed, on a file server that has no
+// locks; its version wins.
 func TestApplyChangedMeanwhile(t *testing.T) {
+	openHeld = os.Open
+	t.Cleanup(func() { openHeld = fsutil.OpenHeld })
 	path, u := writeFile(t, t.TempDir(), "a.mp3", mp3("Old")), NewUndo(t.TempDir())
 	other := mp3("Changed by another program")
 	change := func(ctx context.Context, src io.ReaderAt, f *audiotag.File) (audiotag.Plan, bool, error) {
@@ -244,3 +248,24 @@ func TestCheck(t *testing.T) {
 var errAny = errors.New("any error")
 
 func isError(err, want error) bool { return err != nil && want == errAny || errors.Is(err, want) }
+
+// TestUndoLeavesLaterChanges: tags that got other values of the same length after the run, by a program that keeps
+// the date (as DeskSafe can), aren't set back (AU-9, SF-19).
+func TestUndoLeavesLaterChanges(t *testing.T) {
+	p := writeFile(t, t.TempDir(), "a.mp3", mp3("Old"))
+	u := NewUndo(t.TempDir())
+	for _, c := range []struct {
+		title string
+		undo  *Undo
+	}{{"New", u}, {"Own", nil}} {
+		if _, err := Apply(t.Context(), p, setTitle(c.title), true, c.undo); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := restoreOne(t, u); !errors.Is(err, errChangedSince) {
+		t.Errorf("restored: %v", err)
+	}
+	if _, m, _ := readTag(t, p); m.First("TITLE") != "Own" {
+		t.Errorf("the title is %q", m.First("TITLE"))
+	}
+}

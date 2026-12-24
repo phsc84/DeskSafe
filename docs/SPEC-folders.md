@@ -47,7 +47,7 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
   1. the output was written completely and renamed into place (IM-11, `fsutil`), and both its content and its new name are on the drive (flushed), so that a power cut can't take either back (SF-1);
   2. the output was opened again and verified (FP-4, FC-4);
   3. there is no tool-specific reason to keep it (FP-5, FC-5);
-  4. the original is still the file that was converted (same size and modification time);
+  4. the original is still the file that was converted (same size and modification time). From before it is read until just before it goes, Windows lets no other program change it; one that a program has open for writing is converted, but stays (SF-18);
   5. it can go to the Recycle Bin, or its drive has none and permanent deletion was confirmed for this run (FR-10, FR-12a).
 
   Otherwise the original stays, and the summary names the reason.

@@ -58,7 +58,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 
 ## 3. Shared processing rules
 
-- **IM-5** Orientation: the EXIF orientation (JPEG, TIFF) and the HEIC transforms (`irot`, `imir`) are applied before any other step. Outputs are always written upright (IM-7b).
+- **IM-5** Orientation: the EXIF orientation (JPEG, TIFF, and PNG and WebP, where programs that convert photos leave it and browsers follow it; SF-26) and the HEIC transforms (`irot`, `imir`) are applied before any other step. Outputs are always written upright (IM-7b).
 - **IM-6** Colour: an ICC profile in the source (e.g. Display P3 from iPhones) is embedded unchanged in the output (JPEG `APP2`, PNG `iCCP`). No colour conversion between colour spaces takes place (IM-4b only converts YCbCr to RGB). Outputs are always RGB, so a CMYK or greyscale profile is left out, and the row says "colour profile not kept".
 - **IM-7** Metadata is kept completely: EXIF (including GPS and maker notes) and XMP are copied from the source to the output.
 
@@ -77,8 +77,8 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 
 - **IM-7a** The EXIF block is patched in place, never rebuilt, so offsets inside maker notes stay valid.
 - **IM-7b** Patches, the only changes to the metadata: Orientation is set to 1 (EXIF and XMP `tiff:Orientation`); `PixelXDimension`/`PixelYDimension` are set to the output size; the embedded thumbnail (IFD1) is unlinked, because it would show the old orientation and size.
-- **IM-7c** JPEG allows at most 64 KB per `APP1` segment. If the EXIF block is still larger after IM-7b, it is left out for that file, and its row says "EXIF too large, not kept" (XMP is still written). XMP over 64 KB (extended XMP) isn't written in v1.
-- **IM-7d** Option **Remove location (GPS)**, off by default, on all three pages: empties the GPS IFD in place and removes the location from XMP: `exif:GPS*` and what cameras write in namespaces of their own (`drone-dji:GpsLatitude`, …). If the EXIF block is damaged so that it isn't certain that the location is gone, the block is left out and the row says "damaged EXIF with the location not kept"; the same holds for XMP that isn't UTF-8 ("XMP that may have the location not kept"). Places that somebody typed in (city, title) stay.
+- **IM-7c** JPEG allows at most 64 KB per `APP1` segment. If the EXIF block is still larger after IM-7b, it is left out for that file, and its row says "EXIF too large, not kept" (XMP is still written). XMP over 64 KB (extended XMP) isn't written in v1, and the row says "XMP too large, not kept" (SF-28).
+- **IM-7d** Option **Remove location (GPS)**, off by default, on all three pages: empties the GPS IFD in place and removes the location from XMP: `exif:GPS*` and what cameras write in namespaces of their own (`drone-dji:GpsLatitude`, …). If the EXIF block is damaged so that it isn't certain that the location is gone, the block is left out and the row says "damaged EXIF with the location not kept"; the same holds for XMP that isn't UTF-8 ("XMP that may have the location not kept"). The maker note, the camera's own data that only its maker can read, is emptied, too, except that of iPhones: some cameras write the names of places there. The row then says "the camera's own data that may have the location not kept" (SF-27). Places that somebody typed in (city, title) stay.
 - **IM-8** Transparency: a picture with transparency that has to become a JPEG is flattened onto white.
 - **IM-9** Size guard: pictures over 100 megapixels are refused ("Too large: N MP, limit 100 MP") before they are decoded, as protection against decompression bombs. For HEIC the size comes from the grid or `ispe`. Files over 512 MB aren't read. The module's memory is limited to 64 MB.
 - **IM-10** Originals are never modified (as in SPEC-pdf); only Convert's folder mode may delete them (SPEC-folders FR-9).

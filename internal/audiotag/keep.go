@@ -33,6 +33,11 @@ func (f *File) PlanKeeping(change func(*Metadata)) Plan {
 	}
 	p.Meta = of(ID3v2).meta
 	p.ape, p.id3v1 = of(APE), of(ID3v1)
+	for _, t := range f.Tags {
+		if t.Kind == Lyrics3 {
+			p.lyrics3 = append(p.lyrics3, t.raw)
+		}
+	}
 	return p
 }
 
@@ -103,6 +108,7 @@ func (p Plan) Losses(format Format) []Loss {
 		if now := (Frame{ID: fr.ID, Data: fr.in(p.version())}); !slices.Contains(have, frameKey(now)) {
 			out = append(out, Loss{Name: fr.ID})
 		}
+		out = append(out, fr.innerLosses(p.version())...)
 	}
 	if !hasAPE {
 		for _, it := range p.Meta.Items {

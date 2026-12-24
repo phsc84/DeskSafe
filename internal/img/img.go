@@ -159,11 +159,16 @@ func decode(f string, b []byte) (image.Image, error) {
 	return nil, ErrUnknownFormat
 }
 
-// orientationOf is the EXIF orientation of JPEG and TIFF files (IM-5).
+// orientationOf is the EXIF orientation of every format but HEIC (IM-5). WebP and PNG have one, too, when a
+// program converted a photo without turning it, and browsers follow it (SF-26).
 func orientationOf(f string, b []byte) int {
 	switch f {
 	case JPEG:
 		return jpegMeta(b).Exif.Orientation()
+	case PNG:
+		return pngMeta(b).Exif.Orientation()
+	case WebP:
+		return webpMeta(b).Exif.Orientation()
 	case TIFF:
 		return Exif(b).Orientation()
 	}

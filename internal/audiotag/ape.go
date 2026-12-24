@@ -106,6 +106,9 @@ func parseAPEItems(t *Tag, b []byte, count int) error {
 			if upper == "DISC" {
 				nf, tf = FieldDisc, FieldTotalDiscs
 			}
+			if len(values) > 1 {
+				t.warnf("%s in the APE tag has several values; only the first is used", key)
+			}
 			n, tot := splitPair(values[0])
 			if n != "" {
 				m.add(nf, n)
@@ -123,6 +126,9 @@ func parseAPEItems(t *Tag, b []byte, count int) error {
 			raw.fields = []string{name}
 		}
 		t.items = append(t.items, raw)
+	}
+	if len(bytes.Trim(b, "\x00")) > 0 { // a write would leave it out
+		return damaged("APE tag with more items than it says")
 	}
 	return nil
 }
@@ -282,15 +288,25 @@ func frontCover(pics []Picture) *Picture {
 	return nil
 }
 
-// lyrics3EndingAt detects a Lyrics3 v1 or v2 tag ending at end (AT-1); it
-// is only detected, so that it can be removed.
+// lyrics3EndingAt detects a Lyrics3 v1 or v2 tag ending at end (AT-1). It is
+// kept as it is or removed, never changed.
 func lyrics3EndingAt(rd *reader, start, end int64) *Tag {
-	if end-start < 20 {
+	version, pos := lyrics3Start(rd, start, end)
+	if version == 0 {
 		return nil
+	}
+	raw := rd.peek(pos, end-pos)
+	return &Tag{Kind: Lyrics3, Version: version, Offset: pos, Size: end - pos, raw: raw}
+}
+
+// lyrics3Start returns the version of the Lyrics3 tag that ends at end, 0 for none, and where it begins.
+func lyrics3Start(rd *reader, start, end int64) (version int, pos int64) {
+	if end-start < 20 {
+		return 0, 0
 	}
 	tail := rd.peek(end-15, 15)
 	if len(tail) < 15 {
-		return nil
+		return 0, 0
 	}
 	if string(tail[6:]) == "LYRICS200" && isDigits(string(tail[:6])) {
 		n := int64(0)
@@ -299,16 +315,16 @@ func lyrics3EndingAt(rd *reader, start, end int64) *Tag {
 		}
 		pos := end - 15 - n
 		if pos >= start && string(rd.peek(pos, 11)) == "LYRICSBEGIN" {
-			return &Tag{Kind: Lyrics3, Version: 2, Offset: pos, Size: end - pos}
+			return 2, pos
 		}
-		return nil
+		return 0, 0
 	}
 	if string(tail[6:]) == "LYRICSEND" {
 		from := max(start, end-9-5100)
 		b := rd.peek(from, end-from)
 		if i := bytes.LastIndex(b, []byte("LYRICSBEGIN")); i >= 0 {
-			return &Tag{Kind: Lyrics3, Version: 1, Offset: from + int64(i), Size: end - from - int64(i)}
+			return 1, from + int64(i)
 		}
 	}
-	return nil
+	return 0, 0
 }

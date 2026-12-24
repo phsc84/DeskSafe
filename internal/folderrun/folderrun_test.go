@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phsc84/desksafe/internal/fsutil"
 	ht "github.com/phsc84/desksafe/internal/heif/heiftest"
 	"github.com/phsc84/desksafe/internal/img"
 	"github.com/phsc84/desksafe/internal/pdfa"
@@ -291,8 +292,10 @@ func TestRunDelete(t *testing.T) { // FR-9 to FR-13, FP-3 to FP-5
 	}
 }
 
-// TestChangedMeanwhile: a file saved during its conversion isn't deleted.
+// TestChangedMeanwhile: a file saved during its conversion, on a file server that has no locks, isn't deleted.
 func TestChangedMeanwhile(t *testing.T) {
+	openHeld = os.Open
+	t.Cleanup(func() { openHeld = fsutil.OpenHeld })
 	root := tree(t, map[string]string{"a.pdf": ""})
 	tool := fakePDFA(false)
 	conv := tool.Converter

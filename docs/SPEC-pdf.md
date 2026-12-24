@@ -35,7 +35,8 @@ asks for it (`optimize`).
   1. Read + validate (relaxed mode).
   2. Medium/High: image XObjects whose filter chain ends in `DCTDecode` (preceding
      lossless filters allowed), 8 bpc, Gray or RGB, no `/Decode`, no `/ImageMask`,
-     no color-key `/Mask`, no `ColorTransform` other than 1 (the colours are stored
+     no color-key `/Mask`, no `ColorTransform` other than 1, no JPEG with the markers of both JFIF and
+     RGB, SF-30 (the colours are stored
      differently then), no soft mask with `/Matte` (picture and mask must keep
      their sizes then), no colour table (`/Indexed`: the values are numbers of
      colours then) are decoded, box-filter downscaled to the level's max
@@ -64,7 +65,8 @@ asks for it (`optimize`).
   - named destinations on it, and links on other pages that lead there;
   - form fields shown only on it, with their values, and `XFA`, which holds all
     values once more;
-  - the structure tree (tags for screen readers, may hold the text of any page),
+  - the structure tree (tags for screen readers, may hold the text of any page)
+    and the destinations of links and bookmarks that lead into it (`SD`, SF-25),
     article threads, document parts (`DPart`, for whom each page is),
     `PieceInfo`, captured web content, the metadata stream.
 - **PE-3** Attachments stay: they belong to the document, not to a page.

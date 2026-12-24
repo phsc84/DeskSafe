@@ -40,13 +40,16 @@ func TempName(path string) string {
 	return filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+fsutil.AuxSuffix)
 }
 
+// openHeld is fsutil.OpenHeld; tests put a file server without locks there.
+var openHeld = fsutil.OpenHeld
+
 // Apply changes the tags of the file at path (SPEC-audio section 4): it
 // reads the file, lets change work out the plan, writes a complete new file
 // under TempName, checks it (AU-5), saves the old metadata in undo (if not
 // nil), and replaces the original (AU-6). On any error the original is
 // unchanged and the temporary file is gone.
 func Apply(ctx context.Context, path string, change Change, keepModTime bool, undo *Undo) (Result, error) {
-	in, err := os.Open(path)
+	in, err := openHeld(path) // nobody changes it meanwhile (SF-18)
 	if err != nil {
 		return Result{}, describe(err)
 	}
@@ -101,7 +104,7 @@ func Apply(ctx context.Context, path string, change Change, keepModTime bool, un
 		return res, describe(err)
 	}
 	if undo != nil {
-		undo.written(path)
+		undo.written(path, sum)
 	}
 	res.Changed, res.After = true, size
 	return res, nil
@@ -154,8 +157,8 @@ func check(tmp string, size int64, sum [32]byte, format audiotag.Format, hash [3
 	return audiotag.Verify(r, size, format, hash, p)
 }
 
-// sameAsBefore makes sure nobody changed the original while it was
-// processed.
+// sameAsBefore makes sure that the original is still the one that was read:
+// some file servers don't hold a file for one program (fsutil.OpenHeld).
 func sameAsBefore(path string, before fs.FileInfo) error {
 	now, err := os.Stat(path)
 	if err != nil {

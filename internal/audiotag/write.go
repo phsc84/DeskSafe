@@ -32,7 +32,8 @@ type Plan struct {
 	Padding      Padding
 	// What the APEv2 and the ID3v1 tag get when it isn't Meta (PlanKeeping).
 	ape, id3v1 content
-	id3v2      *Tag // of the file, for what stays as it is (PlanFor); nil: every frame is written anew
+	lyrics3    [][]byte // the Lyrics3 tags that stay (PlanKeeping)
+	id3v2      *Tag     // of the file, for what stays as it is (PlanFor); nil: every frame is written anew
 }
 
 // PaddingBytes is the padding plan p gives file f.
@@ -73,6 +74,11 @@ func Write(w io.Writer, src io.ReaderAt, f *File, p Plan) error {
 				return err
 			}
 		}
+		for _, l := range p.lyrics3 { // its place is in front of the ID3v1 tag
+			if _, err := w.Write(l); err != nil {
+				return err
+			}
+		}
 		if p.ID3v1 {
 			if _, err := w.Write(p.encodedID3v1()); err != nil {
 				return err
@@ -83,17 +89,13 @@ func Write(w io.Writer, src io.ReaderAt, f *File, p Plan) error {
 }
 
 // AudioHash is the SHA-256 of the audio region (AT-7): for FLAC the kept
-// metadata blocks in flacHashOrder followed by the audio frames.
+// metadata blocks followed by the audio frames.
 func AudioHash(src io.ReaderAt, f *File) ([32]byte, error) {
 	h := sha256.New()
 	if f.Format == FLAC {
-		for _, t := range flacHashOrder {
-			for _, b := range f.Blocks {
-				if b.Type == t {
-					h.Write([]byte{t})
-					h.Write(b.Data)
-				}
-			}
+		for _, b := range f.keptBlocks() {
+			h.Write([]byte{b.Type})
+			h.Write(b.Data)
 		}
 	}
 	var sum [32]byte

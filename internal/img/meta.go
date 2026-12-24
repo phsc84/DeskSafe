@@ -179,14 +179,19 @@ func webpMeta(b []byte) Meta {
 
 const maxSegment = 65533 // JPEG segment payload limit (64 KB minus length field)
 
+const (
+	exifTooLarge = "EXIF too large, not kept"
+	xmpTooLarge  = "XMP too large, not kept"
+)
+
 // jpegWithMeta inserts APP1 Exif, APP1 XMP and APP2 ICC after SOI of an
-// encoded JPEG (IM-6, IM-7). It reports whether EXIF had to be left out
-// because it is too large (IM-7c).
-func jpegWithMeta(enc []byte, m Meta) ([]byte, bool) {
+// encoded JPEG (IM-6, IM-7). dropped names what had to be left out because
+// it is too large (IM-7c).
+func jpegWithMeta(enc []byte, m Meta) (out []byte, dropped []string) {
 	if len(enc) < 2 {
-		return enc, false
+		return enc, nil
 	}
-	out := make([]byte, 0, len(enc)+len(m.Exif)+len(m.XMP)+len(m.ICC)+64)
+	out = make([]byte, 0, len(enc)+len(m.Exif)+len(m.XMP)+len(m.ICC)+64)
 	out = append(out, enc[:2]...)
 	seg := func(marker byte, parts ...[]byte) {
 		n := 2
@@ -198,16 +203,19 @@ func jpegWithMeta(enc []byte, m Meta) ([]byte, bool) {
 			out = append(out, p...)
 		}
 	}
-	exifDropped := false
 	if len(m.Exif) > 0 {
 		if len(exifHeader)+len(m.Exif) <= maxSegment {
 			seg(0xE1, exifHeader, m.Exif)
 		} else {
-			exifDropped = true
+			dropped = append(dropped, exifTooLarge)
 		}
 	}
-	if len(m.XMP) > 0 && len(xmpHeader)+len(m.XMP) <= maxSegment {
-		seg(0xE1, xmpHeader, m.XMP)
+	if len(m.XMP) > 0 {
+		if len(xmpHeader)+len(m.XMP) <= maxSegment {
+			seg(0xE1, xmpHeader, m.XMP)
+		} else {
+			dropped = append(dropped, xmpTooLarge)
+		}
 	}
 	if len(m.ICC) > 0 {
 		const per = maxSegment - 14
@@ -219,7 +227,7 @@ func jpegWithMeta(enc []byte, m Meta) ([]byte, bool) {
 			}
 		}
 	}
-	return append(out, enc[2:]...), exifDropped
+	return append(out, enc[2:]...), dropped
 }
 
 // pngWithMeta inserts iCCP, eXIf and iTXt (XMP) after IHDR of an encoded

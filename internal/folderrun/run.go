@@ -167,6 +167,13 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	// The file as it is now: the output gets its times, and it is only
 	// deleted if it is still the same then.
 	in := filepath.Join(r.o.Root, f.Rel)
+	var held *os.File // nobody changes it before it goes
+	var heldErr error
+	if r.o.DeleteOriginals {
+		if held, heldErr = openHeld(in); heldErr == nil {
+			defer held.Close() //nolint:errcheck // only read, and closed already before it goes
+		}
+	}
 	before, err := os.Stat(in)
 	if err != nil {
 		return fail(err)
@@ -191,10 +198,14 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	}
 
 	keep := res.Keep
+	if keep == "" && heldErr != nil {
+		keep = "couldn't be protected from changes: " + fsutil.Reason(heldErr)
+	}
 	if keep == "" {
 		keep = r.whyKeep(ctx, in, before, out, row.After)
 	}
 	if keep == "" {
+		held.Close() //nolint:errcheck // only read
 		row.Original, keep = r.delete(in)
 	}
 	if keep != "" {
@@ -251,8 +262,12 @@ func (r *run) place(tmp, rel string) (out string, err error) {
 	return r.names.Place(tmp, dir, r.t.OutputName(filepath.Base(rel)))
 }
 
-// flush is fsutil.Sync; tests let it fail.
-var flush = fsutil.Sync
+// flush is fsutil.Sync; tests let it fail. openHeld is fsutil.OpenHeld (SF-18); tests put a file server without
+// locks there.
+var (
+	flush    = fsutil.Sync
+	openHeld = fsutil.OpenHeld
+)
 
 // whyKeep is the reason not to delete the original in, "" if there is none
 // (FR-9): out must be complete, in what was converted, and out must keep its

@@ -5,19 +5,42 @@ import "bytes"
 // in is the content of a frame in a tag of version ver. Chapters and lists of chapters contain frames, and
 // these are written differently in v2.3 and v2.4 like all others; everything else is the same.
 func (f Frame) in(ver int) []byte {
-	if f.Version == ver || f.Encrypted {
+	n, inner := f.inner(ver)
+	if inner == nil {
 		return f.Data
+	}
+	frames := encodeFrames(inner, ver, nil)
+	return append(bytes.Clone(f.Data[:n]), frames.Bytes()...)
+}
+
+// inner is what the frames in a chapter or a list of chapters hold when they have to be converted to version
+// ver, and where they begin; nil when f stays as it is.
+func (f Frame) inner(ver int) (int, *Metadata) {
+	if f.Version == ver || f.Encrypted {
+		return 0, nil
 	}
 	n := chapterHeadLen(f.ID, f.Data)
 	if n == 0 {
-		return f.Data
+		return 0, nil
 	}
-	inner := &Tag{Version: f.Version, Meta: &Metadata{}}
-	if _, err := parseFrames(inner, f.Data, n, false); err != nil {
-		return f.Data
+	t := &Tag{Version: f.Version, Meta: &Metadata{}}
+	if _, err := parseFrames(t, f.Data, n, false); err != nil {
+		return 0, nil
 	}
-	frames := encodeFrames(inner.Meta, ver, nil)
-	return append(bytes.Clone(f.Data[:n]), frames.Bytes()...)
+	return n, t.Meta
+}
+
+// innerLosses are the losses of the frames in f with version ver (CL-6, SF-24).
+func (f Frame) innerLosses(ver int) []Loss {
+	_, m := f.inner(ver)
+	if m == nil {
+		return nil
+	}
+	losses := Plan{Meta: m, ID3v2Version: ver}.Losses(MP3)
+	for i := range losses {
+		losses[i].Name = f.ID + " " + losses[i].Name
+	}
+	return losses
 }
 
 // chapterHeadLen is how long the part of a chapter or a list of chapters before its frames is; 0 for what is

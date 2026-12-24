@@ -15,14 +15,15 @@
 | RF-38 | Full review of all critical packages | Developer | done 2026-12-24: 5 serious, SF-1 to SF-7 |
 | RF-39 | Second full review, after the fixes | Developer | done 2026-12-24: 5 serious, SF-8 to SF-13 |
 | RF-40 | Third full review, after the fixes | Developer | done 2026-12-24: 4 serious, SF-14 to SF-17 |
-| RF-41 | Fourth full review, after the fixes | Developer | open |
+| RF-41 | Fourth full review, after the fixes | Developer | done 2026-12-24: 9 serious, SF-18 to SF-30 |
+| RF-42 | Fifth full review. Questions: are the fixes of SF-18 to SF-30 right themselves and complete at every place that does the same; what does each format (JPEG, PNG, WebP, HEIC, TIFF, PDF, ID3, APE, FLAC) allow in a file that no code here names; and what does the code assume about names, paths and links that Windows does not promise? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-18, RF-42.
+Next free IDs: SF-31, RF-43.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -45,6 +46,19 @@ Next free IDs: SF-18, RF-42.
 | SF-15 | Serious, rare | *Compress* changed JPEG pictures whose values are numbers of a colour table, which gave wrong colours. | They stay as they are (CP-2). | Done |
 | SF-16 | Serious, rare | Changing the version of an ID3v2 tag damaged long titles and pictures of chapters. | The frames in a chapter are converted, too (AT-11). | Done |
 | SF-17 | Serious, rare | *Convert* didn't name that the video of an Android motion photo, colours described with numbers or further pages of a TIFF were missing; a folder run with *Delete originals* could remove such an original. | All of it is named, in the rows, too, and keeps the original (FC-5, IU-3). | Done |
+| SF-18 | Serious, rare | The audio tools and a folder run with *Delete originals* noticed a change by another program only by size and time. A program that keeps both (tags of the same length with "keep date"; any on FAT and exFAT within the steps of their times, or as long as it has the file open) had its change overwritten, or the changed original deleted. | Windows lets nobody change the file meanwhile; one that is open for writing isn't touched (AU-6, FR-9). | Done |
+| SF-19 | Serious | *Undo* of an audio tool recognised files changed since only by size and time. With *Keep modification date*, tags of the same length set afterwards, also with another tool of DeskSafe, were set back without a word. | The content is compared, too (AU-9). | Done |
+| SF-20 | Serious, rare | An APE tag of exactly 131 bytes, or lyrics with "TAG" at a certain place, was read as an ID3v1 tag. A write then removed its fields or left a part of it in the audio. | ID3v1 is looked for last (AT-1). | Done |
+| SF-21 | Serious, very rare | An APE tag that holds more items than it says lost the others with a write. | It counts as damaged and stays (AT-5). | Done |
+| SF-22 | Serious, rare | ReplayGain and Edit tags removed Lyrics3 lyrics without a word. | They stay (AT-1, RG-6a). | Done |
+| SF-23 | Low | FLAC metadata blocks of a type that DeskSafe doesn't know went with a write. None is defined yet. | They stay (AT-6). | Done |
+| SF-24 | Serious, very rare | The preview of *Clean up tags* didn't name what a frame in a chapter loses with another version of ID3v2, nor the further values of a track number. | It does; the row warns of the numbers (CL-6). | Done |
+| SF-25 | Serious, rare | In a tagged PDF 2.0, links and bookmarks can lead into the structure tree. Through them, texts of deleted pages (descriptions of pictures, headings) stayed in the new file. | These destinations go (PE-2). | Done |
+| SF-26 | Serious, rare | A WebP or PNG picture that is to be turned when it is shown, as after a conversion with some programs, came out on its side, and the mark for turning was removed. | It is turned (IM-5). | Done |
+| SF-27 | Serious, rare | *Remove location* left the maker note, in which some cameras write the names of places. | It is emptied, except that of iPhones, and the row says so (IM-7d). | Done |
+| SF-28 | Low | The rows of the picture tools didn't say when XMP was too large for a JPEG, and showed only one of several notes. | They name all (IM-7c). | Done |
+| SF-29 | Low | After the PC had slept for more than a day, a second DeskSafe could delete the temporary folder of the first, with its Undo. | A running DeskSafe keeps its folder (AR-6a). | Done |
+| SF-30 | Low | *Compress* changed a JPEG whose two markers contradict each other on its colours; programs don't agree on what it looks like. | It stays as it is (CP-2). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -58,7 +72,7 @@ Next free IDs: SF-18, RF-42.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), all fixed; RF-41 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40) and 9 (RF-41), all fixed; RF-42 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.

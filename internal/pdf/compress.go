@@ -208,7 +208,11 @@ func recompressOne(sd *types.StreamDict, quality, maxDim int) bool {
 		return false
 	}
 	switch img.(type) {
-	case *image.YCbCr, *image.Gray:
+	case *image.YCbCr:
+		if storedAsRGB(jpg) {
+			return false
+		}
+	case *image.Gray:
 	default: // CMYK etc.: Go's encoder can't write it back faithfully
 		return false
 	}
@@ -237,6 +241,13 @@ func recompressOne(sd *types.StreamDict, quality, maxDim int) bool {
 	sd.Dict.Delete("DecodeParms")
 	sd.FilterPipeline = []types.PDFFilter{{Name: "DCTDecode"}}
 	return true
+}
+
+// storedAsRGB reports whether the JPEG file says so in Adobe's marker. When it has the marker of JFIF as well,
+// which means the opposite, programs don't agree on its colours; the new file would have only one of the two (SF-30).
+func storedAsRGB(jpg []byte) bool {
+	i := bytes.Index(jpg, []byte("\xFF\xEE\x00\x0EAdobe"))
+	return i >= 0 && i+16 <= len(jpg) && jpg[i+15] == 0
 }
 
 // jpegBytes returns the plain JPEG data of sd, undoing any lossless filters

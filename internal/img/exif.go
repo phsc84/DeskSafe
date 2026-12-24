@@ -11,9 +11,11 @@ import (
 type Exif []byte
 
 const (
+	tagMake        = 0x010F
 	tagOrientation = 0x0112
 	tagExifIFD     = 0x8769
 	tagGPSIFD      = 0x8825
+	tagMakerNote   = 0x927C
 	tagPixelX      = 0xA002
 	tagPixelY      = 0xA003
 )
@@ -156,12 +158,50 @@ func (x Exif) Patch(width, height int, stripGPS bool) (out Exif, ok bool) {
 	}
 	if stripGPS {
 		for _, e := range es {
-			if e.tag == tagGPSIFD && !t.empty(e) {
+			if e.tag == tagGPSIFD && !t.empty(e) || e.tag == tagExifIFD && x.MakerNoteUnknown() && !t.emptyMakerNote(e) {
 				return out, false
 			}
 		}
 	}
 	return out, true
+}
+
+// MakerNoteUnknown reports whether the EXIF data has a part that only the camera's maker can read and that may
+// hold the place: some cameras write its name there (IM-7d, SF-27). iPhones don't.
+func (x Exif) MakerNoteUnknown() bool {
+	t, err := parseTIFF(x)
+	if err != nil {
+		return false
+	}
+	es, _, _ := t.ifd(t.ifd0())
+	if m, ok := find(es, tagMake); ok && m.typ == 2 && m.count == 6 {
+		if off, ok := t.u32(m.at + 8); ok && int64(off)+6 <= int64(len(x)) && string(x[off:off+6]) == "Apple\x00" {
+			return false
+		}
+	}
+	e, _ := find(es, tagExifIFD)
+	off, _ := t.u32(e.at + 8)
+	sub, _, _ := t.ifd(int(off))
+	_, has := find(sub, tagMakerNote)
+	return e.at > 0 && has
+}
+
+// emptyMakerNote zeroes the maker notes in the IFD that e leads to. It reports whether all of them were found.
+func (t *tiffHdr) emptyMakerNote(e entry) bool {
+	off, _ := t.u32(e.at + 8)
+	sub, _, _ := t.ifd(int(off))
+	for _, n := range sub {
+		if n.tag != tagMakerNote {
+			continue
+		}
+		if !t.zeroValue(n) {
+			return false
+		}
+		if n.count <= 4 {
+			clear(t.b[n.at+8 : n.at+12])
+		}
+	}
+	return true
 }
 
 // empty zeroes the entries of the IFD that e leads to and their values, and leaves an IFD without entries.

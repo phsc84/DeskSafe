@@ -10,6 +10,7 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -74,6 +75,7 @@ type Core struct {
 
 	pdf     pdfOps
 	tempDir string
+	inUse   *os.File // open while DeskSafe runs
 	preview *preview.Maker
 	undo    undos
 	stop    chan struct{}
@@ -82,6 +84,9 @@ type Core struct {
 
 const (
 	tempPrefix = "desksafe-"
+	// inUse is a file in the temporary folder that stays open: Windows deletes no open file. The time alone
+	// doesn't tell after the PC slept for a day (SF-29).
+	inUse = "in-use"
 	// touchEvery keeps the temporary folder from looking left over to a DeskSafe started later.
 	touchEvery = time.Hour
 	staleAfter = 24 * time.Hour
@@ -98,8 +103,13 @@ func New(root string, busy func() bool) (*Core, error) {
 	if err != nil {
 		return nil, err
 	}
+	used, err := os.Create(filepath.Join(tmp, inUse))
+	if err != nil {
+		return nil, err
+	}
 	c := &Core{
-		PDFA: realPDFA{}, pdf: realPDF{}, tempDir: tmp, preview: preview.New(busy), stop: make(chan struct{}),
+		inUse: used,
+		PDFA:  realPDFA{}, pdf: realPDF{}, tempDir: tmp, preview: preview.New(busy), stop: make(chan struct{}),
 		Originals: func() (folderrun.Originals, func()) {
 			bin := recycle.New()
 			return folderrun.Originals{Recycle: bin.Recycle, NoBin: recycle.NoBin}, bin.Close
@@ -127,6 +137,7 @@ func (c *Core) Close() {
 	c.closed.Do(func() {
 		close(c.stop)
 		c.preview.Close()
+		c.inUse.Close()
 		os.RemoveAll(c.tempDir)
 	})
 }
@@ -141,8 +152,13 @@ func removeStale(root string, age time.Duration) {
 		if !e.IsDir() || !strings.HasPrefix(e.Name(), tempPrefix) {
 			continue
 		}
-		if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > age {
-			os.RemoveAll(filepath.Join(root, e.Name()))
+		info, err := e.Info()
+		if err != nil || time.Since(info.ModTime()) <= age {
+			continue
+		}
+		dir := filepath.Join(root, e.Name())
+		if err := os.Remove(filepath.Join(dir, inUse)); err == nil || errors.Is(err, fs.ErrNotExist) { // none in older ones
+			os.RemoveAll(dir)
 		}
 	}
 }
