@@ -163,13 +163,15 @@ func TestUnchangedFramesKept(t *testing.T) {
 	src := cat(tag, at.MP3Audio(5))
 	f := mustRead(t, src)
 	m, _ := f.Merged()
-	out := write(t, src, f, Plan{Meta: m, ID3v2Version: 3, Padding: PadKeep})
+	p := f.PlanFor(m)
+	p.ID3v2Version, p.Padding = 3, PadKeep
+	out := write(t, src, f, p)
 	if !bytes.Equal(out, src) {
 		t.Fatalf("rewrite changed the file:\n got % x\nwant % x", out[:len(tag)], tag)
 	}
 	// A changed field is rewritten; the others stay.
 	m.Set(FieldTitle, "New")
-	g := mustRead(t, write(t, src, f, Plan{Meta: m, ID3v2Version: 3}))
+	g := mustRead(t, write(t, src, f, p))
 	gm := tagOf(g, ID3v2).Meta
 	if gm.First(FieldTitle) != "New" || gm.First(FieldGenre) != "Rock" || gm.First(FieldTrack) != "03" {
 		t.Errorf("after change: %s", fieldsString(gm))

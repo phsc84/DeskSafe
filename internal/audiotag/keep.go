@@ -18,7 +18,7 @@ type content struct {
 func (f *File) PlanKeeping(change func(*Metadata)) Plan {
 	all, _ := f.Merged()
 	change(all)
-	p := Plan{Meta: all}
+	p := f.PlanFor(all)
 	if f.Format == FLAC {
 		return p
 	}
@@ -34,6 +34,24 @@ func (f *File) PlanKeeping(change func(*Metadata)) Plan {
 	p.Meta = of(ID3v2).meta
 	p.ape, p.id3v1 = of(APE), of(ID3v1)
 	return p
+}
+
+// PlanFor is a plan that gives the file the metadata m. Of its first ID3v2 tag, the frames of fields that m
+// doesn't change are copied as they are, if the version stays the same (AT-11).
+func (f *File) PlanFor(m *Metadata) Plan {
+	p := Plan{Meta: m}
+	if i := slices.IndexFunc(f.Tags, func(t *Tag) bool { return t.Kind == ID3v2 }); i >= 0 {
+		p.id3v2 = f.Tags[i]
+	}
+	return p
+}
+
+// version is the ID3v2 version that p writes.
+func (p Plan) version() int {
+	if p.ID3v2Version == 3 {
+		return 3
+	}
+	return 4
 }
 
 // encodedAPE and encodedID3v1 are the tags that p gives.

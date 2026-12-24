@@ -4,12 +4,48 @@ import (
 	"bytes"
 	"compress/zlib"
 	"io"
+	"slices"
 	"strings"
 )
 
+// frameDecoder turns the frames of a tag into its content. id and body are those of the current frame.
+type frameDecoder struct {
+	t         *Tag
+	id        string
+	body      []byte
+	year, day string // of TYER and TDAT
+}
+
+// add gives values to a field. Some programs write a field twice, in its own frame and as TXXX, e.g. the album
+// artist: when both say the same, it has the value once (SF-8).
+func (d *frameDecoder) add(name string, values ...string) {
+	m := d.t.Meta
+	if i := m.index(name); i >= 0 && slices.Equal(m.Fields[i].Values, values) && !gave(d.t.frames, d.id, m.Fields[i].Name) {
+		return
+	}
+	m.add(name, values...)
+}
+
+// from notes the fields that the current frame gave values to.
+func (d *frameDecoder) from(names ...string) {
+	for i, n := range names {
+		if k := d.t.Meta.index(n); k >= 0 {
+			names[i] = d.t.Meta.Fields[k].Name
+		}
+	}
+	d.t.frames = append(d.t.frames, id3Item{id: d.id, body: d.body, fields: names})
+}
+
+// keep carries the current frame over as it is.
+func (d *frameDecoder) keep(fr Frame) {
+	d.t.Meta.Frames = append(d.t.Meta.Frames, fr)
+	d.t.frames = append(d.t.frames, id3Item{id: fr.ID, frame: &fr})
+}
+
 // decodeFrame undoes frame flags and turns the frame into fields, a
 // picture or a kept frame.
-func decodeFrame(t *Tag, src *id3Source, id string, fl uint16, data []byte, tagUnsync bool) error {
+func (d *frameDecoder) decodeFrame(id string, fl uint16, data []byte, tagUnsync bool) error {
+	t := d.t
 	ver := t.Version
 	if ver == 2 {
 		v3, ok := v22Frames[id]
@@ -19,79 +55,17 @@ func decodeFrame(t *Tag, src *id3Source, id string, fl uint16, data []byte, tagU
 		}
 		id = v3
 	}
-	stored := data
-	var compressed, encrypted bool
-	switch ver {
-	case 3:
-		compressed, encrypted = fl&0x80 != 0, fl&0x40 != 0
-		skip := 0
-		if compressed {
-			skip += 4
-		}
-		if encrypted {
-			skip++
-		}
-		if fl&0x20 != 0 {
-			skip++
-		}
-		if skip > len(data) {
-			return damaged("ID3v2 frame %s", id)
-		}
-		data = data[skip:]
-	case 4:
-		compressed, encrypted = fl&0x08 != 0, fl&0x04 != 0
-		skip := 0
-		if fl&0x40 != 0 {
-			skip++
-		}
-		if encrypted {
-			skip++
-		}
-		if fl&0x01 != 0 {
-			skip += 4
-		}
-		if skip > len(data) {
-			return damaged("ID3v2 frame %s", id)
-		}
-		data = data[skip:]
-		if fl&0x02 != 0 || tagUnsync {
-			data = deunsync(data)
-		}
+	plain, encrypted, err := unpackFrame(ver, id, fl, data, tagUnsync)
+	if err != nil {
+		return err
 	}
 	if encrypted {
-		fr := Frame{ID: id, Data: stored, Version: ver, Encrypted: true, Flags: fl}
-		t.Meta.Frames = append(t.Meta.Frames, fr)
-		src.order = append(src.order, id3Item{pic: -1, frame: &fr})
+		d.keep(Frame{ID: id, Data: data, Version: ver, Encrypted: true, Flags: fl})
 		return nil
 	}
-	if compressed {
-		zr, err := zlib.NewReader(bytes.NewReader(data))
-		if err != nil {
-			return damaged("ID3v2 frame %s: compressed data", id)
-		}
-		d, err := io.ReadAll(io.LimitReader(zr, maxID3v2+1))
-		if err != nil || len(d) > maxID3v2 {
-			return damaged("ID3v2 frame %s: compressed data", id)
-		}
-		data = d
-	}
-	body := data
-	m := t.Meta
-	keep := func() {
-		fr := Frame{ID: id, Data: body, Version: ver}
-		m.Frames = append(m.Frames, fr)
-		src.order = append(src.order, id3Item{pic: -1, frame: &fr})
-	}
-	record := func(key string, values []string) {
-		e := src.entries[key]
-		if e == nil {
-			e = &id3Entry{}
-			src.entries[key] = e
-			src.order = append(src.order, id3Item{key: key, pic: -1})
-		}
-		e.values = append(e.values, values...)
-		e.bodies = append(e.bodies, body)
-	}
+	data = plain
+	d.id, d.body = id, data
+	keep := func() { d.keep(Frame{ID: id, Data: data, Version: ver}) }
 	if len(data) == 0 {
 		keep()
 		return nil
@@ -110,15 +84,17 @@ func decodeFrame(t *Tag, src *id3Source, id string, fl uint16, data []byte, tagU
 		if len(values) == 0 {
 			values = []string{""} // an empty field, for CL-1 to remove
 		}
-		m.add(name, values...)
-		record("TXXX:"+upperASCII(name), values)
+		d.add(name, values...)
+		d.from(name)
 	case id[0] == 'T':
 		enc := data[0]
 		values := decodeTextList(data[1:], enc)
 		if len(values) == 0 {
 			values = []string{""} // an empty field, for CL-1 to remove
 		}
-		return textFrame(t, src, id, values, keep, record)
+		if !d.textFrame(values) {
+			keep()
+		}
 	case id == "COMM" || id == "USLT":
 		if len(data) < 4 {
 			keep()
@@ -136,77 +112,120 @@ func decodeFrame(t *Tag, src *id3Source, id string, fl uint16, data []byte, tagU
 		if id == "USLT" {
 			name = FieldLyrics
 		}
-		m.add(name, v)
-		record(id, []string{v})
+		d.add(name, v)
+		d.from(name)
 	case id == "APIC":
 		p, ok := decodePicture(data, ver)
 		if !ok {
 			keep()
 			return nil
 		}
-		m.Pictures = append(m.Pictures, p)
-		src.order = append(src.order, id3Item{pic: len(src.pics)})
-		src.pics = append(src.pics, id3Pic{pic: p, body: body})
+		t.Meta.Pictures = append(t.Meta.Pictures, p)
+		t.frames = append(t.frames, id3Item{id: id, body: data, pic: &p})
 	default:
 		keep()
 	}
 	return nil
 }
 
-// textFrame maps a text frame's values to fields.
-func textFrame(t *Tag, src *id3Source, id string, values []string, keep func(), record func(string, []string)) error {
-	m := t.Meta
-	switch id {
+// unpackFrame undoes the flags of a frame: extra bytes, unsynchronisation and compression. What is encrypted
+// can't be read.
+func unpackFrame(ver int, id string, fl uint16, data []byte, tagUnsync bool) (plain []byte, encrypted bool, err error) {
+	var compressed, unsync bool
+	skip := 0
+	extra := func(flag uint16, n int) bool {
+		if fl&flag == 0 {
+			return false
+		}
+		skip += n
+		return true
+	}
+	switch ver {
+	case 3:
+		compressed, encrypted = extra(0x80, 4), extra(0x40, 1)
+		extra(0x20, 1) // group
+	case 4:
+		compressed, encrypted = extra(0x08, 0), extra(0x04, 1)
+		extra(0x40, 1) // group
+		extra(0x01, 4) // length
+		unsync = fl&0x02 != 0 || tagUnsync
+	}
+	if skip > len(data) {
+		return nil, false, damaged("ID3v2 frame %s", id)
+	}
+	data = data[skip:]
+	if unsync {
+		data = deunsync(data)
+	}
+	if encrypted || !compressed {
+		return data, encrypted, nil
+	}
+	zr, err := zlib.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, false, damaged("ID3v2 frame %s: compressed data", id)
+	}
+	plain, err = io.ReadAll(io.LimitReader(zr, maxID3v2+1))
+	if err != nil || len(plain) > maxID3v2 {
+		return nil, false, damaged("ID3v2 frame %s: compressed data", id)
+	}
+	return plain, false, nil
+}
+
+// textFrame maps the values of the current frame, a text frame, to fields; false if there are none for it.
+func (d *frameDecoder) textFrame(values []string) bool {
+	m := d.t.Meta
+	switch d.id {
 	case "TRCK", "TPOS":
 		n, tot := splitPair(values[0])
 		nf, tf := FieldTrack, FieldTotalTracks
-		if id == "TPOS" {
+		if d.id == "TPOS" {
 			nf, tf = FieldDisc, FieldTotalDiscs
 		}
 		if n != "" {
-			m.add(nf, n)
+			d.add(nf, n)
 		}
 		if tot != "" {
-			m.add(tf, tot)
+			d.add(tf, tot)
 		}
-		record(id, []string{joinPair(n, tot)})
+		d.from(nf, tf)
 	case "TCON":
 		g := make([]string, 0, len(values))
 		for _, v := range values {
 			g = append(g, splitGenres(v)...)
 		}
-		m.add(FieldGenre, g...)
-		record(id, g)
+		d.add(FieldGenre, g...)
+		d.from(FieldGenre)
 	case "TDRC":
-		m.add(FieldDate, values...)
-		record(id, values)
+		d.add(FieldDate, values...)
+		d.from(FieldDate)
 	case "TYER":
 		y := strings.TrimSpace(values[0])
-		if d := src.entries["TDAT"]; d != nil && len(d.values) > 0 {
-			y = dateWithDay(y, d.values[0])
+		if d.year == "" {
+			d.year = y
 		}
-		m.add(FieldDate, y)
-		record(id, []string{strings.TrimSpace(values[0])})
+		d.add(FieldDate, dateWithDay(y, d.day))
+		d.from(FieldDate)
 	case "TDAT":
-		v := strings.TrimSpace(values[0])
-		record(id, []string{v})
+		if d.day == "" {
+			d.day = strings.TrimSpace(values[0])
+		}
 		// TDAT usually follows TYER: complete the date read from it.
-		if y := src.entries["TYER"]; y != nil && len(y.values) > 0 {
-			m.Set(FieldDate, dateWithDay(y.values[0], v))
+		if d.year != "" {
+			m.Set(FieldDate, dateWithDay(d.year, strings.TrimSpace(values[0])))
 		}
+		d.from(FieldDate)
 	case "TDOR", "TORY":
-		m.add(FieldOrigDate, values...)
-		record(id, values)
+		d.add(FieldOrigDate, values...)
+		d.from(FieldOrigDate)
 	default:
-		name, ok := textFrames[id]
+		name, ok := textFrames[d.id]
 		if !ok {
-			keep()
-			return nil
+			return false
 		}
-		m.add(name, values...)
-		record(id, values)
+		d.add(name, values...)
+		d.from(name)
 	}
-	return nil
+	return true
 }
 
 // splitGenres turns one TCON value into genre names: "(17)(18)" or

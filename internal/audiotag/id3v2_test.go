@@ -141,7 +141,9 @@ func TestEncryptedFrames(t *testing.T) {
 		if len(m.Frames) != 1 || !m.Frames[0].Encrypted || string(m.Frames[0].Data) != "\x05secret" || m.First(FieldTitle) != "" {
 			t.Fatalf("v2.%d: %s %+v", c.ver, fieldsString(m), m.Frames)
 		}
-		if out := write(t, src, f, Plan{Meta: m, ID3v2Version: c.ver, Padding: PadNone}); !bytes.Equal(out, src) {
+		p := f.PlanFor(m)
+		p.ID3v2Version, p.Padding = c.ver, PadNone
+		if out := write(t, src, f, p); !bytes.Equal(out, src) {
 			t.Errorf("v2.%d: changed by a rewrite", c.ver)
 		}
 		g := mustRead(t, write(t, src, f, Plan{Meta: m, ID3v2Version: 7 - c.ver, Padding: PadNone}))

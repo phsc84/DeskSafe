@@ -32,6 +32,7 @@ type Plan struct {
 	Padding      Padding
 	// What the APEv2 and the ID3v1 tag get when it isn't Meta (PlanKeeping).
 	ape, id3v1 content
+	id3v2      *Tag // of the file, for what stays as it is (PlanFor); nil: every frame is written anew
 }
 
 // PaddingBytes is the padding plan p gives file f.
@@ -55,18 +56,7 @@ func Write(w io.Writer, src io.ReaderAt, f *File, p Plan) error {
 	if f.Format == FLAC {
 		head, err = encodeFLACHead(f, p.Meta, pad)
 	} else {
-		var prev *id3Source
-		for _, t := range f.Tags {
-			if t.Kind == ID3v2 {
-				prev = t.id3
-				break
-			}
-		}
-		ver := p.ID3v2Version
-		if ver != 3 {
-			ver = 4
-		}
-		head, err = encodeID3v2(p.Meta, ver, prev, pad)
+		head, err = encodeID3v2(p.Meta, p.version(), p.id3v2, pad)
 	}
 	if err != nil {
 		return err
