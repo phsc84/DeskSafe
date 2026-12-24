@@ -107,7 +107,8 @@ func Apply(ctx context.Context, path string, change Change, keepModTime bool, un
 	return res, nil
 }
 
-// writeTemp writes the new file and returns its size and SHA-256.
+// writeTemp writes the new file and returns its size and SHA-256. What it
+// leaves on an error, Apply removes.
 func writeTemp(ctx context.Context, tmp string, src io.ReaderAt, f *audiotag.File, p audiotag.Plan) (int64, [32]byte, error) {
 	var sum [32]byte
 	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
@@ -128,7 +129,6 @@ func writeTemp(ctx context.Context, tmp string, src io.ReaderAt, f *audiotag.Fil
 		err = cerr
 	}
 	if err != nil {
-		os.Remove(tmp)
 		return 0, sum, err
 	}
 	copy(sum[:], h.Sum(nil))

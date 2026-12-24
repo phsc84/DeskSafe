@@ -105,9 +105,7 @@ func (e Edit) pictures(m *audiotag.Metadata) {
 	if e.RemovePictures {
 		m.Pictures = nil
 	}
-	if len(e.RemoveTypes) > 0 {
-		m.Pictures = slices.DeleteFunc(m.Pictures, func(p audiotag.Picture) bool { return slices.Contains(e.RemoveTypes, p.Type) })
-	}
+	m.Pictures = slices.DeleteFunc(m.Pictures, func(p audiotag.Picture) bool { return slices.Contains(e.RemoveTypes, p.Type) })
 	if e.Cover != nil {
 		m.Pictures = slices.DeleteFunc(m.Pictures, func(p audiotag.Picture) bool { return p.Type == audiotag.PictureFront })
 		c := *e.Cover
