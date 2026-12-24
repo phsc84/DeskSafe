@@ -1,5 +1,5 @@
 {
-  "commit": "1f1dc07",
+  "commit": "14b2811",
   "date": "2026-12-24",
   "checks": {
     "deadcode": [],
@@ -10,21 +10,16 @@
     "vet": []
   },
   "size": {
-    "files": 191,
+    "files": 192,
     "functions": 1648,
     "over": [
       {
-        "name": "internal/audiotag/id3v2.go readID3v2At",
-        "measure": "complexity",
-        "value": 21
-      },
-      {
-        "name": "internal/audiotag/id3v2.go decodeFrame",
+        "name": "internal/audiotag/id3v2_frames.go decodeFrame",
         "measure": "complexity",
         "value": 34
       },
       {
-        "name": "internal/audiotag/id3v2.go decodeFrame",
+        "name": "internal/audiotag/id3v2_frames.go decodeFrame",
         "measure": "lines",
         "value": 143
       },
@@ -82,8 +77,8 @@
       "reached": 94
     },
     "internal/audiotag": {
-      "statements": 1283,
-      "reached": 1272
+      "statements": 1287,
+      "reached": 1276
     },
     "internal/audiotag/audiotest": {
       "statements": 234,
@@ -123,7 +118,7 @@
     },
     "internal/gui": {
       "statements": 1549,
-      "reached": 1304
+      "reached": 1303
     },
     "internal/gui/guitest": {
       "statements": 64,
@@ -430,7 +425,7 @@
   },
   "sources": {
     "internal/audio": "9b74ef0c38311ca8",
-    "internal/audiotag": "56ce6983e7711196",
+    "internal/audiotag": "b9aea2892d89292f",
     "internal/core": "6d59197ca8a36c66",
     "internal/folderrun": "974ca1343d38f1f0",
     "internal/fsutil": "e265323a11194c08",

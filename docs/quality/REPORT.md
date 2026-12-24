@@ -2,7 +2,7 @@
 
 Written by `go run ./tools/quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 1 (Clean).** The goal is level 3. Measured 2026-12-24 at `1f1dc07`.
+**Level 2 (Maintainable).** The goal is level 3. Measured 2026-12-24 at `14b2811`.
 
 ## Conditions
 
@@ -15,12 +15,12 @@ Written by `go run ./tools/quality` from the files beside it; do not edit it. [S
 | 1 | Findings of deadcode | 0 | 0 | met |
 | 1 | Findings of tests | 0 | 0 | met |
 | 1 | Checks run before every merge | yes | CI on every pull request into `main` | met |
-| 2 | Functions with a complexity over 20 | 0 without a reason | 2, and 4 with a reason | **open** |
-| 2 | Functions over 100 lines | 0 without a reason | 1, and 2 with a reason | **open** |
+| 2 | Functions with a complexity over 20 | 0 without a reason | 0, and 5 with a reason | met |
+| 2 | Functions over 100 lines | 0 without a reason | 0, and 3 with a reason | met |
 | 2 | Files over 500 lines | 0 without a reason | 0 | met |
 | 2 | Test coverage of the program | 75 % | 80.9 % | met |
 | 2 | Critical packages with 90 % coverage | all | 10 of 10 | met |
-| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 80.0 %, 1 packages missing or out of date | **unknown** |
+| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 80.0 % | **open** |
 | 3 | Failures with a test, for each operation that changes files | all | 9 of 16 | **open** |
 | 3 | Serious defects in the last full review | 0 | 2 (2026-12-24) | **open** |
 | 4 | Full reviews in a row without a serious defect | 2 | 0 | **open** |
@@ -34,7 +34,7 @@ Only a package's own tests count. A mutant is a deliberate bug.
 | Package | Coverage | Mutants noticed | Tried |
 |---|---|---|---|
 | `internal/audio` | 97.0 % | 80 % | 60 of 453 |
-| `internal/audiotag` | 99.1 % | 80 %, out of date | 60 of 1081 |
+| `internal/audiotag` | 99.1 % | 80 % | 60 of 1081 |
 | `internal/core` | 96.6 % | 82 % | 60 of 292 |
 | `internal/folderrun` | 91.0 % | 78 % | 60 of 226 |
 | `internal/fsutil` | 95.1 % | 68 % | 60 of 118 |
@@ -46,18 +46,9 @@ Only a package's own tests count. A mutant is a deliberate bug.
 
 ## Above a size limit, without a reason
 
-Measured: 191 files, 1648 functions.
+Measured: 192 files, 1648 functions.
 
-| Where | Value |
-|---|---|
-| `internal/audiotag/id3v2.go decodeFrame` | 34 complexity |
-| `internal/audiotag/id3v2.go readID3v2At` | 21 complexity |
-| `internal/audiotag/id3v2.go decodeFrame` | 143 lines |
-
-Exceptions in `project.json` that are no longer needed:
-
-- `internal/audiotag/id3v2_frames.go decodeFrame` (complexity)
-- `internal/audiotag/id3v2_frames.go decodeFrame` (lines)
+None.
 
 ## Failure tests
 

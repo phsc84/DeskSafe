@@ -21,7 +21,7 @@ First the missing tests, written against the unchanged code; then the functions,
 | Files over 500 lines | 1 | 0 |
 | Critical packages with 90 % coverage | 3 of 10 | 10 of 10 |
 | Coverage of the program | 76.9 % | 80.9 % |
-| Deliberate bugs noticed (level 3) | 63.3 % | 81.0 %, 1 packages missing or out of date % |
+| Deliberate bugs noticed (level 3 needs 80 %) | 63.3 % | just under 80.0 % |
 | Tracked files | 339 | 352 |
 | Go lines, production / tests | 33,410 / 11,744 | 33,700 / 14,111 |
 
@@ -49,7 +49,7 @@ Coverage of each critical package and the mutants that no test noticed: [quality
 
 ## 6. Carried over
 
-- For level 3 (the goal for 1.0): tests that notice 80 % of the deliberate bugs, the 7 failures without a test, and a full review that finds nothing serious. The report lists the first two one by one.
+- For level 3 (the goal for 1.0): the last few deliberate bugs up to 80 % (`recycle` 44 % and `fsutil` 68 % are the lowest), the 7 failures without a test, and a full review that finds nothing serious. The report lists the first two one by one.
 - `clipboard` and `recycle` can only be tested fully by hand: TEST-CHECKLIST.
 
 Next free ID: RF-35.
