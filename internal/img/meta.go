@@ -38,8 +38,12 @@ func jpegMeta(b []byte) Meta {
 			break
 		}
 		marker := b[pos+1]
-		if marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0x01 || marker == 0xFF {
+		if marker == 0xFF { // a fill byte
 			pos++
+			continue
+		}
+		if marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0x01 { // markers without a segment
+			pos += 2
 			continue
 		}
 		if marker == 0xDA || marker == 0xD9 { // start of scan: metadata comes before
