@@ -10,7 +10,7 @@
 
 | ID | What | Who | State |
 |---|---|---|---|
-| RF-36 | Tests that notice 80 % of the deliberate bugs | Developer | open |
+| RF-36 | Tests that notice 80 % of the deliberate bugs | Developer | done 2026-12-24: 83.9 % |
 | RF-37 | A test for each failure of an operation that changes files | Developer | done 2026-12-24 |
 | RF-38 | Full review of all critical packages | Developer | done 2026-12-24: 5 serious, SF-1 to SF-7 |
 | RF-39 | Second full review, after the fixes | Developer | open |
@@ -44,9 +44,9 @@ Next free IDs: SF-8, RF-40.
 
 | Measure | Start | Result |
 |---|---|---|
-| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | |
-| Failures without a test | 7 of 16 | |
-| Serious defects in the last full review | 2 (round 2, fixed) | |
+| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 83.9 %, with a new choice of 150 for each package |
+| Failures without a test | 7 of 16 | 0 |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38, fixed); RF-39 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.
