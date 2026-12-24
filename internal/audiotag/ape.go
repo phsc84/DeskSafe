@@ -215,7 +215,10 @@ func lyrics3EndingAt(rd *reader, start, end int64) *Tag {
 		return nil
 	}
 	tail := rd.peek(end-15, 15)
-	if len(tail) == 15 && string(tail[6:]) == "LYRICS200" && isDigits(string(tail[:6])) {
+	if len(tail) < 15 {
+		return nil
+	}
+	if string(tail[6:]) == "LYRICS200" && isDigits(string(tail[:6])) {
 		n := int64(0)
 		for _, c := range tail[:6] {
 			n = n*10 + int64(c-'0')

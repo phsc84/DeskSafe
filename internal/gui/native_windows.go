@@ -226,8 +226,6 @@ func (n *native) Close() {
 	})
 }
 
-// --- drawing ---
-
 // --- the window itself ---
 
 func (n *native) message(msg uint32, wparam, lparam uintptr) (uintptr, bool) {

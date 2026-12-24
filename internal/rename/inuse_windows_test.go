@@ -3,6 +3,7 @@ package rename
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,18 +32,33 @@ func TestInUse(t *testing.T) { // RN-9
 	}
 	short := lock(t, ops[0].From)
 	time.AfterFunc(100*time.Millisecond, func() { windows.CloseHandle(short) }) //nolint:errcheck // a test
-	if errs := Execute(ops[:1]); errs[0] != nil {
+	if _, errs := Execute(ops[:1]); errs[0] != nil {
 		t.Errorf("a file that is in use for a moment: %v", errs[0])
 	}
 	for _, op := range ops[1:] {
 		defer windows.CloseHandle(lock(t, op.From)) //nolint:errcheck // a test
 	}
 	began := time.Now()
-	errs := Execute(ops[1:])
+	_, errs := Execute(ops[1:])
 	if errs[0] == nil || errs[1] == nil {
 		t.Errorf("files in use: %v", errs)
 	}
 	if took := time.Since(began); took > 3*time.Second {
 		t.Errorf("waited %v for two files", took)
+	}
+}
+
+// TestStranded: an item that gets neither its new name nor its old one back is reported under the name it
+// has now, which still tells which item it is (RN-9).
+func TestStranded(t *testing.T) {
+	dir := tree(t, "a.txt", "b.txt", "c.txt")
+	// c.txt is there, so b.txt can't become it. It was set aside, as a.txt wants its name; the order lets
+	// a.txt have that before b.txt fails.
+	now, errs := Execute(ops(dir, "a.txt", "b.txt", "b.txt", "c.txt"))
+	if errs[0] != nil || errs[1] == nil || now[0] != "b.txt" || now[1] != "b (renaming).txt" {
+		t.Errorf("%q %v", now, errs)
+	}
+	if got, want := names(t, dir), []string{"b (renaming).txt=b.txt", "b.txt=a.txt", "c.txt=c.txt"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

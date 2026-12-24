@@ -97,7 +97,7 @@ func recompressJPEGs(ctx context.Context, pc *model.Context, quality, maxDim int
 		if e == nil || e.Free || e.Object == nil {
 			continue
 		}
-		if sd, ok := e.Object.(types.StreamDict); ok && eligible(sd) {
+		if sd, ok := e.Object.(types.StreamDict); ok && eligible(sd) && !hasMatte(pc, sd) {
 			entries = append(entries, e)
 		}
 	}
@@ -159,6 +159,19 @@ func eligible(sd types.StreamDict) bool {
 		return false
 	}
 	return true
+}
+
+// hasMatte: the picture was blended with a colour that its soft mask names (/Matte), or it is such a mask.
+// Viewers undo that pixel by pixel, so both must keep their size.
+func hasMatte(pc *model.Context, sd types.StreamDict) bool {
+	if sd.Dict["Matte"] != nil {
+		return true
+	}
+	if sd.Dict["SMask"] == nil {
+		return false
+	}
+	mask, _, err := pc.DereferenceStreamDict(sd.Dict["SMask"])
+	return err != nil || mask != nil && mask.Dict["Matte"] != nil
 }
 
 // recompressOne decodes, optionally downsamples and re-encodes one image.

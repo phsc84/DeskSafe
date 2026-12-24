@@ -1,8 +1,10 @@
 package fsutil
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -46,4 +48,31 @@ func TestSweepTemp(t *testing.T) { // WN-4
 	if _, err := os.Stat(filepath.Join(dir, gone[0])); err != nil {
 		t.Error("looked through again")
 	}
+}
+
+// TestSweepOnce: nobody writes into a folder while it is still looked through (WN-4).
+func TestSweepOnce(t *testing.T) {
+	dir := t.TempDir()
+	old := time.Now().Add(-25 * time.Hour)
+	for i := range 400 {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf(".desksafe-%d.tmp", i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		os.Chtimes(filepath.Join(dir, fmt.Sprintf(".desksafe-%d.tmp", i)), old, old) //nolint:errcheck // a test
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			f, err := CreateTemp(dir)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			f.Close()
+			if left, _ := filepath.Glob(filepath.Join(dir, ".desksafe-*.tmp")); len(left) > 8 {
+				t.Errorf("written while %d old files are still there", len(left)-1)
+			}
+		})
+	}
+	wg.Wait()
 }

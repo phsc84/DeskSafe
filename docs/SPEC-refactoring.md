@@ -66,12 +66,15 @@ No item may break one of these. A plan may add constraints, never remove one.
 - Follow every `error` of `fsutil`, `rename`, `audio`, `folderrun`, `recycle` and `core` to its end. What is deleted when it occurs, and is that certainly not the only copy?
 - Between checking and doing: the file was changed, renamed, opened by another program, or its drive is gone.
 - After a rename: every page and every Undo that knows the old name, with swapped and shifted names too.
+- What does the user read when Windows refuses? No paths of temporary files, no names of functions.
+- An error that is dropped (`_`, a shorter result): what does the code take the missing data for?
 - Cancel, closing the window and a panic at each step of a job: no temporary file stays, finished files stay and are reported.
 - *Delete originals*: only after the output has been read back and checked.
 
 ### 4.4 Security
 
 - Every parser of Go code (HEIC, audio tags, Proton Pass, regular expressions, names) has bounds and a fuzz target; decompressing has a limit.
+- What promises to remove something (location, tags, pages) says so when it can't be sure.
 - What stays on disk: temporary folder, previews, clipboard. Is it gone after the end, also after a crash?
 - The sandbox: a module sees its work folder and single files read-only, nothing else.
 - Texts from files are shown as plain text (SEC-7).
@@ -79,7 +82,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 
 ### 4.5 Performance
 
-- Every list with 20,000 files: adding, sorting, typing, renaming, leaving and coming back (PERF-3). Growth faster than the number of files is a finding.
+- Every list with 20,000 files: adding, sorting, typing, renaming, selecting all, leaving and coming back (PERF-3), with files that have content. Growth faster than the number of files is a finding.
 - Start (PERF-2), size of the exe (PERF-1), handles of windows, fonts and bitmaps (PERF-4).
 - What blocks the window's thread, including work that Go can't interrupt.
 
@@ -146,6 +149,8 @@ A dropped item keeps its ID with "Dropped: reason".
 - **A small screen is a different PC.** CI has 1024 × 768; a test window must be allowed to be larger than the screen.
 - **A flaky test is a finding until it is explained.** The runaway test of Ghostscript failed because Go can't interrupt WebAssembly, which concerns the program too, not only the test.
 - **Compare with the original, but know its quirks.** The fuzz test of Rename's expressions compares with Go's, which differ from JavaScript's in a few places; those are left out there and tested by hand.
+- **A speed test measures only what it makes happen.** The one for large lists took the fastest of three runs, and only the first did the work; its files had no tags.
+- **Removing must fail closed.** Whoever ticks *Remove location* wants to know when it didn't work.
 
 ## 9. Closing a round
 

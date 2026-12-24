@@ -57,9 +57,6 @@ type facts struct {
 	claim         *Claim
 }
 
-// ErrNeedsPassword: the file can't be opened without a user password (AN-2).
-var ErrNeedsPassword = errors.New("this PDF needs a password to open")
-
 // Analyze reads a PDF's structure, without rendering pages (AN-4).
 func Analyze(ctx context.Context, path string) (*Analysis, error) {
 	fi, err := os.Stat(path)
@@ -72,8 +69,8 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 		return a, nil
 	}
 	f, err := read(ctx, path)
-	if errors.Is(err, ErrNeedsPassword) {
-		a.Blocking = append(a.Blocking, "This PDF needs a password to open. Remove the password first.")
+	if errors.Is(err, pdf.ErrNeedsPassword) {
+		a.Blocking = append(a.Blocking, pdf.ErrNeedsPassword.Error())
 		return a, nil
 	}
 	if err != nil {
@@ -140,7 +137,7 @@ func read(ctx context.Context, path string) (*facts, error) {
 	info, err := api.PDFInfo(ctx, file, path, nil, true, pdf.Config())
 	if err != nil {
 		if errors.Is(err, pdfcpu.ErrWrongPassword) {
-			return nil, ErrNeedsPassword
+			return nil, pdf.ErrNeedsPassword
 		}
 		return nil, err
 	}

@@ -295,9 +295,9 @@ func capitalize(s string) string {
 	return strings.ToUpper(string(first)) + s[n:]
 }
 
-// sentence is an error as it is shown: with a capital letter and a full stop.
+// sentence is an error as it is shown: in words for the user (UI-5c), with a capital letter and a full stop.
 func sentence(err error) string {
-	s := capitalize(err.Error())
+	s := capitalize(fsutil.Reason(err))
 	if s != "" && !strings.ContainsAny(s[len(s)-1:], ".!?") {
 		s += "."
 	}

@@ -2,8 +2,6 @@
 
 package win32
 
-var ()
-
 // Keys and messages of edit controls.
 const (
 	VK_LEFT  = 0x25

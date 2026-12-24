@@ -96,7 +96,8 @@ func TestExecute(t *testing.T) {
 					t.Fatalf("check %v: %v", o[i], err)
 				}
 			}
-			for i, err := range Execute(o) {
+			_, errs := Execute(o)
+			for i, err := range errs {
 				if err != nil {
 					t.Errorf("%v: %v", o[i], err)
 				}
@@ -114,7 +115,7 @@ func TestNeverReplaces(t *testing.T) {
 	if errs := Check(o); errs[0] == nil || !strings.Contains(errs[0].Error(), "already exists") {
 		t.Errorf("check: %v", errs[0])
 	}
-	errs := Execute(append(o, ops(dir, "c", "d")...)) // forced past the check
+	_, errs := Execute(append(o, ops(dir, "c", "d")...)) // forced past the check
 	if errs[0] == nil || errs[1] != nil {
 		t.Errorf("execute: %v", errs)
 	}
@@ -165,5 +166,35 @@ func TestList(t *testing.T) {
 	}
 	if _, err := List(root, 3); err == nil || !strings.Contains(err.Error(), "more than 3 items") {
 		t.Errorf("limit: %v", err)
+	}
+}
+
+// TestSetAside: the names during a swap tell which item is which (RN-9).
+func TestSetAside(t *testing.T) {
+	long := strings.Repeat("ä", 250)
+	for _, c := range []struct {
+		name string
+		n    int
+		want string
+	}{
+		{"photo.jpg", 1, "photo (renaming).jpg"},
+		{"photo.jpg", 3, "photo (renaming 3).jpg"},
+		{"folder", 1, "folder (renaming)"},
+		{".hidden", 1, ".hidden (renaming)"},
+		{long + ".jpg", 1, strings.Repeat("ä", 240) + " (renaming).jpg"},
+		{"1. " + long, 1, "1. " + strings.Repeat("ä", 241) + " (renaming)"},
+		{strings.Repeat("😀", 127), 1, strings.Repeat("😀", 122) + " (renaming)"},
+	} {
+		got := asideName(c.name, c.n)
+		if got != c.want || ValidName(got) != nil {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+
+	dir := tree(t, "a.txt", "b.txt", "a (renaming).txt")
+	pause := patience(0)
+	wanted := map[string]bool{key(filepath.Join(dir, "A (renaming 2).txt")): true}
+	if name, err := pause.setAside(filepath.Join(dir, "a.txt"), wanted); name != "a (renaming 3).txt" || err != nil {
+		t.Errorf("%q %v", name, err)
 	}
 }

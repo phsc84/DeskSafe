@@ -23,12 +23,9 @@ func (p *editTags) openPanel(files []*track) {
 	if len(files) < 2 {
 		p.numbering = false
 	}
-	for _, f := range files {
-		for _, name := range p.fieldsOf(files) {
-			if f.value(name) != files[0].value(name) {
-				p.multi[name] = true
-			}
-		}
+	for _, name := range p.fieldsOf(files) {
+		first := files[0].value(name)
+		p.multi[name] = slices.ContainsFunc(files, func(f *track) bool { return f.value(name) != first })
 	}
 }
 

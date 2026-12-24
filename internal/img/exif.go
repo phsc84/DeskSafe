@@ -127,16 +127,16 @@ func (x Exif) Orientation() int {
 // Patch returns a copy with the IM-7b changes: orientation 1, pixel size
 // width x height, no thumbnail (IFD1 unlinked); with stripGPS, the GPS IFD
 // emptied (IM-7d). A structure it can't follow is returned with what could
-// be patched.
-func (x Exif) Patch(width, height int, stripGPS bool) Exif {
-	out := Exif(append([]byte(nil), x...))
+// be patched; ok is false if a location may still be in it that should be gone.
+func (x Exif) Patch(width, height int, stripGPS bool) (out Exif, ok bool) {
+	out = Exif(append([]byte(nil), x...))
 	t, err := parseTIFF(out)
 	if err != nil {
-		return out
+		return out, !stripGPS
 	}
 	es, next, ok := t.ifd(t.ifd0())
 	if !ok {
-		return out
+		return out, !stripGPS
 	}
 	if e, ok := find(es, tagOrientation); ok {
 		t.setInline(e, 1)
@@ -155,35 +155,50 @@ func (x Exif) Patch(width, height int, stripGPS bool) Exif {
 		}
 	}
 	if stripGPS {
-		if e, ok := find(es, tagGPSIFD); ok {
-			if off, ok := t.u32(e.at + 8); ok {
-				if gps, gnext, ok := t.ifd(int(off)); ok {
-					// Zero the entries and their out-of-line values, then
-					// leave an empty IFD.
-					for _, g := range gps {
-						t.zeroValue(g)
-						clear(t.b[g.at : g.at+12])
-					}
-					t.bo.PutUint16(t.b[off:], 0)
-					t.bo.PutUint32(t.b[gnext:], 0)
-				}
+		for _, e := range es {
+			if e.tag == tagGPSIFD && !t.empty(e) {
+				return out, false
 			}
 		}
 	}
-	return out
+	return out, true
+}
+
+// empty zeroes the entries of the IFD that e leads to and their values, and leaves an IFD without entries.
+// It reports whether everything was found.
+func (t *tiffHdr) empty(e entry) bool {
+	off, _ := t.u32(e.at + 8)
+	sub, next, ok := t.ifd(int(off))
+	if !ok || e.count != 1 {
+		return false
+	}
+	for _, g := range sub {
+		if !t.zeroValue(g) {
+			return false
+		}
+		clear(t.b[g.at : g.at+12])
+	}
+	t.bo.PutUint16(t.b[off:], 0)
+	t.bo.PutUint32(t.b[next:], 0)
+	return true
 }
 
 var typeSize = map[uint16]int{1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
 
-// zeroValue clears an entry's value stored outside the entry.
-func (t *tiffHdr) zeroValue(e entry) {
+// zeroValue clears an entry's value if that is stored outside the entry. It reports whether it is known
+// where that is.
+func (t *tiffHdr) zeroValue(e entry) bool {
+	if typeSize[e.typ] == 0 {
+		return false
+	}
 	size := typeSize[e.typ] * int(e.count)
 	if size <= 4 {
-		return
+		return true
 	}
 	off, ok := t.u32(e.at + 8)
 	if !ok || int(off)+size > len(t.b) || int(off) < 8 {
-		return
+		return false
 	}
 	clear(t.b[off : int(off)+size])
+	return true
 }

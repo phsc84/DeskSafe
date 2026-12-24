@@ -7,7 +7,6 @@ package folderrun
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -94,7 +93,7 @@ func Find(ctx context.Context, o Options, t Tool, found func(int)) ([]File, erro
 			if rel == "" {
 				return errUnreachable
 			}
-			files = append(files, File{Rel: rel, Fail: "The folder can't be read: " + reason(err)})
+			files = append(files, File{Rel: rel, Fail: "The folder can't be read: " + fsutil.Reason(err)})
 			return nil
 		}
 		var dirs []string
@@ -193,17 +192,3 @@ func sameDir(a, b string) bool {
 }
 
 var errUnreachable = errors.New("The folder can't be reached any more.")
-
-// reason is an error without the operation and path that Go adds: the path
-// is shown anyway.
-func reason(err error) string {
-	var pe *fs.PathError
-	if errors.As(err, &pe) && pe.Err != nil {
-		return fmt.Sprint(pe.Err)
-	}
-	var le *os.LinkError
-	if errors.As(err, &le) && le.Err != nil {
-		return fmt.Sprint(le.Err)
-	}
-	return err.Error()
-}

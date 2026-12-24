@@ -44,3 +44,26 @@ func CopyTimes(from fs.FileInfo, path string) error {
 func DiskFull(err error) bool {
 	return errors.Is(err, windows.ERROR_DISK_FULL) || errors.Is(err, windows.ERROR_HANDLE_DISK_FULL)
 }
+
+// systemReason explains the errors that only Windows has; "" for others.
+func systemReason(err error) string {
+	var no syscall.Errno
+	if !errors.As(err, &no) {
+		return ""
+	}
+	switch no {
+	case windows.ERROR_PATH_NOT_FOUND, windows.ERROR_INVALID_DRIVE:
+		return "the folder can't be found"
+	case windows.ERROR_NOT_READY, windows.ERROR_BAD_NETPATH, windows.ERROR_DEV_NOT_EXIST, windows.ERROR_UNEXP_NET_ERR,
+		windows.ERROR_NETNAME_DELETED, windows.ERROR_BAD_NET_NAME, windows.ERROR_SEM_TIMEOUT, windows.ERROR_DEVICE_NOT_CONNECTED,
+		windows.ERROR_NETWORK_UNREACHABLE, windows.ERROR_HOST_UNREACHABLE:
+		return "the drive or network folder can't be reached"
+	case windows.ERROR_WRITE_PROTECT:
+		return "the drive is write-protected"
+	case windows.ERROR_CRC, windows.ERROR_IO_DEVICE:
+		return "the drive reports an error"
+	case windows.ERROR_FILENAME_EXCED_RANGE:
+		return "the name or path is too long"
+	}
+	return ""
+}

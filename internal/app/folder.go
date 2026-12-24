@@ -358,5 +358,3 @@ func (m *folderMode) showConfirm(s *view.Screen) {
 			view.Button{ID: "delete-now", Text: "&Delete permanently", Do: func() { m.run(true) }, Disabled: !m.understood},
 			view.Button{ID: "keep", Text: "&Keep these originals", Primary: true, Do: func() { m.run(false) }}}}}
 }
-
-// --- Archive (PDF/A) ------------------------------------------------------------------------------------

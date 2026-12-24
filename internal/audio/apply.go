@@ -182,7 +182,7 @@ func (c *ctxWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// describe turns system errors into the reasons of AU-10.
+// describe finds the reasons that AU-10 names; the others are explained where they are shown (fsutil.Reason).
 func describe(err error) error {
 	var gone *fsutil.GoneError
 	switch {
@@ -192,12 +192,6 @@ func describe(err error) error {
 		return gone
 	case fsutil.InUse(err):
 		return ErrInUse
-	case fsutil.DiskFull(err):
-		return errors.New("the disk is full")
-	case errors.Is(err, fs.ErrPermission):
-		return errors.New("access denied")
-	case errors.Is(err, fs.ErrNotExist):
-		return errors.New("the file no longer exists")
 	}
 	return err
 }

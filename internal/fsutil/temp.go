@@ -17,10 +17,8 @@ const AuxSuffix = ".desksafe-tmp"
 
 const staleAge = 24 * time.Hour
 
-var (
-	sweptMu sync.Mutex
-	swept   = map[string]bool{} // folders looked through, by lowercase path
-)
+// swept has a *sync.Once for each folder looked through, by lowercase path.
+var swept sync.Map
 
 // CreateTemp makes a temporary file in dir. The first time, it also deletes
 // what a crash or power cut left there (WN-4).
@@ -30,16 +28,14 @@ func CreateTemp(dir string) (*os.File, error) {
 }
 
 // SweepTemp deletes DeskSafe's temporary files in dir that are older than a
-// day; once per folder and run.
+// day; once per folder and run. Others wait until it is done: a file written meanwhile may already have
+// the old times of its original (CopyTimes).
 func SweepTemp(dir string) {
-	key := strings.ToLower(filepath.Clean(dir))
-	sweptMu.Lock()
-	seen := swept[key]
-	swept[key] = true
-	sweptMu.Unlock()
-	if seen {
-		return
-	}
+	once, _ := swept.LoadOrStore(strings.ToLower(filepath.Clean(dir)), new(sync.Once))
+	once.(*sync.Once).Do(func() { sweep(dir) })
+}
+
+func sweep(dir string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return

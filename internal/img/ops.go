@@ -94,7 +94,10 @@ func Process(p *Picture, o Options) (*Output, error) {
 		}
 	}
 	if len(p.Meta.Exif) > 0 {
-		meta.Exif = p.Meta.Exif.Patch(src.Rect.Dx(), src.Rect.Dy(), o.StripGPS) // IM-7b, IM-7d
+		var ok bool
+		if meta.Exif, ok = p.Meta.Exif.Patch(src.Rect.Dx(), src.Rect.Dy(), o.StripGPS); !ok { // IM-7b, IM-7d
+			meta.Exif, note = nil, "damaged EXIF with the location not kept"
+		}
 	}
 	meta.XMP = patchXMP(p.Meta.XMP, o.StripGPS)
 

@@ -116,5 +116,5 @@ an API or Playwright, those parts are gone.
 3. ✅ `internal/app`: all pages as a model, tested without a window; layout tests of the real pages.
 4. ✅ Server, launcher, web pages, WebAssembly viewer and npm removed.
 
-After it, before the tests with real files: refactoring round 1
+After it, before the tests with real files: refactoring rounds 1 and 2
 ([PLAN-refactoring.md](PLAN-refactoring.md), method in [SPEC-refactoring.md](SPEC-refactoring.md)).

@@ -18,38 +18,38 @@ const (
 	TOTP   = "totp"   // gives a code, never the key itself
 )
 
-// Export is the content of an export. Encoded as JSON it has no secrets:
-// Field.value isn't exported, and Field.Value is empty for secret fields.
+// Export is the content of an export. No exported field has a secret: Field.Value is empty for secret ones,
+// and only Reveal gives them.
 type Export struct {
-	Version string   `json:"version"`
-	Vaults  []string `json:"vaults"` // names, in the file's order
-	Items   []Item   `json:"items"`  // by title
+	Version string
+	Vaults  []string // names, in the file's order
+	Items   []Item   // by title
 
 	fields []*Field // by Field.ID
 }
 
 // Item is one entry of a vault.
 type Item struct {
-	Type     string   `json:"type"` // as shown: "Login", "Note", …
-	Title    string   `json:"title"`
-	Subtitle string   `json:"subtitle"` // user name, email, network, …
-	Vault    string   `json:"vault"`
-	Folder   string   `json:"folder,omitempty"`
-	Trashed  bool     `json:"trashed,omitempty"`
-	Modified int64    `json:"modified,omitempty"` // seconds since 1970
-	Fields   []*Field `json:"fields"`
+	Type     string // as shown: "Login", "Note", …
+	Title    string
+	Subtitle string // user name, email, network, …
+	Vault    string
+	Folder   string
+	Trashed  bool
+	Modified int64 // seconds since 1970
+	Fields   []*Field
 	// Files are the names of attachments; they are in the ZIP, unencrypted
 	// by DeskSafe's reading and not shown.
-	Files []string `json:"files,omitempty"`
+	Files []string
 }
 
 // Field is one value of an item.
 type Field struct {
-	ID      int    `json:"id"`
-	Name    string `json:"name"`
-	Section string `json:"section,omitempty"`
-	Kind    string `json:"kind"`
-	Value   string `json:"value,omitempty"` // only for Text
+	ID      int
+	Name    string
+	Section string
+	Kind    string
+	Value   string // only for Text
 
 	secret string
 }

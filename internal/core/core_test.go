@@ -515,3 +515,32 @@ func TestMessage(t *testing.T) {
 		}
 	}
 }
+
+// TestStranded: an item that keeps its temporary name is followed to it (RN-9).
+func TestStranded(t *testing.T) {
+	dir := t.TempDir()
+	in := func(name string) string { return filepath.Join(dir, name) }
+	for _, name := range []string{"a.txt", "b.txt", "c.txt"} {
+		put(t, in(name), []byte(name))
+	}
+	moves, failed := Rename([]rename.Op{{From: in("a.txt"), To: in("b.txt")}, {From: in("b.txt"), To: in("c.txt")}})
+	if len(failed) != 1 || !strings.Contains(failed[in("b.txt")], "b (renaming).txt") {
+		t.Errorf("%q", failed)
+	}
+	for _, name := range []string{"a.txt", "b.txt", "c.txt"} {
+		if b, err := os.ReadFile(moves.Of(in(name))); string(b) != name {
+			t.Errorf("%s is followed to %s, where %q is (%v)", name, moves.Of(in(name)), b, err)
+		}
+	}
+}
+
+// TestFileErrors: what is wrong with a file is said in words, without the names of temporary files (UI-5c).
+func TestFileErrors(t *testing.T) {
+	c, dir := newCore(t)
+	gone := filepath.Join(dir, "gone.pdf")
+	for _, got := range []string{c.OpenPDF(t.Context(), gone).Error, OpenPicture(gone).Error, Message(write(filepath.Join(dir, "no", "x.pdf"), nil, nil))} {
+		if s := strings.ToLower(got); !strings.Contains(s, "no longer exists") && !strings.Contains(s, "can't be found") || strings.Contains(got, dir) {
+			t.Errorf("%q", got)
+		}
+	}
+}

@@ -1,17 +1,10 @@
 package img
 
 import (
-	"bytes"
 	"context"
 	"image"
-	"image/gif"
-	"image/jpeg"
-	"image/png"
 
-	"golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
-	"golang.org/x/image/tiff"
-	"golang.org/x/image/webp"
 
 	"github.com/phsc84/desksafe/internal/heif"
 )
@@ -60,22 +53,7 @@ func Thumbnail(ctx context.Context, path string, side int, small bool) (*image.R
 	if int64(cfg.Width)*int64(cfg.Height) > MaxPixels { // IM-9
 		return nil, tooLarge(cfg.Width, cfg.Height)
 	}
-	var src image.Image
-	r := bytes.NewReader(b)
-	switch f {
-	case JPEG:
-		src, err = jpeg.Decode(r)
-	case PNG:
-		src, err = png.Decode(r)
-	case GIF:
-		src, err = gif.Decode(r)
-	case BMP:
-		src, err = bmp.Decode(r)
-	case TIFF:
-		src, err = tiff.Decode(r)
-	case WebP:
-		src, err = webp.Decode(r)
-	}
+	src, err := decode(f, b)
 	if err != nil {
 		return nil, err
 	}

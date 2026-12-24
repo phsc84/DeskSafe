@@ -132,7 +132,7 @@ func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func
 		Do:      func(ctx context.Context, k int) (Row, bool) { return r.file(ctx, files[todo[k]]) },
 		Failed: func(k int, err error) Row {
 			f := files[todo[k]]
-			return Row{Path: f.Rel, Before: f.Info.Size(), Warnings: []string{}, Outcome: Failed, Reason: reason(err)}
+			return Row{Path: f.Rel, Before: f.Info.Size(), Warnings: []string{}, Outcome: Failed, Reason: fsutil.Reason(err)}
 		},
 		Started:  func(k int) { r.started(files[todo[k]].Rel) },
 		Finished: func(k int, row Row) { rows[todo[k]] = row; r.finished(&row) },
@@ -160,7 +160,7 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 		if ctx.Err() != nil {
 			return row, false
 		}
-		row.Outcome, row.Reason = Failed, reason(err)
+		row.Outcome, row.Reason = Failed, fsutil.Reason(err)
 		if fsutil.DiskFull(err) {
 			r.stop(errors.New("The output drive is full."))
 		} else if !reachable(r.o.Root) || (r.o.OutDir != "" && !reachable(r.o.OutDir)) {
@@ -238,7 +238,7 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	if final := r.t.FinalName(filepath.Base(f.Rel)); final != r.t.OutputName(filepath.Base(f.Rel)) { // FP-3
 		to := filepath.Join(dir, final)
 		if err := fsutil.RenameNoReplace(out, to); err != nil {
-			row.Warnings = append(row.Warnings, "couldn't be renamed to "+final+": "+reason(err))
+			row.Warnings = append(row.Warnings, "couldn't be renamed to "+final+": "+fsutil.Reason(err))
 		} else {
 			fsutil.CopyTimes(before, to) //nolint:errcheck // Windows may keep other times for a reused name
 			row.Output = final
@@ -274,7 +274,7 @@ func (r *run) delete(path string) (how, keep string) {
 			return "", "no Recycle Bin, not confirmed"
 		}
 		if err := os.Remove(path); err != nil {
-			return "", "couldn't be deleted: " + reason(err)
+			return "", "couldn't be deleted: " + fsutil.Reason(err)
 		}
 		return Deleted, ""
 	}
