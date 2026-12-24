@@ -74,6 +74,7 @@ func (e *editor) prune(ctx context.Context, n *model.Node, depth int) (bool, err
 	var keys []string
 	var keep []bool
 	err := n.Process(ctx, e.XRefTable, func(_ *model.XRefTable, k string, v *types.Object) error {
+		dropStructureDests(*v)
 		stays := !e.toGone(*v, false)
 		if keep = append(keep, stays); stays {
 			keys = append(keys, k)
@@ -129,6 +130,26 @@ func (e *editor) toGone(o types.Object, named bool) bool {
 		return err == nil && e.dests[s] != nil && e.toGone(e.dests[s], false)
 	}
 	return false
+}
+
+// dropStructureDests removes the second destination that links, bookmarks and named destinations of a tagged PDF
+// 2.0 have beside the one on a page: a part of the structure tree, which leads to all of it (PE-2, SF-25).
+func dropStructureDests(o types.Object) {
+	switch o := o.(type) {
+	case types.StreamDict:
+		dropStructureDests(o.Dict)
+	case types.Array:
+		for _, v := range o {
+			dropStructureDests(v)
+		}
+	case types.Dict:
+		if o["D"] != nil {
+			delete(o, "SD")
+		}
+		for _, v := range o {
+			dropStructureDests(v)
+		}
+	}
 }
 
 // annotations unlinks a page's annotations from what was deleted.

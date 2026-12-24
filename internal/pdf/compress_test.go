@@ -215,3 +215,16 @@ func TestPicturesWithColourTable(t *testing.T) {
 		}
 	}
 }
+
+// TestRecompressTwoMarkers: a JPEG that says in two ways how its colours are stored stays as it is (CP-2, SF-30).
+func TestRecompressTwoMarkers(t *testing.T) {
+	for transform, want := range map[byte]bool{0: false, 1: true} {
+		sd := picture(t, 300, 200, false)
+		jfif := "\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+		adobe := "\xFF\xEE\x00\x0EAdobe\x00\x64\x00\x00\x00\x00" + string([]byte{transform})
+		sd.Raw = append([]byte("\xFF\xD8"+jfif+adobe), sd.Raw[2:]...)
+		if got := recompressOne(&sd, 55, 100); got != want {
+			t.Errorf("transform %d: %v", transform, got)
+		}
+	}
+}
