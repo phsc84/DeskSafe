@@ -57,6 +57,7 @@ func TestNewUndo(t *testing.T) {
 	if c.newUndo(ToolTags, []*Audio{{metaSize: audio.UndoLimit}, {metaSize: 1}}) != nil || c.undo.m[ToolTags] != nil {
 		t.Error("more than Undo may keep, or the last run's Undo is still there")
 	}
+	c.inUse.Close()
 	os.RemoveAll(c.tempDir)
 	put(t, c.tempDir, nil) // no folder can be made there
 	if c.newUndo(ToolTags, nil) != nil {
