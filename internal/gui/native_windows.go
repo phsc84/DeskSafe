@@ -704,7 +704,7 @@ func (n *native) preview(m *win32.Msg) bool {
 		}
 	case win32.WM_XBUTTONUP:
 		if win32.HiWord(m.WParam) == win32.XBUTTON1 {
-			return n.run("Alt+Left")
+			return n.run("Back")
 		}
 	case win32.WM_LBUTTONDOWN, win32.WM_RBUTTONDOWN:
 		n.src.Used()

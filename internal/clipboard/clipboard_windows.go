@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 )
 
 var (
@@ -45,16 +44,4 @@ func (system) Clear() error {
 		time.Sleep(50 * time.Millisecond)
 	}
 	return fmt.Errorf("clearing the clipboard failed: %w", err)
-}
-
-// History reports whether Windows keeps a clipboard history (Win+V). What is
-// in it can't be removed by clearing the clipboard.
-func History() bool {
-	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Clipboard`, registry.QUERY_VALUE)
-	if err != nil {
-		return false
-	}
-	defer k.Close()
-	n, _, err := k.GetIntegerValue("EnableClipboardHistory")
-	return err == nil && n != 0
 }
