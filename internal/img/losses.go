@@ -63,11 +63,11 @@ const (
 
 // webpEndsEmpty reports whether the data of the picture ends with many zeros, as in a file whose copying was
 // interrupted. The decoder goes on with them without an error, and the rest of the picture is grey (SF-56).
-// Compressed data doesn't end like that.
+// Compressed data doesn't end like that; transparency that isn't compressed can.
 func webpEndsEmpty(b []byte) (empty bool) {
 	const many = 256
 	webpChunks(b, func(typ string, data []byte) {
-		if typ == "VP8 " || typ == "VP8L" || typ == "ALPH" {
+		if typ == "VP8 " || typ == "VP8L" || typ == "ALPH" && len(data) > 0 && data[0]&3 != 0 {
 			empty = empty || len(data)-len(bytes.TrimRight(data, "\x00")) >= many
 		}
 	})

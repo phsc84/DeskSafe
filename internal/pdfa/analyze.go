@@ -58,6 +58,8 @@ type facts struct {
 	objectStreams bool
 	outputIntent  bool
 	claim         *Claim
+	created       string // the date in the Info dictionary
+	moreAbout     bool   // it says more of itself than the output will
 }
 
 // Analyze reads a PDF's structure, without rendering pages (AN-4).
@@ -118,6 +120,10 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 	if f.tagged {
 		*w = append(*w, "The structure for screen readers is removed.")
 	}
+	if f.moreAbout {
+		*w = append(*w, "Only the title, author, subject, keywords and date in the document's properties are kept.")
+		a.Losses = append(a.Losses, "document properties are removed")
+	}
 	if f.printColours {
 		*w = append(*w, "Print colours are converted to RGB.")
 	}
@@ -168,6 +174,7 @@ func read(ctx context.Context, path string) (*facts, error) {
 	if err != nil {
 		return nil, err
 	}
+	var xmp []byte
 	if root := pc.XRefTable.RootDict; root != nil {
 		_, f.outputIntent = root["OutputIntents"]
 		if d, err := pc.DereferenceDict(root["StructTreeRoot"]); err == nil && d["K"] != nil {
@@ -175,9 +182,13 @@ func read(ctx context.Context, path string) (*facts, error) {
 		}
 		// Only what the document says of itself: a picture or a page from another file can say it, too (SF-54).
 		if sd, _, err := pc.DereferenceStreamDict(root["Metadata"]); err == nil && sd != nil && sd.DecodeWithLimit(maxMetadata) == nil {
-			f.claim = parseClaim(sd.Content)
+			xmp = sd.Content
+			f.claim = parseClaim(xmp)
+		} else if root["Metadata"] != nil {
+			f.moreAbout = true // nobody knows what it says
 		}
 	}
+	f.about(pc, xmp)
 	for _, e := range pc.XRefTable.Table {
 		if e == nil || e.Free || e.Object == nil {
 			continue

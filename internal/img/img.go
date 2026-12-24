@@ -148,7 +148,7 @@ func decode(f string, b []byte) (image.Image, error) {
 	case PNG:
 		return png.Decode(r)
 	case GIF:
-		return gif.Decode(r)
+		return firstFrame(b)
 	case BMP:
 		im, err := bmp.Decode(r)
 		if n, ok := im.(*image.NRGBA); ok {
@@ -161,6 +161,23 @@ func decode(f string, b []byte) (image.Image, error) {
 		return webp.Decode(r)
 	}
 	return nil, ErrUnknownFormat
+}
+
+// firstFrame decodes the first frame of a GIF at its place. It can be smaller than the picture, which is
+// transparent around it; the decoder returns the frame alone (SF-59).
+func firstFrame(b []byte) (image.Image, error) {
+	cfg, err := gif.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	frame, err := gif.Decode(bytes.NewReader(b))
+	whole := image.Rect(0, 0, cfg.Width, cfg.Height)
+	if err != nil || frame.Bounds() == whole {
+		return frame, err
+	}
+	out := image.NewNRGBA(whole)
+	draw.Draw(out, frame.Bounds(), frame, frame.Bounds().Min, draw.Src)
+	return out, nil
 }
 
 // showUnused makes a picture opaque that would be invisible as a whole: many programs write zeros where a BMP

@@ -140,3 +140,25 @@ func TestUnusedTransparency(t *testing.T) {
 		}
 	}
 }
+
+// TestZerosInWebP: many zeros at the end tell of an interrupted copy only in compressed data (SF-56, SF-61).
+func TestZerosInWebP(t *testing.T) {
+	zeros := make([]byte, 300)
+	for name, c := range map[string]struct {
+		typ   string
+		first byte
+		want  bool
+	}{
+		"picture": {"VP8 ", 0, true}, "lossless": {"VP8L", 0x2F, true}, "compressed transparency": {"ALPH", 1, true},
+		"plain transparency": {"ALPH", 0, false}, "plain, filtered": {"ALPH", 0x04, false}, "metadata": {"EXIF", 1, false},
+	} {
+		data := append([]byte{c.first}, zeros...)
+		b := append([]byte("RIFF\x00\x00\x00\x00WEBP"+c.typ), byte(len(data)), byte(len(data)>>8), 0, 0)
+		if got := webpEndsEmpty(append(b, data...)); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if webpEndsEmpty([]byte("RIFF\x00\x00\x00\x00WEBPALPH\x00\x00\x00\x00")) {
+		t.Error("an empty part")
+	}
+}

@@ -101,7 +101,7 @@
 ## 3. Archive (PDF/A)
 
 - [ ] The warnings above the button match each file (form, attachments, signature, fonts, password).
-- [ ] Converted files look like the originals in Edge, and in Acrobat Reader and SumatraPDF if installed. Acrobat shows the PDF/A bar.
+- [ ] Converted files look like the originals in Edge, and in Acrobat Reader and SumatraPDF if installed. Acrobat shows the PDF/A bar. In the properties, the title, the author and the date of creation are those of the original.
 - [ ] Cancel works in the middle of a large file.
 - [ ] Give Claude the converted files: they are checked with veraPDF (SP-2; target: 90 % pass).
 

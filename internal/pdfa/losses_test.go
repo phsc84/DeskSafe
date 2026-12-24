@@ -30,6 +30,12 @@ func withAnnotations(t *testing.T, more string, annotations ...string) string {
 // withObjects writes a PDF with these objects, the first of which is the catalog.
 func withObjects(t *testing.T, objs ...string) string {
 	t.Helper()
+	return withTrailer(t, "", objs...)
+}
+
+// withTrailer is withObjects with more in the trailer.
+func withTrailer(t *testing.T, more string, objs ...string) string {
+	t.Helper()
 	var b bytes.Buffer
 	b.WriteString("%PDF-1.7\n")
 	xref := fmt.Sprintf("xref\n0 %d\n0000000000 65535 f \n", len(objs)+1)
@@ -38,7 +44,7 @@ func withObjects(t *testing.T, objs ...string) string {
 		fmt.Fprintf(&b, "%d 0 obj\n%s\nendobj\n", i+1, o)
 	}
 	at := b.Len()
-	fmt.Fprintf(&b, "%strailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n", xref, len(objs)+1, at)
+	fmt.Fprintf(&b, "%strailer<</Size %d/Root 1 0 R%s>>\nstartxref\n%d\n%%%%EOF\n", xref, len(objs)+1, more, at)
 	f := filepath.Join(t.TempDir(), "in.pdf")
 	if err := os.WriteFile(f, b.Bytes(), 0o600); err != nil {
 		t.Fatal(err)

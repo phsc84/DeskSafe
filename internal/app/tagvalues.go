@@ -189,7 +189,7 @@ func hints(files []*track, names []string) string {
 			case "DATE":
 				if !dateRE.MatchString(v) {
 					add("Use YYYY, YYYY-MM or YYYY-MM-DD.")
-				} else if len(v) > 4 && f.tags.ID3v2 == 3 {
+				} else if len(v) == len("YYYY-MM") && f.tags.ID3v2 == 3 { // a whole date has its place there
 					add("ID3v2.3 keeps only the year.")
 				}
 			case "TRACKNUMBER", "TOTALTRACKS", "DISCNUMBER", "TOTALDISCS":

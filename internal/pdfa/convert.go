@@ -51,7 +51,11 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(work)
-	if err := os.WriteFile(filepath.Join(work, "PDFA_def.ps"), pdfaDef, 0o600); err != nil {
+	before, err := read(ctx, in) // nil if it is broken; Ghostscript repairs many files
+	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err := os.WriteFile(filepath.Join(work, "PDFA_def.ps"), definition(before), 0o600); err != nil {
 		return nil, err
 	}
 
@@ -82,11 +86,20 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 	if err := deliver(filepath.Join(work, "out.pdf"), out); err != nil {
 		return nil, err
 	}
-	r, err := check(ctx, in, out)
+	r, err := check(ctx, before, out)
 	if err == nil && told.incomplete() {
 		r.Failed = append(r.Failed, "the PDF has errors, so something may be missing")
 	}
 	return r, err
+}
+
+// definition is the definition file for a document. Without its date, the output would say that the document was
+// created today (SF-60).
+func definition(f *facts) []byte {
+	if f == nil || f.created == "" {
+		return pdfaDef
+	}
+	return append([]byte("[ /CreationDate ("+f.created+") /DOCINFO pdfmark\n"), pdfaDef...)
 }
 
 // conversionError is "Conversion failed (Ghostscript error)" plus
@@ -112,8 +125,8 @@ func lastLine(s string) string {
 	return s
 }
 
-// check runs the basic checks of CK-1 on the output.
-func check(ctx context.Context, in, out string) (*Result, error) {
+// check runs the basic checks of CK-1 on the output of the document before.
+func check(ctx context.Context, before *facts, out string) (*Result, error) {
 	o, err := read(ctx, out)
 	if err != nil {
 		return nil, fmt.Errorf("the converted file can't be read: %w", err)
@@ -131,8 +144,8 @@ func check(ctx context.Context, in, out string) (*Result, error) {
 	fail(!o.javaScript, "no scripts")
 	fail(!o.attachments, "no attachments")
 	fail(!o.objectStreams, "no object streams")
-	if i, err := read(ctx, in); err == nil { // a broken input has no page count to compare
-		fail(i.pages == o.pages, fmt.Sprintf("page count (%d → %d)", i.pages, o.pages))
+	if before != nil { // a broken input has no page count to compare
+		fail(before.pages == o.pages, fmt.Sprintf("page count (%d → %d)", before.pages, o.pages))
 	}
 	return r, nil
 }

@@ -306,10 +306,10 @@ func confirmText(pictures bool, scan *folderrun.Scan) []string {
 	}
 	out := []string{first, "An original stays if its conversion fails or loses something. The summary lists the reasons."}
 	if pictures {
-		return append(out, "Losing something means: metadata, transparency, or an animation.",
+		return append(out, "Losing something means: metadata, transparency, further pictures or other data in the file, or a damaged picture.",
 			"HDR and depth information from iPhone photos is not kept, and doesn't keep the original.")
 	}
-	return append(out, "Losing something means: attachments, form fields, digital signatures, fonts that aren't embedded, or a damaged file that had to be repaired.",
+	return append(out, "Losing something means: attachments, form fields, digital signatures, notes or links that aren't printed, document properties such as a copyright, fonts that aren't embedded, or a damaged file that had to be repaired.",
 		"The converted file takes the original's name.", slowNote)
 }
 

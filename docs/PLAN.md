@@ -19,14 +19,15 @@
 | RF-42 | Fifth full review, after the fixes | Developer | done 2026-12-24: 8 serious, SF-31 to SF-41 |
 | RF-43 | Sixth full review. Questions: are the fixes of SF-31 to SF-41 right themselves; what does a file say about itself that the code believes without looking (sizes, numbers, flags, types); and what does a write or a deletion take away that no row names? | Developer | done 2026-12-24: 7 serious, SF-42 to SF-49 |
 | RF-44 | Seventh full review. Questions: are the fixes of SF-42 to SF-49 right themselves; what do the libraries (pdfcpu, Ghostscript, the picture decoders) leave out or change without an error; and what happens when two inputs have the same name, number or key? | Developer | done 2026-12-25: 8 serious, SF-50 to SF-58 |
-| RF-45 | Eighth full review. Questions: are the fixes of SF-50 to SF-58 right themselves; what does DeskSafe say to the user that isn't so (a result line, an info line, a report) or not say; and what happens at the borders: an empty file, one of a page, a frame or a sample, the largest one? | Developer | open |
+| RF-45 | Eighth full review. Questions: are the fixes of SF-50 to SF-58 right themselves; what does DeskSafe say to the user that isn't so (a result line, an info line, a report) or not say; and what happens at the borders: an empty file, one of a page, a frame or a sample, the largest one? | Developer | done 2026-12-25: 2 serious, SF-59 to SF-61 |
+| RF-46 | Ninth full review. Questions: are the fixes of SF-59 to SF-61 right themselves; what happens when the output of one tool is the input of the next, or a run is repeated; and where is a value made up, cut or rounded: a date, a name, a number, a size? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-59, RF-46.
+Next free IDs: SF-62, RF-47.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -90,6 +91,9 @@ Next free IDs: SF-59, RF-46.
 | SF-56 | Serious | Of a damaged HEIC photo, the decoder shows wrong or empty parts without an error, and of a WebP whose copying was interrupted a grey rest. A folder run deleted the original. | The decoder reports it (shim ABI 3); the row says it, and the original stays (IM-4c). | Done |
 | SF-57 | Serious, rare | A BMP with 32 bits whose fourth value isn't used, as many programs write it, became a white JPEG or an invisible PNG. | It is opaque, as browsers show it (IM-8). | Done |
 | SF-58 | Serious, rare | As SF-46, for HEIC: EXIF or XMP that can't be read disappeared without a word, and so did large data of other programs, such as the proof of origin (C2PA). | The row names it, and the original stays (FC-5). | Done |
+| SF-59 | Serious, rare | A GIF whose first frame is smaller than the picture came out as that frame alone: another size, without a word. | The frame is at its place in the picture (IM-1). | Done |
+| SF-60 | Serious | A PDF converted to PDF/A lost what its properties say beyond title, author, subject and keywords, such as a copyright, without a word, and a folder run deleted the original. The date of creation became today's, and a document without a title got the title "Title". | The date stays, no title is made up, a warning names the rest, and the original stays (PA-4, AN-3, FP-5). | Done |
+| SF-61 | Low | Some texts weren't true: that ID3v2.3 keeps only the year of a whole date, that *Remove location* keeps everything else, that a cancelled Undo was complete, that a WebP with plain transparency is damaged. The confirmation of a folder run didn't name all reasons to keep an original. | Corrected. | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -103,7 +107,7 @@ Next free IDs: SF-59, RF-46.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43) and 8 (RF-44), all fixed; RF-45 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44) and 2 (RF-45), all fixed; RF-46 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.
