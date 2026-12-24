@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,7 +20,10 @@ import (
 // document writes a PDF with everything a page can leave traces in. Text that
 // belongs to page n alone contains "PAGEn"; "SHARED" belongs to pages 1 and 2.
 // Resources, MediaBox and Rotate are inherited from the page tree.
-func document(t *testing.T) string {
+func document(t *testing.T) string { return documentWith(t, nil) }
+
+// documentWith is document with other objects in the place of some.
+func documentWith(t *testing.T, other map[int]string) string {
 	t.Helper()
 	stream := func(dict, data string) string {
 		return fmt.Sprintf("<<%s/Length %d>>stream\n%s\nendstream", dict, len(data), data)
@@ -72,6 +76,7 @@ func document(t *testing.T) string {
 		72: "<</Type/Bead/T 71 0 R/N 72 0 R/V 72 0 R/P 4 0 R/R[0 0 9 9]>>",
 		80: "<</Title(The title)/Author(Someone)>>",
 	}
+	maps.Copy(objs, other)
 	var b bytes.Buffer
 	b.WriteString("%PDF-1.7\n")
 	at := map[int]int{}

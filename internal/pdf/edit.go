@@ -127,6 +127,9 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 		if d == nil || ref == nil {
 			return fmt.Errorf("page %d is missing", i)
 		}
+		if slices.ContainsFunc(e.pages, func(q page) bool { return q.ref == *ref }) { // changing one would change the other
+			return errors.New("the page tree lists a page twice")
+		}
 		own(d, inh)
 		e.pages = append(e.pages, page{d: d, ref: *ref})
 	}
@@ -139,9 +142,6 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 	kids := make(types.Array, 0, len(edits))
 	for _, x := range edits {
 		p := &e.pages[x.Page-1]
-		if p.keep || slices.ContainsFunc(e.pages[:x.Page-1], func(q page) bool { return q.keep && q.ref == p.ref }) {
-			return errors.New("the page tree lists a page twice")
-		}
 		p.keep = true
 		p.d["Parent"] = *treeRef
 		if x.Rotate != 0 {
