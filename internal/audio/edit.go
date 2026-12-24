@@ -77,19 +77,7 @@ func LoadCover(data []byte) (*Picture, error) {
 // version (ED-9, as RG-6a). changed is false when the result is what the
 // file has already.
 func EditPlan(f *audiotag.File, e Edit, t TagOptions) (audiotag.Plan, bool, error) {
-	meta, _ := f.Merged()
-	if e.RemovePictures {
-		meta.Pictures = nil
-	}
-	if len(e.RemoveTypes) > 0 {
-		meta.Pictures = slices.DeleteFunc(meta.Pictures, func(p audiotag.Picture) bool { return slices.Contains(e.RemoveTypes, p.Type) })
-	}
-	if e.Cover != nil {
-		meta.Pictures = slices.DeleteFunc(meta.Pictures, func(p audiotag.Picture) bool { return p.Type == audiotag.PictureFront })
-		c := *e.Cover
-		c.Type = audiotag.PictureFront
-		meta.Pictures = slices.Insert(meta.Pictures, 0, c)
-	}
+	fields := make([]FieldEdit, 0, len(e.Fields))
 	for _, fe := range e.Fields {
 		name, err := FieldName(fe.Name)
 		if err != nil {
@@ -101,10 +89,31 @@ func EditPlan(f *audiotag.File, e Edit, t TagOptions) (audiotag.Plan, bool, erro
 				values = append(values, v)
 			}
 		}
-		meta.Set(name, values...)
+		fields = append(fields, FieldEdit{Name: name, Values: values})
 	}
-	p := keepPlan(f, meta, t)
+	p := keepPlan(f, t, func(m *audiotag.Metadata) {
+		e.pictures(m)
+		for _, fe := range fields {
+			m.Set(fe.Name, fe.Values...)
+		}
+	})
 	return p, !f.Matches(p), nil
+}
+
+// pictures applies what e does to the pictures of a tag (ED-6).
+func (e Edit) pictures(m *audiotag.Metadata) {
+	if e.RemovePictures {
+		m.Pictures = nil
+	}
+	if len(e.RemoveTypes) > 0 {
+		m.Pictures = slices.DeleteFunc(m.Pictures, func(p audiotag.Picture) bool { return slices.Contains(e.RemoveTypes, p.Type) })
+	}
+	if e.Cover != nil {
+		m.Pictures = slices.DeleteFunc(m.Pictures, func(p audiotag.Picture) bool { return p.Type == audiotag.PictureFront })
+		c := *e.Cover
+		c.Type = audiotag.PictureFront
+		m.Pictures = slices.Insert(m.Pictures, 0, c)
+	}
 }
 
 // EditTags is the Change of Save (ED-7).

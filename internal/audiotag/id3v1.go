@@ -1,13 +1,14 @@
 package audiotag
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
 
 // readID3v1 decodes the 128-byte ID3v1/v1.1 tag b found at off (AT-1).
 func readID3v1(b []byte, off int64) *Tag {
-	t := &Tag{Kind: ID3v1, Offset: off, Size: 128, Meta: &Metadata{}}
+	t := &Tag{Kind: ID3v1, Offset: off, Size: 128, Meta: &Metadata{}, raw: b}
 	m := t.Meta
 	text := func(b []byte) string { return strings.TrimSpace(decodeCP1252(trimNul(b))) }
 	add := func(name, v string) {
@@ -33,8 +34,9 @@ func readID3v1(b []byte, off int64) *Tag {
 }
 
 // encodeID3v1 writes an ID3v1.1 tag from m; values are truncated to the
-// fields' sizes (ED-4).
-func encodeID3v1(m *Metadata) []byte {
+// fields' sizes (ED-4). Fields that still are what they are in prev (nil:
+// none) are copied from it (AT-11).
+func encodeID3v1(m *Metadata, prev *Tag) []byte {
 	b := make([]byte, 128)
 	copy(b, "TAG")
 	put := func(dst []byte, s string) { copy(dst, encodeCP1252(s)) }
@@ -49,6 +51,23 @@ func encodeID3v1(m *Metadata) []byte {
 	b[127] = 255
 	if g := m.First(FieldGenre); g != "" {
 		b[127] = genreIndex(g)
+	}
+	if prev == nil {
+		return b
+	}
+	same := func(names ...string) bool {
+		return !slices.ContainsFunc(names, func(n string) bool { return m.First(n) != prev.Meta.First(n) })
+	}
+	for _, c := range []struct {
+		from, to int
+		same     bool
+	}{
+		{3, 33, same(FieldTitle)}, {33, 63, same(FieldArtist)}, {63, 93, same(FieldAlbum)}, {93, 97, same(FieldDate)},
+		{97, 127, same(FieldComment, FieldTrack)}, {127, 128, same(FieldGenre)},
+	} {
+		if c.same {
+			copy(b[c.from:c.to], prev.raw[c.from:c.to])
+		}
 	}
 	return b
 }

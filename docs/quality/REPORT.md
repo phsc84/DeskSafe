@@ -21,8 +21,8 @@ Written by `go run ./tools/quality` from the files beside it; do not edit it. [S
 | 2 | Test coverage of the program | 75 % | 80.9 % | met |
 | 2 | Critical packages with 90 % coverage | all | 10 of 10 | met |
 | 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 80.0 % | **open** |
-| 3 | Failures with a test, for each operation that changes files | all | 9 of 16 | **open** |
-| 3 | Serious defects in the last full review | 0 | 2 (2026-12-24) | **open** |
+| 3 | Failures with a test, for each operation that changes files | all | 10 of 16 | **open** |
+| 3 | Serious defects in the last full review | 0 | 5 (2026-12-24) | **open** |
 | 4 | Full reviews in a row without a serious defect | 2 | 0 | **open** |
 | 4 | Manual checklist passed | yes | no | **open** |
 | 4 | Days of real use without a serious defect | 90 | not in use | **open** |
@@ -54,10 +54,10 @@ None.
 
 | Operation | crash | disk full | drive missing | cancel |
 |---|---|---|---|---|
-| Write a new file | `internal/fsutil TestSweepTemp` | `internal/fsutil TestWriteAtomic` | **open** | `internal/app TestArchiveAndCancel` |
-| Rename files | **open** | n/a: renaming writes no content | **open** | **open** |
-| Save audio tags | `internal/fsutil TestSweepTemp` | `internal/audio TestApplyLeavesOriginal` | **open** | `internal/audio TestApplyLeavesOriginal` |
-| Folder run with Delete originals | **open** | **open** | `internal/folderrun TestFolderDisappears` | `internal/folderrun TestRunCancel` |
+| Write a new file | `internal/fsutil TestSweepTemp` | `internal/fsutil TestWriteAtomic` | **open**, `internal/fsutil TestDriveGoneWhileWriting` does not exist | `internal/app TestArchiveAndCancel` |
+| Rename files | **open**, `internal/rename TestStopWhileRenaming` does not exist | n/a: renaming writes no content | **open**, `internal/rename TestDriveGoneWhileRenaming` does not exist | n/a: a rename run can't be cancelled; closing the window waits for it |
+| Save audio tags | `internal/fsutil TestSweepTemp` | `internal/audio TestApplyLeavesOriginal` | **open**, `internal/audio TestDriveGoneWhileSaving` does not exist | `internal/audio TestApplyLeavesOriginal` |
+| Folder run with Delete originals | **open**, `internal/folderrun TestOriginalGoesLast` does not exist | **open**, `internal/folderrun TestDiskFull` does not exist | `internal/folderrun TestFolderDisappears` | `internal/folderrun TestRunCancel` |
 
 ## Full reviews
 
@@ -65,6 +65,7 @@ None.
 |---|---|---|---|
 | 2026-12-24 | Refactoring round 1 | 2 | RF-1, RF-11 |
 | 2026-12-24 | Refactoring round 2 | 2 | RF-20, RF-23 |
+| 2026-12-24 | Full review of the critical packages (RF-38) | 5 | SF-1, SF-2, SF-3, SF-4, SF-6 |
 
 ## Mutants no test noticed
 

@@ -27,11 +27,14 @@ func IsAudioName(name string) bool {
 	return false
 }
 
-// Entry is a listed file.
+// Entry is a listed file, or a subfolder that can't be read, with the reason in Err.
 type Entry struct {
 	Path string
 	Info fs.FileInfo
+	Err  error
 }
+
+var readDir = os.ReadDir // tests let it fail
 
 // List returns the MP3 and FLAC files in root and all its subfolders, with
 // SPEC-folders FR-2's rules: links, junctions and mount points are neither
@@ -44,12 +47,13 @@ func List(ctx context.Context, root string, limit int) ([]Entry, error) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		entries, err := os.ReadDir(dir)
+		entries, err := readDir(dir)
 		if err != nil {
 			if dir == root {
 				return err
 			}
-			return nil // an unreadable subfolder is left out
+			out = append(out, Entry{Path: dir, Err: err})
+			return nil
 		}
 		var dirs []string
 		for _, e := range entries {

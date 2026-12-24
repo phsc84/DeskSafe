@@ -107,6 +107,7 @@ func Clean(f *audiotag.File, o CleanOptions) Cleanup {
 	}
 	c.tagTypes(p)
 	c.conflicts(conflicts)
+	c.losses(p)
 
 	// CL-5: smallest file.
 	padding, unordered := f.Padding(), f.Format == audiotag.FLAC && !f.InOrder()
@@ -292,6 +293,12 @@ func keeps(format audiotag.Format, p audiotag.Plan, kind audiotag.Kind) bool {
 // conflicts notes the values that tags of one file didn't agree on.
 func (c *cleaner) conflicts(conflicts []audiotag.Conflict) {
 	for _, x := range conflicts {
+		if x.Picture {
+			if !c.o.RemovePictures {
+				c.note("conflict: %s has another picture than %s, %s kept", x.DroppedIn, x.KeptIn, x.KeptIn)
+			}
+			continue
+		}
 		kept := c.m.Get(x.Field) // after the rules
 		dropped := make([]string, len(x.Dropped))
 		for i, v := range x.Dropped {
@@ -302,6 +309,17 @@ func (c *cleaner) conflicts(conflicts []audiotag.Conflict) {
 		}
 		c.note("conflict: %s %s (%s) vs %s (%s), %s kept", strings.ToUpper(x.Field), quote(kept), x.KeptIn,
 			quote(x.Dropped), x.DroppedIn, x.KeptIn)
+	}
+}
+
+// losses notes what the new tags can't hold as it is.
+func (c *cleaner) losses(p audiotag.Plan) {
+	for _, l := range p.Losses(c.f.Format) {
+		if l.After == nil {
+			c.note("%s removed (the new tag can't hold it)", l.Name)
+			continue
+		}
+		c.note("%s: %s → %s (the new tag can't hold it otherwise)", strings.ToUpper(l.Name), quote(l.Before), quote(l.After))
 	}
 }
 

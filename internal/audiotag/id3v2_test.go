@@ -49,11 +49,10 @@ func TestOtherVersions(t *testing.T) {
 	if _, err := Read(bytes.NewReader(src), int64(len(src))); !errors.Is(err, ErrDamaged) {
 		t.Errorf("v2.5: %v", err)
 	}
-	// Compression as a whole was never defined for v2.2: a tag without content.
+	// Compression as a whole was never defined for v2.2: a write would remove what can't be read (SF-4).
 	src = cat(at.ID3Tag(2, 0x40, 0, []byte("whatever it is")), at.MP3Audio(3))
-	f := mustRead(t, src)
-	if tag := tagOf(f, ID3v2); len(tag.Meta.Fields) != 0 || tag.Padding != 14 || f.AudioStart != 24 {
-		t.Errorf("compressed v2.2: %+v, audio at %d", tag, f.AudioStart)
+	if _, err := Read(bytes.NewReader(src), int64(len(src))); !errors.Is(err, ErrDamaged) {
+		t.Errorf("compressed v2.2: %v", err)
 	}
 }
 

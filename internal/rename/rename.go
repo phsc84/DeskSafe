@@ -77,7 +77,7 @@ func Check(ops []Op) []error {
 		} else if err := ValidName(filepath.Base(op.To)); err != nil {
 			errs[i] = err
 		} else if _, err := os.Lstat(op.From); err != nil {
-			errs[i] = errors.New("The item no longer exists.")
+			errs[i] = missing(op.From)
 		} else if targets[key(op.To)] > 1 {
 			errs[i] = errors.New("Another item gets the same name.")
 		} else if k := key(op.To); k != key(op.From) && !sources[k] {
@@ -130,7 +130,7 @@ func Execute(ops []Op) (now []string, errs []error) {
 			}
 			tmp, err := pause.setAside(ops[i].From, wanted)
 			if err != nil {
-				errs[i] = describe(err)
+				errs[i] = describe(err, ops[i].From)
 				continue
 			}
 			now[i] = tmp
@@ -146,7 +146,7 @@ func Execute(ops []Op) (now []string, errs []error) {
 				now[i] = filepath.Base(ops[i].To)
 				continue
 			}
-			errs[i] = describe(err)
+			errs[i] = describe(err, from)
 			if current == from {
 				continue
 			}
@@ -193,6 +193,9 @@ func asideName(name string, n int) string {
 	return string(r) + mark + ext
 }
 
+// renameFile renames one item; tests let it fail or stop.
+var renameFile = fsutil.RenameNoReplace
+
 // patience is how long all renames together may wait for files that are in use: often only for a moment, by a
 // virus scanner or by a page of DeskSafe that reads them.
 type patience time.Duration
@@ -200,7 +203,7 @@ type patience time.Duration
 func (p *patience) rename(from, to string) error {
 	const step = 20 * time.Millisecond
 	for {
-		err := fsutil.RenameNoReplace(from, to)
+		err := renameFile(from, to)
 		if !fsutil.InUse(err) || *p <= 0 {
 			return err
 		}
@@ -209,13 +212,21 @@ func (p *patience) rename(from, to string) error {
 	}
 }
 
-// describe turns a rename error into one sentence for the user.
-func describe(err error) error {
+// missing says why there is nothing at path: when its drive or share is gone, the item may well still be there.
+func missing(path string) error {
+	if _, err := os.Stat(filepath.Dir(path)); err != nil {
+		return errors.New("The folder can't be reached.")
+	}
+	return errors.New("The item no longer exists.")
+}
+
+// describe turns the error of renaming the item at path into one sentence for the user.
+func describe(err error, path string) error {
 	switch {
 	case errors.Is(err, fs.ErrExist):
 		return errors.New("An item with this name already exists.")
 	case errors.Is(err, fs.ErrNotExist):
-		return errors.New("The item no longer exists.")
+		return missing(path)
 	case fsutil.InUse(err):
 		return errors.New("The item is in use by another program.")
 	case errors.Is(err, fs.ErrPermission):

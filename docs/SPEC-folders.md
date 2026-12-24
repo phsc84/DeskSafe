@@ -44,7 +44,7 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 - **FR-8** Checkbox **Delete originals after successful conversion**, off by default and not remembered (it is off every time the page opens and after each run).
 - **FR-8a** While Convert or Archive (PDF/A) is still experimental, **Delete originals** is offered only after their real-file tests have passed (SPEC-pdfa SP-1 to SP-3, SPEC-images HS-2 and HS-3); until then the checkbox is absent. For those tests, `-experimental-delete` (or `DESKSAFE_EXPERIMENTAL_DELETE=1`) offers it; it includes `-experimental`.
 - **FR-9** An original is deleted only when all of these hold:
-  1. the output was written completely and renamed into place (IM-11, `fsutil`);
+  1. the output was written completely and renamed into place (IM-11, `fsutil`), and both its content and its new name are on the drive (flushed), so that a power cut can't take either back (SF-1);
   2. the output was opened again and verified (FP-4, FC-4);
   3. there is no tool-specific reason to keep it (FP-5, FC-5);
   4. the original is still the file that was converted (same size and modification time);
@@ -119,7 +119,7 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 - **FC-2** In folder mode, files already in the target format are skipped ("already JPEG"), unlike CV-3: otherwise *Delete originals* would replace a picture with a re-encoded copy of itself. Up to `min(NumCPU, 4)` files at a time (IM-13).
 - **FC-3** Names as OUT-3 (`IMG_0412.HEIC` → `IMG_0412.jpg`), then FR-7 or IM-11.
 - **FC-4** Verification: the output is decoded again; its pixel size must match, and EXIF and ICC must be present when the source had them.
-- **FC-5** The original stays when metadata was dropped (IM-7c: EXIF or XMP too large; a colour profile that isn't in the output), when transparency was flattened (IM-8), when only the first frame of an animation was converted (GIF, PNG), and for every TIFF (its metadata and further pages aren't carried over, IM-7). Information that JPEG/PNG can't hold (IM-4: HDR gain map, depth map of portrait photos, Live Photo frames) does **not** keep the original; the confirmation (FR-12) says "HDR and depth information from iPhone photos is not kept."
+- **FC-5** The original stays when metadata was dropped (IM-7c: EXIF or XMP too large; a colour profile that isn't in the output; of a JPEG a comment, IPTC data or extended XMP; of a PNG any text except the name of the program that wrote it; SF-6), when transparency was flattened (IM-8), when only the first frame of an animation was converted (GIF, PNG), and for every TIFF (its metadata and further pages aren't carried over, IM-7). Information that JPEG/PNG can't hold (IM-4: HDR gain map, depth map of portrait photos, Live Photo frames) does **not** keep the original; the confirmation (FR-12) says "HDR and depth information from iPhone photos is not kept."
 
 
 ## 8. Security

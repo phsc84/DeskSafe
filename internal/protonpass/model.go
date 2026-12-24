@@ -214,34 +214,56 @@ func (e *Export) item(r *rawItem) Item {
 	if it.Title == "" {
 		it.Title = "(no title)"
 	}
-	add := func(section, name, kind, value string) {
-		if value == "" {
-			return
-		}
-		f := &Field{ID: len(e.fields), Name: name, Section: section, Kind: kind}
-		if kind == Text {
-			f.Value = value
-		} else {
-			f.secret = value
-		}
-		e.fields = append(e.fields, f)
-		it.Fields = append(it.Fields, f)
-	}
-	extra := func(section string, xs []rawExtra) {
-		for _, x := range xs {
-			kind, value := extraValue(x)
-			name := x.Name
-			if name == "" {
-				name = "Field"
-			}
-			add(section, name, kind, value)
-		}
-	}
+	s := &shown{e: e, it: &it}
+	s.add("", "Alias address", Text, r.Alias)
+	s.content(r.Data.Type, r.Data.Content)
+	s.extra("", r.Data.Extra)
+	s.add("", "Note", Secret, r.Data.Metadata.Note) // PC-2
 
-	add("", "Alias address", Text, r.Alias)
-	keys, content := object(r.Data.Content)
+	it.Subtitle = subtitle(it.Fields)
+	return it
+}
+
+// shown collects the fields of one entry.
+type shown struct {
+	e  *Export
+	it *Item
+}
+
+// add adds a field that isn't empty.
+func (s *shown) add(section, name, kind, value string) {
+	if value == "" {
+		return
+	}
+	f := &Field{ID: len(s.e.fields), Name: name, Section: section, Kind: kind}
+	if kind == Text {
+		f.Value = value
+	} else {
+		f.secret = value
+	}
+	s.e.fields = append(s.e.fields, f)
+	s.it.Fields = append(s.it.Fields, f)
+}
+
+func (s *shown) extra(section string, xs []rawExtra) {
+	for _, x := range xs {
+		kind, value := extraValue(x)
+		name := x.Name
+		if name == "" {
+			name = "Field"
+		}
+		s.add(section, name, kind, value)
+	}
+}
+
+// content adds the fields of an entry's content: first those with a name of their own, then the others.
+func (s *shown) content(typ string, raw json.RawMessage) {
+	keys, content := object(raw)
+	if content == nil {
+		s.add("", "Content", Secret, text(raw))
+	}
 	done := map[string]bool{}
-	for _, k := range known[r.Data.Type] {
+	for _, k := range known[typ] {
 		done[k.key] = true
 		v := text(content[k.key])
 		if names, ok := enums[k.key]; ok {
@@ -249,35 +271,39 @@ func (e *Export) item(r *rawItem) Item {
 				v = names[n]
 			}
 		}
-		add("", k.name, k.kind, v)
+		s.add("", k.name, k.kind, v)
 	}
-	if r.Data.Type == "login" {
-		done["urls"], done["autofillUrls"], done["passkeys"] = true, true, true
-		add("", "Websites", Text, strings.Join(urls(content), "\n"))
-		add("", "Passkey", Text, passkeys(content["passkeys"]))
+	if typ == "login" {
+		s.add("", "Websites", Text, strings.Join(urls(content), "\n"))
+		s.add("", "Passkey", Text, passkeys(content["passkeys"]))
+		for _, k := range []string{"urls", "autofillUrls", "passkeys"} {
+			v := bytes.TrimSpace(content[k])
+			done[k] = len(v) == 0 || v[0] == '[' // otherwise a form this version doesn't know
+		}
 	}
 	for _, k := range keys {
-		if done[k] {
-			continue
-		}
-		var secs []rawSection
-		var xs []rawExtra
-		switch {
-		case strings.HasSuffix(strings.ToLower(k), "sections") && json.Unmarshal(content[k], &secs) == nil:
-			for _, s := range secs {
-				extra(s.Name, s.Fields)
-			}
-		case strings.HasPrefix(k, "extra") && json.Unmarshal(content[k], &xs) == nil:
-			extra("", xs)
-		default:
-			add("", label(k), Secret, text(content[k]))
+		if !done[k] && !s.fields(k, content[k]) {
+			s.add("", label(k), Secret, text(content[k]))
 		}
 	}
-	extra("", r.Data.Extra)
-	add("", "Note", Secret, r.Data.Metadata.Note) // PC-2
+}
 
-	it.Subtitle = subtitle(it.Fields)
-	return it
+// fields adds the fields that the user made, alone or in sections. It returns false when key holds something
+// else, or holds them in a form that this version doesn't know.
+func (s *shown) fields(key string, raw json.RawMessage) bool {
+	var secs []rawSection
+	var xs []rawExtra
+	switch {
+	case strings.HasSuffix(strings.ToLower(key), "sections") && json.Unmarshal(raw, &secs) == nil:
+		for _, sec := range secs {
+			s.extra(sec.Name, sec.Fields)
+		}
+		return !slices.ContainsFunc(secs, func(sec rawSection) bool { return sec.Fields == nil })
+	case strings.HasPrefix(key, "extra") && json.Unmarshal(raw, &xs) == nil:
+		s.extra("", xs)
+		return !slices.ContainsFunc(xs, func(x rawExtra) bool { return x.Data == nil })
+	}
+	return false
 }
 
 // subtitle is the first of the values that tell entries of the same title
@@ -294,17 +320,17 @@ func subtitle(fs []*Field) string {
 }
 
 func extraValue(x rawExtra) (kind, value string) {
-	switch x.Type {
-	case "text":
-		return Text, text(x.Data["content"])
-	case "hidden":
-		return Secret, text(x.Data["content"])
-	case "totp":
-		return TOTP, text(x.Data["totpUri"])
-	case "timestamp":
-		v := text(x.Data["timestamp"])
-		day, _, _ := strings.Cut(v, "T")
-		return Text, day
+	kinds := map[string]struct{ kind, key string }{
+		"text": {Text, "content"}, "hidden": {Secret, "content"}, "totp": {TOTP, "totpUri"}, "timestamp": {Text, "timestamp"},
+	}
+	if k, ok := kinds[x.Type]; ok {
+		if v, there := x.Data[k.key]; there {
+			value = text(v)
+			if x.Type == "timestamp" {
+				value, _, _ = strings.Cut(value, "T")
+			}
+			return k.kind, value
+		}
 	}
 	b, err := json.Marshal(x.Data)
 	if err != nil || len(x.Data) == 0 {

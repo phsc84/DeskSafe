@@ -93,7 +93,7 @@ func expected(p Plan, format Format) ([]wantTag, error) {
 		out = append(out, wantTag{ID3v2, t.Meta})
 	}
 	if p.APE {
-		b := encodeAPE(m)
+		b := p.encodedAPE()
 		rd := &reader{r: bytes.NewReader(b), size: int64(len(b))}
 		t, err := readAPEEndingAt(rd, 0, int64(len(b)))
 		if err != nil || t == nil {
@@ -102,7 +102,7 @@ func expected(p Plan, format Format) ([]wantTag, error) {
 		out = append(out, wantTag{APE, t.Meta})
 	}
 	if p.ID3v1 {
-		out = append(out, wantTag{ID3v1, readID3v1(encodeID3v1(m), 0).Meta})
+		out = append(out, wantTag{ID3v1, readID3v1(p.encodedID3v1(), 0).Meta})
 	}
 	return out, nil
 }
@@ -144,10 +144,12 @@ func pictureKeys(ps []Picture) []string {
 func frameKeys(m *Metadata) []string {
 	var s []string
 	for _, f := range m.Frames {
-		s = append(s, f.ID+"|"+string(f.Data))
+		s = append(s, frameKey(f))
 	}
 	return sorted(s)
 }
+
+func frameKey(f Frame) string { return f.ID + "|" + string(f.Data) }
 
 func itemKeys(m *Metadata) []string {
 	var s []string

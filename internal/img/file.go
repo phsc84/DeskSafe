@@ -122,21 +122,23 @@ func verifyFile(path string, w, h int, src Meta) (lost []string, err error) {
 }
 
 // losses names what Load leaves out of a file (FC-5): GIF, PNG and TIFF
-// files can hold more than one picture, and TIFF metadata isn't carried over.
+// files can hold more than one picture, TIFF metadata isn't carried over, and
+// of JPEG and PNG only EXIF, XMP and the colour profile.
 func losses(format string, b []byte) []string {
+	lost := unkept(format, b)
 	switch format {
 	case GIF:
 		if gifFrames(b) > 1 {
-			return []string{"only the first frame of the animation is converted"}
+			lost = append(lost, "only the first frame of the animation is converted")
 		}
 	case PNG:
 		if i := bytes.Index(b, []byte("acTL")); i >= 0 && i < bytes.Index(b, []byte("IDAT")) {
-			return []string{"only the first frame of the animation is converted"}
+			lost = append(lost, "only the first frame of the animation is converted")
 		}
 	case TIFF:
-		return []string{"TIFF metadata and further pages are not kept"}
+		lost = append(lost, "TIFF metadata and further pages are not kept")
 	}
-	return nil
+	return lost
 }
 
 // gifFrames counts a GIF's pictures without decoding them, up to 2.

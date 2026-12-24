@@ -118,7 +118,7 @@ func (c *Core) newUndo(tool string, files []*Audio) *audio.Undo {
 // ListAudio finds the MP3 and FLAC files of the chosen files and folders, with all their subfolders, and
 // reads them (AU-2): at most left.
 func ListAudio(ctx context.Context, chosen []string, left int, report func(Progress)) ([]*Audio, error) {
-	var found []string
+	var found []audio.Entry
 	for _, p := range chosen {
 		fi, err := os.Stat(p)
 		if err != nil {
@@ -128,7 +128,7 @@ func ListAudio(ctx context.Context, chosen []string, left int, report func(Progr
 			if len(found) >= left {
 				return nil, errors.New("More than 20,000 files. Choose fewer.") //nolint:staticcheck // shown as it is
 			}
-			found = append(found, p)
+			found = append(found, audio.Entry{Path: p})
 			continue
 		}
 		inner, err := audio.List(ctx, p, left-len(found))
@@ -140,15 +140,24 @@ func ListAudio(ctx context.Context, chosen []string, left int, report func(Progr
 		case err != nil:
 			return nil, fmt.Errorf("%s can't be read.", filepath.Base(p)) //nolint:staticcheck // shown as it is
 		}
-		for _, e := range inner {
-			found = append(found, e.Path)
-		}
+		found = append(found, inner...)
 	}
 	p := Progress{Total: len(found)}
 	items, _ := batch.Run(ctx, len(found), batch.Task[*Audio]{
-		Workers:  8, // reading tags is mostly waiting for the disk
-		Do:       func(_ context.Context, i int) (*Audio, bool) { return OpenAudio(found[i]), true },
-		Failed:   func(i int, err error) *Audio { f := newFile(found[i]); f.Error = sentence(err); return &Audio{File: f} },
+		Workers: 8, // reading tags is mostly waiting for the disk
+		Do: func(_ context.Context, i int) (*Audio, bool) {
+			if err := found[i].Err; err != nil { // a folder; its files aren't on the list, and the user should know
+				f := newFile(found[i].Path)
+				f.Error = "The folder can't be read: " + fsutil.Reason(err) + "."
+				return &Audio{File: f}, true
+			}
+			return OpenAudio(found[i].Path), true
+		},
+		Failed: func(i int, err error) *Audio {
+			f := newFile(found[i].Path)
+			f.Error = sentence(err)
+			return &Audio{File: f}
+		},
 		Finished: func(int, *Audio) { p.Done++; report(p) },
 	})
 	return items, ctx.Err()

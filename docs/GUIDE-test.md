@@ -173,6 +173,7 @@
 - [ ] Select an album: change album and artist, *Number tracks…*, *Replace…* the cover, *Save*. Check in Explorer and foobar2000 (and the car or phone if you use one).
 - [ ] Two artists typed as `A; B` show as two values in foobar2000 (FLAC, ID3v2.4); in ID3v2.3 they stay one value `A; B`.
 - [ ] Unsaved changes are still there after a look at another page; closing the window and *Clear* ask first.
+- [ ] An MP3 with both ID3v2 and APEv2 (if you have one): after an edit, the fields you didn't touch are the same in both (Mp3tag shows each tag).
 - [ ] A read-only file and a file that foobar2000 is playing fail with a reason; the others are saved.
 - [ ] The same on the NAS copy (slower is fine).
 - [ ] *Keep modification date* keeps the date in Explorer; without it the date is now.

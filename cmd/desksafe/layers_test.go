@@ -40,7 +40,7 @@ func TestLayers(t *testing.T) {
 		"internal/gui":        {"internal/gui/", "internal/guard"},
 	}
 	windows := []string{"internal/gui", "internal/gui/win32", "internal/gui/widget", "internal/gui/guitest", "internal/audio", "internal/clipboard",
-		"internal/dialog", "internal/folderrun", "internal/fsutil", "internal/recycle", "internal/rename"}
+		"internal/dialog", "internal/folderrun", "internal/fsutil", "internal/recycle", "internal/rename", "internal/testutil/drive"}
 	above := []string{"internal/app", "internal/gui", "internal/gui/", "internal/dialog", "internal/settings", "internal/clipboard", "internal/core"}
 	in := func(list []string, p string) bool {
 		return slices.ContainsFunc(list, func(x string) bool { return x == p || strings.HasSuffix(x, "/") && strings.HasPrefix(p, x) })
@@ -51,6 +51,8 @@ func TestLayers(t *testing.T) {
 			switch {
 			case imp == "os/exec" && path != "cmd/licences" && path != "tools/quality":
 				t.Errorf("%s can start programs", path)
+			case strings.HasPrefix(own, "internal/testutil"):
+				t.Errorf("%s imports the test helper %s", path, own)
 			case strings.HasPrefix(imp, "golang.org/x/sys/windows") && !slices.Contains(windows, path):
 				t.Errorf("%s calls Windows itself", path)
 			case !isOwn:

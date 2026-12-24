@@ -1,7 +1,8 @@
 {
   "reviews": [
     {"date": "2026-12-24", "what": "Refactoring round 1", "serious": 2, "items": "RF-1, RF-11"},
-    {"date": "2026-12-24", "what": "Refactoring round 2", "serious": 2, "items": "RF-20, RF-23"}
+    {"date": "2026-12-24", "what": "Refactoring round 2", "serious": 2, "items": "RF-20, RF-23"},
+    {"date": "2026-12-24", "what": "Full review of the critical packages (RF-38)", "serious": 5, "items": "SF-1, SF-2, SF-3, SF-4, SF-6"}
   ],
   "realUseSince": "",
   "defects": [],
@@ -10,21 +11,21 @@
     {"name": "Write a new file", "tests": {
       "crash": "internal/fsutil TestSweepTemp",
       "disk full": "internal/fsutil TestWriteAtomic",
-      "drive missing": "",
+      "drive missing": "internal/fsutil TestDriveGoneWhileWriting",
       "cancel": "internal/app TestArchiveAndCancel"}},
     {"name": "Rename files", "tests": {
-      "crash": "",
+      "crash": "internal/rename TestStopWhileRenaming",
       "disk full": "n/a: renaming writes no content",
-      "drive missing": "",
-      "cancel": ""}},
+      "drive missing": "internal/rename TestDriveGoneWhileRenaming",
+      "cancel": "n/a: a rename run can't be cancelled; closing the window waits for it"}},
     {"name": "Save audio tags", "tests": {
       "crash": "internal/fsutil TestSweepTemp",
       "disk full": "internal/audio TestApplyLeavesOriginal",
-      "drive missing": "",
+      "drive missing": "internal/audio TestDriveGoneWhileSaving",
       "cancel": "internal/audio TestApplyLeavesOriginal"}},
     {"name": "Folder run with Delete originals", "tests": {
-      "crash": "",
-      "disk full": "",
+      "crash": "internal/folderrun TestOriginalGoesLast",
+      "disk full": "internal/folderrun TestDiskFull",
       "drive missing": "internal/folderrun TestFolderDisappears",
       "cancel": "internal/folderrun TestRunCancel"}}
   ]
