@@ -128,7 +128,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 
 ### 6.2 Edit pages
 
-- **PG-1** Open PDF… (or a drop) loads one file and lists its pages in order. A file that can't be read leaves the current one in place; the result line says why.
+- **PG-1** Open PDF… (or a drop) loads one file and lists its pages in order. A file that can't be read leaves the current one in place; the result line says why. If the list was changed while the new file was being read, DeskSafe asks as in UI-10b before replacing it.
 - **PG-2** (Or as thumbnails, the default with `-experimental`, SPEC-preview.) Rows `Position · Page · Change`. Change reads `moved` when the row's page differs from the page at the same position in the remaining pages sorted ascending, so deleting alone marks nothing as moved.
 - **PG-3** Move up/down/top/bottom act on the selection (blocks move together); Reverse all reverses the list; Delete removes the selection; Reset restores the original list. Nothing is written until Save as….
 - **PG-4** Deleting every page is refused ("At least one page must stay.").
@@ -178,7 +178,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 - **RN-6 Capitalization**, applied after replacing, to the part chosen in Apply to: *Unchanged*, *lowercase*, *UPPERCASE*, *Title case* (words capitalized except short ones such as a, and, of, the – the first word always), *Capitalize Each Word*.
 - **RN-7 Preview.** Rows `Name · New name · Folder`; folders carry a folder glyph. *New name* is empty when the item stays as it is, or names the problem: an empty name, characters `\ / : * ? " < > |` or control characters, a trailing dot or space, a reserved name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with an extension), more than 255 characters, or the same name as another listed item in the same folder (case-insensitive). **Only changed** hides unchanged rows. The preview updates as you type.
 - **RN-8 Info line:** `N items · k to rename`, then ` · p problems` or the regular expression's error.
-- **RN-9 Rename** (Ctrl+S) is enabled when something would change and there are no problems. Rename checks everything again before touching anything, including names already taken on disk by items not being renamed; if anything is wrong, nothing is renamed and the rows show why. Then it renames items inside folders before the folders themselves, uses temporary names for swaps (a ↔ b), never replaces an existing file, and goes on after a failure (e.g. a file in use). Result: `Renamed k items · duration`, or `Renamed k of n items; m failed` with the reasons in the tooltip. The list shows the new names afterwards.
+- **RN-9 Rename** (Ctrl+S) is enabled when something would change and there are no problems. Rename checks everything again before touching anything, including names already taken on disk by items not being renamed; if anything is wrong, nothing is renamed and the rows show why. Then it renames items inside folders before the folders themselves, uses temporary names for swaps (a ↔ b), never replaces an existing file, and goes on after a failure (e.g. a file in use). Result: `Renamed k items · duration`, or `Renamed k of n items; m failed` with the reasons in the tooltip. The list shows the new names afterwards. A file that another program has open for a moment is tried again, for up to 1 s per run in all. Every other page that lists a renamed file, and the Undo of the audio tools, follows it to its new name, also through swaps and shifted numbers.
 - **RN-10 Undo** gives the items of the last rename their previous names, with the same checks. It's available until the next rename, until Clear, and while DeskSafe runs; items renamed or removed meanwhile by others fail with a reason, the rest are restored. What failed can be undone again.
 - **RN-11 Access keys:** Search for (S), Replace with (W), regular e**x**pressions, matc**h** all, case sens**i**tive, **E**numerate, random **v**alues, varia**b**les, apply **t**o, capitali**z**ation, **d**ate/time from, **F**iles, fo**l**ders, items i**n**side folders, Add files (A), Add f**o**lder, Re**m**ove, **C**lear, **U**ndo, only chan**g**ed, **R**ename. Ctrl+O is Add files…. Options keep their values while DeskSafe runs; they aren't saved.
 
@@ -211,7 +211,7 @@ Removed with version 2: `internal/server`, `internal/launch`, `web/`, `cmd/passv
 ## 8. Size and performance
 
 - **PERF-1** Exe size at most 40 MB; most of it is Ghostscript (17.6 MB).
-- **PERF-2** From start to a usable window under 0.5 s on the reference PC (the Chrome window took 2 s).
+- **PERF-2** From start to a usable window under 0.5 s on the reference PC (about 0.3 s, the first start 0.6 s; the Chrome window took 2 s).
 - **PERF-3** A click, a key or scrolling answers within 100 ms, also with 20,000 files in a list. Typing in Rename with 20,000 items may take up to 300 ms per change.
 - **PERF-4** Going through all pages again and again doesn't use up windows, fonts or bitmaps (tested).
 
@@ -219,7 +219,9 @@ Removed with version 2: `internal/server`, `internal/launch`, `web/`, `cmd/passv
 
 - `internal/app`, `internal/core`, `internal/rename`: Go tests with `-race` on Linux and Windows, with made-up dialogs and real engines: every page's buttons, texts and states; jobs, cancel, undo; what must ask first.
 - `internal/gui` on Windows, with real windows: UI-11 for every page at three scales and two sizes; Tab order and names; focus, caret and selection while a page changes; tables and tiles by mouse and keyboard; drag and drop; PERF-4; access keys unique per page.
-- `cmd/desksafe`: the built exe starts, shows its window and ends when it is closed (CI, Windows).
+- The built exe starts, shows its window, answers, ends when it is closed and leaves no temp folder: `scripts/check-start.ps1` (CI, Windows).
+- `cmd/desksafe`: the layers of section 7 (`TestLayers`: pages know no window, the window knows no page, what works on files knows neither, no package starts programs) and the direct dependencies (`TestModules`).
+- `staticcheck` (CI); [SPEC-refactoring.md](SPEC-refactoring.md) says what else is measured in a refactoring round.
 - What needs real files or a person: [TEST-CHECKLIST.md](TEST-CHECKLIST.md).
 
 ## 10. Decisions
