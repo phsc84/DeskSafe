@@ -18,6 +18,23 @@ type id3Target struct {
 // is the parsed source tag (nil: none); when it has the same version, the
 // frames of fields that didn't change are copied from it byte for byte (AT-11).
 func encodeID3v2(m *Metadata, ver int, prev *Tag, padding int) ([]byte, error) {
+	frames := encodeFrames(m, ver, prev)
+	if frames.Len() == 0 && padding == 0 {
+		return nil, nil
+	}
+	size := frames.Len() + padding
+	if size > maxID3v2 {
+		return nil, ErrTooLarge
+	}
+	out := make([]byte, 6, 10+size)
+	copy(out, "ID3")
+	out[3] = byte(ver)
+	out = append(appendSyncsafe(out, size), frames.Bytes()...)
+	return append(out, make([]byte, padding)...), nil
+}
+
+// encodeFrames is what encodeID3v2 writes between the header and the padding.
+func encodeFrames(m *Metadata, ver int, prev *Tag) *bytes.Buffer {
 	w := &id3Writer{ver: ver, targets: id3Targets(m, ver), done: map[string]bool{}}
 	for i := range m.Pictures {
 		w.pics = append(w.pics, &m.Pictures[i])
@@ -46,19 +63,7 @@ func encodeID3v2(m *Metadata, ver int, prev *Tag, padding int) ([]byte, error) {
 	for _, fr := range w.kept {
 		w.keptFrame(fr)
 	}
-
-	if w.frames.Len() == 0 && padding == 0 {
-		return nil, nil
-	}
-	size := w.frames.Len() + padding
-	if size > maxID3v2 {
-		return nil, ErrTooLarge
-	}
-	out := make([]byte, 6, 10+size)
-	copy(out, "ID3")
-	out[3] = byte(ver)
-	out = append(appendSyncsafe(out, size), w.frames.Bytes()...)
-	return append(out, make([]byte, padding)...), nil
+	return &w.frames
 }
 
 // id3Writer writes the frames of one tag. targets, pics and kept are what is still to be written.
@@ -115,7 +120,7 @@ func (w *id3Writer) keptFrame(fr Frame) {
 	if fr.Encrypted {
 		flags = fr.Flags
 	}
-	w.frame(fr.ID, flags, fr.Data)
+	w.frame(fr.ID, flags, fr.in(w.ver))
 }
 
 func (w *id3Writer) frame(id string, flags uint16, body []byte) {

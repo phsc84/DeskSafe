@@ -100,7 +100,7 @@ func (p Plan) Losses(format Format) []Loss {
 	}
 	have := frameKeys(got)
 	for _, fr := range p.Meta.Frames {
-		if !slices.Contains(have, frameKey(fr)) {
+		if now := (Frame{ID: fr.ID, Data: fr.in(p.version())}); !slices.Contains(have, frameKey(now)) {
 			out = append(out, Loss{Name: fr.ID})
 		}
 	}
