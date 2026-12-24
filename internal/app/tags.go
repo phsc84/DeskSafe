@@ -689,8 +689,8 @@ func (p *editTags) show(s *view.Screen) {
 		return view.Column{Title: title, Width: width, Grow: grow, Right: right, Sort: true}
 	}
 	main := []view.Block{p.table(view.Table{Row: p.row, Rows: 7,
-		Columns: []view.Column{col("#", 48, 0, true), col("File", 150, 2, false), col("Title", 130, 2, false), col("Artist", 110, 1, false), col("Album", 110, 1, false),
-			col("Track", 60, 0, true), col("Date", 84, 0, false), col("Folder", 80, 1, false)}})}
+		Columns: []view.Column{col("#", 40, 0, true), col("File", 110, 2, false), col("Title", 100, 2, false), col("Artist", 84, 1, false), col("Album", 84, 1, false),
+			col("Track", 50, 0, true), col("Date", 76, 0, false), col("Folder", 56, 1, false)}})}
 	side := p.side(s, "Puts the files of the last save back as they were", p.canUndo() && k == 0,
 		view.Button{ID: "number", Text: "&Number tracks…", Tip: "Numbers the selected files 1, 2, … in the order of the list", Disabled: len(files) < 2, Do: func() { p.numbering = true; p.a.front.Focus("first") }})
 	// Clear asks here, before the shared one.

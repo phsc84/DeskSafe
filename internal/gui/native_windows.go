@@ -335,7 +335,10 @@ func (n *native) renderNow() {
 	if caption == "" {
 		caption = c.Title
 	}
-	setText(n.w.hwnd, caption+" – "+appName)
+	if caption != appName {
+		caption += " – " + appName
+	}
+	setText(n.w.hwnd, caption)
 	if i := slices.IndexFunc(n.items, func(v view.NavItem) bool { return v.ID == c.Nav && v.ID != "" }); i >= 0 {
 		n.nav.Select(i)
 	}

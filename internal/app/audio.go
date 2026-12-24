@@ -467,7 +467,10 @@ func (p *audioPage) changes(title string) []view.Block {
 	if f.Error != "" {
 		out = append(out, view.Text{Text: f.Error, Tone: view.Problem})
 	}
-	if len(out) == n && f.row != nil {
+	if len(out) == n {
+		if f.row == nil {
+			return nil // nothing to say yet
+		}
 		out = append(out, view.Text{Text: "unchanged", Quiet: true})
 	}
 	return out
@@ -642,8 +645,8 @@ func (p *tagClean) show(s *view.Screen) {
 		more = "working out what changes…"
 	}
 	main := append([]view.Block{p.table(view.Table{
-		Columns: []view.Column{{Title: "#", Width: 48, Right: true}, {Title: "File", Width: 170, Grow: 2}, {Title: "Format", Width: 60}, {Title: "Tags", Width: 130, Grow: 1},
-			{Title: "Size", Width: 72, Right: true}, {Title: "Result", Width: 130, Grow: 1}, {Title: "Folder", Width: 80, Grow: 1}},
+		Columns: []view.Column{{Title: "#", Width: 40, Right: true}, {Title: "File", Width: 124, Grow: 2}, {Title: "Format", Width: 60}, {Title: "Tags", Width: 118, Grow: 1},
+			{Title: "Size", Width: 66, Right: true}, {Title: "Result", Width: 100, Grow: 1}, {Title: "Folder", Width: 60, Grow: 1}},
 		Row: func(i int) view.Rec {
 			f := p.shown[i]
 			return view.Rec{Tip: f.tip(), Cells: []view.Cell{{Text: count(f.pos + 1)}, {Text: f.Name()}, {Text: f.Format}, f.tagsCell(), {Text: size(f.Size)}, p.result(f), {Text: f.Folder(), Quiet: true, Path: true}}}
@@ -737,8 +740,8 @@ func (p *replayGain) show(s *view.Screen) {
 		}
 	}
 	main := append([]view.Block{p.table(view.Table{
-		Columns: []view.Column{{Title: "#", Width: 48, Right: true}, {Title: "File", Width: 170, Grow: 2}, {Title: "Format", Width: 60}, {Title: "Track gain", Width: 96, Right: true, Sort: true},
-			{Title: "Track peak", Width: 96, Right: true, Sort: true}, {Title: "Size", Width: 72, Right: true}, {Title: "Result", Width: 130, Grow: 1}, {Title: "Folder", Width: 80, Grow: 1}},
+		Columns: []view.Column{{Title: "#", Width: 40, Right: true}, {Title: "File", Width: 116, Grow: 2}, {Title: "Format", Width: 60}, {Title: "Track gain", Width: 84, Right: true, Sort: true},
+			{Title: "Track peak", Width: 84, Right: true, Sort: true}, {Title: "Size", Width: 66, Right: true}, {Title: "Result", Width: 100, Grow: 1}, {Title: "Folder", Width: 60, Grow: 1}},
 		Row: func(i int) view.Rec {
 			f := p.shown[i]
 			return view.Rec{Tip: f.tip(), Cells: []view.Cell{{Text: count(f.pos + 1)}, {Text: f.Name()}, {Text: f.Format}, {Text: f.Gain}, {Text: f.Peak}, {Text: size(f.Size)}, p.result(f), {Text: f.Folder(), Quiet: true, Path: true}}}

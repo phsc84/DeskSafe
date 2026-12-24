@@ -160,7 +160,7 @@ func movedFiles[T comparable](moves []core.Move, clone func(T) (T, *core.File)) 
 func (p *mergePage) tile(i int) view.Tile {
 	f := p.list[i]
 	pages := plural(len(f.Pages), "page")
-	t := view.Tile{Key: f.ID + "/1", Caption: count(i+1) + " · " + f.Name(), Sub: pages, Tip: f.Path,
+	t := view.Tile{Key: pageKey(f.ID, 1), Caption: count(i+1) + " · " + f.Name(), Sub: pages, Tip: f.Path,
 		Name: f.Name() + ", at position " + count(i+1) + ", " + pages}
 	if len(f.Pages) > 0 {
 		t.W, t.H = proportions(f.Pages[0].W, f.Pages[0].H)

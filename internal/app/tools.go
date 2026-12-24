@@ -59,7 +59,7 @@ var allTools = []*tool{
 	{id: "pages", key: '2', takes: pdfs, max: 1, category: "pdf", glyph: 0xE8CB, name: "Edit pages",
 		desc:     "Reorder, rotate or remove pages and save a new PDF.",
 		keywords: "sort reorder rearrange order remove delete reverse rotate turn extract split select"},
-	{id: "compress", key: '3', takes: pdfs, category: "pdf", glyph: 0xE7B8, name: "Compress",
+	{id: "compress", key: '3', takes: pdfs, category: "pdf", glyph: 0xE73F, name: "Compress",
 		desc:     "Make a PDF smaller by optimizing it and re-encoding photos.",
 		keywords: "shrink reduce size smaller optimize"},
 	{id: "pdfa", key: '4', takes: pdfs, folders: true, max: 1, category: "pdf", glyph: 0xE7B8, name: "Archive (PDF/A)", experimental: true,
