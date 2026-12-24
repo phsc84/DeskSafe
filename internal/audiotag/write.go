@@ -1,6 +1,7 @@
 package audiotag
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"io"
@@ -29,6 +30,8 @@ type Plan struct {
 	ID3v2Version int
 	APE, ID3v1   bool
 	Padding      Padding
+	// What the APEv2 and the ID3v1 tag get when it isn't Meta (PlanKeeping).
+	ape, id3v1 content
 }
 
 // PaddingBytes is the padding plan p gives file f.
@@ -76,12 +79,12 @@ func Write(w io.Writer, src io.ReaderAt, f *File, p Plan) error {
 	}
 	if f.Format == MP3 {
 		if p.APE {
-			if _, err := w.Write(encodeAPE(p.Meta)); err != nil {
+			if _, err := w.Write(p.encodedAPE()); err != nil {
 				return err
 			}
 		}
 		if p.ID3v1 {
-			if _, err := w.Write(encodeID3v1(p.Meta)); err != nil {
+			if _, err := w.Write(p.encodedID3v1()); err != nil {
 				return err
 			}
 		}
@@ -117,6 +120,9 @@ type Conflict struct {
 	Field             string
 	Kept, Dropped     []string
 	KeptIn, DroppedIn string // tag labels
+	// Picture is set for a picture of the dropped tag, when the kept one has
+	// another of the same type; Kept and Dropped are empty then.
+	Picture bool
 }
 
 // precedence orders tag kinds for merging (AT-12, CL-3).
@@ -134,12 +140,18 @@ func precedence(format Format, k Kind) int {
 // Merged returns the content of all the file's tags as one Metadata, the
 // tag with the highest precedence first, and the conflicts found.
 func (f *File) Merged() (*Metadata, []Conflict) {
-	tags := slices.Clone(f.Tags)
+	return f.merged(func(*Tag) bool { return true })
+}
+
+// merged is Merged for the tags that which accepts.
+func (f *File) merged(which func(*Tag) bool) (*Metadata, []Conflict) {
+	tags := slices.DeleteFunc(slices.Clone(f.Tags), func(t *Tag) bool { return !which(t) })
 	slices.SortStableFunc(tags, func(a, b *Tag) int {
 		return cmp.Compare(precedence(f.Format, a.Kind), precedence(f.Format, b.Kind))
 	})
 	out := &Metadata{}
-	from := map[string]string{} // field (upper) → label of the tag it came from
+	from := map[string]string{}       // field (upper) → label of the tag it came from
+	pictureFrom := map[uint8]string{} // picture type → label
 	var conflicts []Conflict
 	for _, t := range tags {
 		if t.Meta == nil {
@@ -162,12 +174,7 @@ func (f *File) Merged() (*Metadata, []Conflict) {
 					KeptIn: from[up], DroppedIn: t.Label()})
 			}
 		}
-		if len(out.Pictures) == 0 {
-			for _, p := range m.Pictures {
-				p.Data = slices.Clone(p.Data)
-				out.Pictures = append(out.Pictures, p)
-			}
-		}
+		conflicts = append(conflicts, out.mergePictures(t, pictureFrom)...)
 		for _, fr := range m.Frames {
 			if !slices.ContainsFunc(out.Frames, func(g Frame) bool { return g.ID == fr.ID && string(g.Data) == string(fr.Data) }) {
 				out.Frames = append(out.Frames, fr)
@@ -176,6 +183,26 @@ func (f *File) Merged() (*Metadata, []Conflict) {
 		out.Items = append(out.Items, m.Items...)
 	}
 	return out, conflicts
+}
+
+// mergePictures adds the pictures of t whose type no tag before it had; from
+// says which tag the types came from.
+func (m *Metadata) mergePictures(t *Tag, from map[uint8]string) []Conflict {
+	var conflicts []Conflict
+	have := slices.Clone(m.Pictures)
+	for _, p := range t.Meta.Pictures {
+		if slices.ContainsFunc(have, func(q Picture) bool { return bytes.Equal(p.Data, q.Data) }) {
+			continue
+		}
+		if slices.ContainsFunc(have, func(q Picture) bool { return p.Type == q.Type }) {
+			conflicts = append(conflicts, Conflict{Picture: true, KeptIn: from[p.Type], DroppedIn: t.Label()})
+			continue
+		}
+		p.Data = slices.Clone(p.Data)
+		m.Pictures = append(m.Pictures, p)
+		from[p.Type] = t.Label()
+	}
+	return conflicts
 }
 
 // sameValues compares values; for ID3v1, whose fields are truncated to 30

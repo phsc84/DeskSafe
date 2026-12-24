@@ -88,9 +88,9 @@ func readID3v2At(rd *reader, pos int64) (*Tag, error) {
 	}
 	t := &Tag{Kind: ID3v2, Version: ver, Offset: pos, Size: total, Meta: &Metadata{}}
 	if ver == 2 && flags&0x40 != 0 {
-		// v2.2 compression was never defined: nothing can be read.
-		t.Padding = size
-		return t, nil
+		// v2.2 compression was never defined: nothing can be read, and a
+		// write would remove what is there.
+		return nil, damaged("compressed ID3v2.2 tag")
 	}
 	if ver < 4 && flags&0x80 != 0 {
 		body = deunsync(body)

@@ -7,10 +7,28 @@ import (
 	"strings"
 )
 
+// Sync writes what Windows still holds back of the file path to the drive: its
+// content, and its name if it was renamed.
+func Sync(path string) error {
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	err = f.Sync()
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// flush is Sync; tests let it fail.
+var flush = Sync
+
 // WriteAtomic creates dst by letting write fill a temporary file in the same
 // directory and renaming it into place only on success. An existing dst is
 // replaced (overwriting was confirmed in the Save dialog). The input files
-// are never touched.
+// are never touched. The new content is on the drive before it takes the name,
+// so that a power cut leaves the old file or the new one.
 func WriteAtomic(dst string, write func(tmp string) error) error {
 	f, err := CreateTemp(filepath.Dir(dst))
 	if err != nil {
@@ -26,6 +44,9 @@ func WriteAtomic(dst string, write func(tmp string) error) error {
 		}
 	}()
 	if err := write(tmp); err != nil {
+		return err
+	}
+	if err := flush(tmp); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, dst); err != nil {

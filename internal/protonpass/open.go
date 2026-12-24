@@ -26,14 +26,15 @@ var (
 	ErrTooLarge     = errors.New("The file is too large for a Proton Pass export.")
 )
 
-const (
-	// MaxMessage is the largest encrypted message. Attached files don't count:
-	// they are separate entries of the ZIP, which are never read.
-	MaxMessage = 100 << 20
-	// maxPlain limits what a message may unpack to.
-	maxPlain = 256 << 20
+const armorStart = "-----BEGIN PGP MESSAGE-----"
 
-	armorStart = "-----BEGIN PGP MESSAGE-----"
+// Limits; tests lower them.
+var (
+	// maxMessage is the largest encrypted message. Attached files don't count:
+	// they are separate entries of the ZIP, which are never read.
+	maxMessage int64 = 100 << 20
+	// maxPlain limits what a message may unpack to.
+	maxPlain int64 = 256 << 20
 )
 
 // Extract returns the encrypted message of an export and when it was made
@@ -48,7 +49,7 @@ func Extract(r io.ReaderAt, size int64) ([]byte, time.Time, error) {
 		if err := message(head); err != nil {
 			return nil, time.Time{}, err
 		}
-		if size > MaxMessage {
+		if size > maxMessage {
 			return nil, time.Time{}, ErrTooLarge
 		}
 		b, err := io.ReadAll(io.NewSectionReader(r, 0, size))
@@ -73,7 +74,7 @@ func Extract(r io.ReaderAt, size int64) ([]byte, time.Time, error) {
 		if name != "data.pgp" {
 			continue
 		}
-		if f.UncompressedSize64 > MaxMessage {
+		if f.UncompressedSize64 > uint64(maxMessage) {
 			return nil, time.Time{}, ErrTooLarge
 		}
 		e, err := f.Open()
@@ -81,11 +82,11 @@ func Extract(r io.ReaderAt, size int64) ([]byte, time.Time, error) {
 			return nil, time.Time{}, ErrNotExport
 		}
 		defer e.Close()
-		b, err := io.ReadAll(io.LimitReader(e, MaxMessage+1))
+		b, err := io.ReadAll(io.LimitReader(e, maxMessage+1))
 		if err != nil {
 			return nil, time.Time{}, ErrNotExport
 		}
-		if len(b) > MaxMessage {
+		if int64(len(b)) > maxMessage {
 			return nil, time.Time{}, ErrTooLarge
 		}
 		made := f.Modified
@@ -144,7 +145,7 @@ func decrypt(msg []byte, passphrase string) ([]byte, error) {
 		r = block.Body
 	}
 	tried := false
-	limit := int64(maxPlain)
+	limit := maxPlain
 	md, err := openpgp.ReadMessage(r, nil, func([]openpgp.Key, bool) ([]byte, error) {
 		if tried { // asked again: the first answer was wrong
 			return nil, ErrPassphrase
@@ -168,7 +169,7 @@ func decrypt(msg []byte, passphrase string) ([]byte, error) {
 		return nil, ErrPassphrase
 	case err != nil: // decrypted, but cut off or changed
 		return nil, ErrNotExport
-	case len(b) > maxPlain:
+	case int64(len(b)) > maxPlain:
 		return nil, ErrTooLarge
 	}
 	return b, nil

@@ -5,6 +5,7 @@ package fsutil
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"syscall"
 	"time"
 	"unsafe"
@@ -25,15 +26,24 @@ const (
 // where that fails (some network shares), it moves src over dst and
 // copies dst's creation time. On failure dst is unchanged and src is removed. In one
 // rare failure Windows has already removed dst; the new file is then the only one
-// left, so it is never deleted (GoneError).
+// left, so it is never deleted (GoneError). Nor is it when the drive has gone:
+// then nobody knows what is on it.
 func ReplaceFile(src, dst string) error {
 	err := replace(src, dst)
 	var gone *GoneError
-	if err != nil && !errors.As(err, &gone) {
+	var drive *driveGoneError
+	switch {
+	case errors.As(err, &gone):
+	case errors.As(err, &drive):
+		return drive.error
+	case err != nil:
 		os.Remove(src)
 	}
 	return err
 }
+
+// driveGoneError is an error after which the folder can't be reached.
+type driveGoneError struct{ error }
 
 func replace(src, dst string) error {
 	before, statErr := os.Stat(dst)
@@ -56,6 +66,9 @@ func replace(src, dst string) error {
 	// ERROR_UNABLE_TO_REMOVE_REPLACED, ERROR_UNABLE_TO_MOVE_REPLACEMENT and
 	// file systems without ReplaceFile support leave dst as it was.
 	if err := moveOver(s, d); err != nil {
+		if _, dirErr := os.Stat(filepath.Dir(dst)); dirErr != nil {
+			return &driveGoneError{&os.LinkError{Op: "replace", Old: src, New: dst, Err: err}}
+		}
 		if _, there := os.Lstat(dst); statErr == nil && errors.Is(there, os.ErrNotExist) {
 			return rescue(src, dst, err)
 		}

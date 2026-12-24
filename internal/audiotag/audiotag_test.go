@@ -496,7 +496,7 @@ func (f *flaky) ReadAt(b []byte, off int64) (int, error) {
 // TestReadError: a read that fails is an error, never a file without that tag (AT-5).
 func TestReadError(t *testing.T) {
 	id3 := at.ID3Tag(3, 0, 64, at.ID3Frame(3, "TIT2", 0, at.Text(0, "Title")))
-	mp3 := cat(id3, at.MP3Audio(10), []byte("LYRICSBEGINabcLYRICSEND"), encodeAPE(sample()), at.ID3v1("T", "", "", "", "", 0, 255))
+	mp3 := cat(id3, at.MP3Audio(10), []byte("LYRICSBEGINabcLYRICSEND"), encodeAPE(sample(), nil), at.ID3v1("T", "", "", "", "", 0, 255))
 	flac := at.FLAC(at.FLACAudio(300), at.Block{Type: BlockVorbis, Data: at.Vorbis("x", "TITLE=T")})
 	for name, b := range map[string][]byte{"mp3": mp3, "flac": flac} {
 		n := 1

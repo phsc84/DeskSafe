@@ -158,6 +158,20 @@ func (b *Bin) Recycle(path string) error {
 	return <-done
 }
 
+// The calls of Windows that make its objects; tests put their own there.
+var (
+	newOperation = func() (op comObject, hr uintptr) {
+		hr, _, _ = procCoCreateInstance.Call(uintptr(unsafe.Pointer(&clsidFileOperation)), 0, clsctxAll,
+			uintptr(unsafe.Pointer(&iidIFileOperation)), uintptr(unsafe.Pointer(&op)))
+		return op, hr
+	}
+	newItem = func(name *uint16) (item comObject, hr uintptr) {
+		hr, _, _ = procSHCreateItemFromParsingName.Call(uintptr(unsafe.Pointer(name)), 0,
+			uintptr(unsafe.Pointer(&iidIShellItem)), uintptr(unsafe.Pointer(&item)))
+		return item, hr
+	}
+)
+
 func recycleFile(path string) error {
 	fail := func(step string, hr uintptr) error {
 		return fmt.Errorf("%w (%s: 0x%08X)", ErrNotRecycled, step, uint32(hr))
@@ -170,9 +184,8 @@ func recycleFile(path string) error {
 	if err != nil {
 		return err
 	}
-	var op, item comObject
-	if hr, _, _ := procCoCreateInstance.Call(uintptr(unsafe.Pointer(&clsidFileOperation)), 0, clsctxAll,
-		uintptr(unsafe.Pointer(&iidIFileOperation)), uintptr(unsafe.Pointer(&op))); int32(hr) < 0 {
+	op, hr := newOperation()
+	if int32(hr) < 0 {
 		return fail("starting", hr)
 	}
 	defer op.release()
@@ -180,8 +193,8 @@ func recycleFile(path string) error {
 		fofAllowUndo|fofNoConfirmation|fofSilent|fofNoErrorUI|fofxRecycleOnDelete|fofxEarlyFailure); int32(hr) < 0 {
 		return fail("options", hr)
 	}
-	if hr, _, _ := procSHCreateItemFromParsingName.Call(uintptr(unsafe.Pointer(name)), 0,
-		uintptr(unsafe.Pointer(&iidIShellItem)), uintptr(unsafe.Pointer(&item))); int32(hr) < 0 {
+	item, hr := newItem(name)
+	if int32(hr) < 0 {
 		return fail("finding the file", hr)
 	}
 	defer item.release()
@@ -283,6 +296,9 @@ const (
 	esSystemRequired = 0x00000001
 )
 
+// setState is Windows' SetThreadExecutionState; tests watch it.
+var setState = func(flags uintptr) { procSetThreadExecutionState.Call(flags) } //nolint:errcheck
+
 // KeepAwake keeps Windows from going to sleep until release is called; the
 // display may still turn off (FR-18). The setting belongs to a thread, so
 // one is held for the time.
@@ -291,10 +307,10 @@ func KeepAwake() (release func()) {
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
-		procSetThreadExecutionState.Call(esContinuous | esSystemRequired)
+		setState(esContinuous | esSystemRequired)
 		close(ready)
 		<-stop
-		procSetThreadExecutionState.Call(esContinuous)
+		setState(esContinuous)
 	}()
 	<-ready
 	var once sync.Once

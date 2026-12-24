@@ -67,7 +67,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
   | JPEG | `APP1` segments (`Exif`, XMP), `APP2` ICC |
   | HEIC | `Exif` and `mime` (XMP) items, located via `iinf`/`iloc`, read by `internal/heif`; ICC from `colr` |
   | WebP | `EXIF`, `XMP ` and `ICCP` chunks |
-  | PNG | `eXIf`, `iTXt` (`XML:com.adobe.xmp`) and `iCCP` chunks |
+  | PNG | `eXIf`, `iTXt` (`XML:com.adobe.xmp`, also compressed) and `iCCP` chunks |
   | GIF, BMP, TIFF | nothing is carried over in v1 |
 
   | Output | Written as |

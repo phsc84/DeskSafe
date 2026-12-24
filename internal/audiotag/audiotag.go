@@ -91,6 +91,8 @@ type Tag struct {
 	Meta    *Metadata
 
 	id3      *id3Source // ID3v2: for byte-identical rewrites (AT-11)
+	items    []apeItem  // APEv2: the same
+	raw      []byte     // ID3v1: the same
 	warnings []string
 }
 

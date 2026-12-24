@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"io"
+	"slices"
 	"sort"
 )
 
@@ -74,50 +75,120 @@ func jpegSegment(b []byte, pos int) (marker byte, data []byte, next int) {
 	return 0, nil, 0
 }
 
-// pngMeta reads iCCP, eXIf and iTXt (XML:com.adobe.xmp).
-func pngMeta(b []byte) Meta {
-	var m Meta
+// pngChunks calls f for each chunk of a PNG before IEND, up to the first damaged one.
+func pngChunks(b []byte, f func(typ string, data []byte)) {
 	if len(b) < 8 || string(b[:8]) != "\x89PNG\r\n\x1a\n" {
-		return m
+		return
 	}
 	for pos := 8; pos+12 <= len(b); {
 		n := int(binary.BigEndian.Uint32(b[pos:]))
 		typ := string(b[pos+4 : pos+8])
-		if n < 0 || pos+12+n > len(b) {
-			break
+		if n < 0 || pos+12+n > len(b) || typ == "IEND" {
+			return
 		}
-		data := b[pos+8 : pos+8+n]
+		f(typ, b[pos+8:pos+8+n])
+		pos += 12 + n
+	}
+}
+
+const pngXMP = "XML:com.adobe.xmp"
+
+// pngMeta reads iCCP, eXIf and iTXt (XML:com.adobe.xmp).
+func pngMeta(b []byte) Meta {
+	var m Meta
+	pngChunks(b, func(typ string, data []byte) {
 		switch typ {
 		case "iCCP":
 			if i := bytes.IndexByte(data, 0); i >= 0 && i+2 <= len(data) {
-				if zr, err := zlib.NewReader(bytes.NewReader(data[i+2:])); err == nil {
-					if icc, err := io.ReadAll(io.LimitReader(zr, 16<<20)); err == nil {
-						m.ICC = icc
-					}
+				if icc, ok := inflate(data[i+2:]); ok {
+					m.ICC = icc
 				}
 			}
 		case "eXIf":
 			m.Exif = Exif(bytes.Clone(data))
 		case "iTXt":
-			if k := []byte("XML:com.adobe.xmp\x00"); bytes.HasPrefix(data, k) {
-				rest := data[len(k):]
-				// compression flag, method, language tag, translated keyword
-				if len(rest) >= 2 && rest[0] == 0 {
-					rest = rest[2:]
-					for i := 0; i < 2; i++ {
-						if j := bytes.IndexByte(rest, 0); j >= 0 {
-							rest = rest[j+1:]
-						}
-					}
-					m.XMP = bytes.Clone(rest)
-				}
+			if xmp, ok := bytes.CutPrefix(data, []byte(pngXMP+"\x00")); ok {
+				m.XMP = pngText(xmp)
 			}
-		case "IEND":
-			return m
 		}
-		pos += 12 + n
-	}
+	})
 	return m
+}
+
+// pngText is the text of an iTXt chunk, whose key was cut off; nil if it can't be read.
+func pngText(b []byte) []byte {
+	// compression flag, method, language tag, translated keyword
+	if len(b) < 2 {
+		return nil
+	}
+	compressed := b[0] != 0
+	b = b[2:]
+	for range 2 {
+		if j := bytes.IndexByte(b, 0); j >= 0 {
+			b = b[j+1:]
+		}
+	}
+	if compressed {
+		b, _ = inflate(b)
+		return b
+	}
+	return bytes.Clone(b)
+}
+
+// inflate undoes the compression of a chunk; false if it is damaged or larger than 16 MB.
+func inflate(b []byte) ([]byte, bool) {
+	zr, err := zlib.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return nil, false
+	}
+	const limit = 16 << 20
+	out, err := io.ReadAll(io.LimitReader(zr, limit+1))
+	if err != nil || len(out) > limit {
+		return nil, false
+	}
+	return out, true
+}
+
+// unkept names what of a JPEG's or PNG's metadata Meta doesn't have, so
+// that no output gets it (FC-5).
+func unkept(format string, b []byte) []string {
+	var lost []string
+	add := func(s string) {
+		if !slices.Contains(lost, s) {
+			lost = append(lost, s)
+		}
+	}
+	switch format {
+	case PNG:
+		pngChunks(b, func(typ string, data []byte) {
+			key, _, _ := bytes.Cut(data, []byte{0})
+			switch {
+			case typ == "iTXt" && string(key) == pngXMP:
+				if len(pngMeta(b).XMP) == 0 {
+					add("damaged XMP, not kept")
+				}
+			case (typ == "tEXt" || typ == "zTXt" || typ == "iTXt") && string(key) != "Software": // the program that wrote it
+				add("PNG text not kept")
+			}
+		})
+	case JPEG:
+		for pos := 2; ; {
+			marker, seg, next := jpegSegment(b, pos)
+			if next == 0 {
+				break
+			}
+			switch {
+			case marker == 0xFE:
+				add("JPEG comment not kept")
+			case marker == 0xED && bytes.Contains(seg, []byte("8BIM\x04\x04")):
+				add("IPTC data not kept")
+			case marker == 0xE1 && bytes.HasPrefix(seg, []byte("http://ns.adobe.com/xmp/extension/\x00")):
+				add("extended XMP not kept")
+			}
+			pos = next
+		}
+	}
+	return lost
 }
 
 // webpMeta reads the ICCP, EXIF and XMP chunks of an extended WebP.

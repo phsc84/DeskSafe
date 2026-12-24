@@ -10,14 +10,29 @@
 
 | ID | What | Who | State |
 |---|---|---|---|
-| RF-36 | Tests that notice 80 % of the deliberate bugs | Developer | open |
-| RF-37 | A test for each failure of an operation that changes files | Developer | open |
-| RF-38 | Full review of all critical packages | Developer | open |
+| RF-36 | Tests that notice 80 % of the deliberate bugs | Developer | done 2026-12-24: 83.9 % |
+| RF-37 | A test for each failure of an operation that changes files | Developer | done 2026-12-24 |
+| RF-38 | Full review of all critical packages | Developer | done 2026-12-24: 5 serious, SF-1 to SF-7 |
+| RF-39 | Second full review, after the fixes | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-1, RF-39.
+Next free IDs: SF-8, RF-40.
+
+## Found by the full review (RF-38)
+
+"Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
+
+| ID | Priority | Finding | Change | Status |
+|---|---|---|---|---|
+| SF-1 | Serious | A folder run with *Delete originals* flushed the content of an output, but not its new name, before the original went. After a power cut, the only copy could be left under a temporary name, which the next run deletes. On a drive without a Recycle Bin both would be gone. | The name is flushed, too; if that fails, the original stays (FR-9). Files that replace another are flushed before that. | Done |
+| SF-2 | Serious | ReplayGain and Edit tags wrote the merged content of all tags into each tag of an MP3. Where ID3v2, APEv2 and ID3v1 didn't agree, the values of the last two were overwritten, and pictures of the APEv2 tag left out, without a word. | Each tag keeps its own (RG-6a, ED-8). | Done |
+| SF-3 | Serious | The preview of *Clean up tags* didn't name what the new tags can't hold: musician credits and other frames of one ID3v2 version, encrypted frames, month and day of a date, another picture in a second tag, links in an APEv2 tag. | The preview names each (CL-6). Pictures of a type that the first tag doesn't have are taken over. | Done |
+| SF-4 | Serious, rare | A v2.2 tag that is compressed as a whole was read as empty, so that a write removed it. | The file counts as damaged and stays as it is (AT-2). | Done |
+| SF-5 | Low | When a drive or share went away, Rename said that the items no longer exist, and replacing a file could report the original as gone. Subfolders that can't be read were missing on the audio pages without a word. | The reason is named (RN-9, AU-6, AU-2). | Done |
+| SF-6 | Serious | A folder run didn't notice that compressed XMP and texts of a PNG, or comment, IPTC data and extended XMP of a JPEG, aren't in the output, and deleted the original. | Compressed XMP is kept; for the others the original stays (FC-5). | Done |
+| SF-7 | Low | Content of a Proton Pass export in a form that DeskSafe doesn't know was left out in a few places instead of shown as it is. | It is shown (PC-1). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -29,9 +44,9 @@ Next free IDs: SF-1, RF-39.
 
 | Measure | Start | Result |
 |---|---|---|
-| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | |
-| Failures without a test | 7 of 16 | |
-| Serious defects in the last full review | 2 (round 2, fixed) | |
+| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 83.9 %, with a new choice of 150 for each package |
+| Failures without a test | 7 of 16 | 0 |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38, fixed); RF-39 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.

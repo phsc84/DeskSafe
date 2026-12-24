@@ -251,17 +251,24 @@ func (r *run) place(tmp, rel string) (out string, err error) {
 	return r.names.Place(tmp, dir, r.t.OutputName(filepath.Base(rel)))
 }
 
+// flush is fsutil.Sync; tests let it fail.
+var flush = fsutil.Sync
+
 // whyKeep is the reason not to delete the original in, "" if there is none
-// (FR-9): out must be complete, and in what was converted.
+// (FR-9): out must be complete, in what was converted, and out must keep its
+// name even if the power fails now. Without that, a power cut could leave the
+// only copy under its temporary name, which the next run deletes (WN-4).
 func (r *run) whyKeep(ctx context.Context, in string, before fs.FileInfo, out string, written int64) string {
 	now, err := os.Stat(in)
 	switch {
 	case ctx.Err() != nil:
 		return "cancelled before it was deleted"
-	case size(out) != written: // renamed into place and complete
+	case written < 0 || size(out) != written: // renamed into place and complete
 		return "the output is incomplete"
 	case err != nil || now.Size() != before.Size() || !now.ModTime().Equal(before.ModTime()):
 		return "changed during the conversion"
+	case flush(out) != nil:
+		return "the output couldn't be written to the drive for certain"
 	}
 	return ""
 }
@@ -286,15 +293,7 @@ func (r *run) takeName(row *Row, out string, before fs.FileInfo) {
 // an original is deleted, makes sure it is on the disk (FR-11).
 func (r *run) complete(tmp string, original fs.FileInfo) error {
 	if r.o.DeleteOriginals {
-		f, err := os.OpenFile(tmp, os.O_RDWR, 0)
-		if err != nil {
-			return err
-		}
-		err = f.Sync()
-		if cerr := f.Close(); err == nil {
-			err = cerr
-		}
-		if err != nil {
+		if err := flush(tmp); err != nil {
 			return err
 		}
 	}

@@ -110,12 +110,14 @@ func HasGain(f *audiotag.File) bool {
 }
 
 // keepPlan is the plan of a ReplayGain write (RG-6a): the file keeps its
-// tag types and its ID3v2 version; the Tag options decide only what a file
+// tag types, in each its own values except for what change does, and its
+// ID3v2 version; the Tag options decide only what a file
 // doesn't have yet (the ID3v2 version of an MP3 without ID3v2, an APEv2 or
 // ID3v1 tag to add) and the padding (AU-8). Converting tags is the job of
 // Clean up tags.
-func keepPlan(f *audiotag.File, m *audiotag.Metadata, t TagOptions) audiotag.Plan {
-	p := audiotag.Plan{Meta: m, Padding: t.Padding}
+func keepPlan(f *audiotag.File, t TagOptions, change func(*audiotag.Metadata)) audiotag.Plan {
+	p := f.PlanKeeping(change)
+	p.Padding = t.Padding
 	if f.Format != audiotag.MP3 {
 		return p
 	}
@@ -136,12 +138,12 @@ func keepPlan(f *audiotag.File, m *audiotag.Metadata, t TagOptions) audiotag.Pla
 // any spelling the file had. Album fields stay as they are. changed is
 // false when the file already holds exactly these values.
 func GainPlan(f *audiotag.File, ms Measurement, t TagOptions) (audiotag.Plan, bool) {
-	meta, _ := f.Merged()
-	meta.Delete(FieldTrackGain)
-	meta.Delete(FieldTrackPeak)
-	meta.Set(FieldTrackGain, ms.GainText())
-	meta.Set(FieldTrackPeak, ms.PeakText())
-	p := keepPlan(f, meta, t)
+	p := keepPlan(f, t, func(m *audiotag.Metadata) {
+		m.Delete(FieldTrackGain)
+		m.Delete(FieldTrackPeak)
+		m.Set(FieldTrackGain, ms.GainText())
+		m.Set(FieldTrackPeak, ms.PeakText())
+	})
 	return p, !f.Matches(p)
 }
 
@@ -185,21 +187,21 @@ func RemoveGain(t TagOptions, removed *[]string) Change {
 // (RG-1). It returns what it removes; nothing means the file stays as it
 // is. iTunes' iTunNORM comment isn't touched.
 func RemovePlan(f *audiotag.File, t TagOptions) (audiotag.Plan, []string) {
-	meta, _ := f.Merged()
 	var removed []string
-	meta.Fields = slices.DeleteFunc(meta.Fields, func(fl audiotag.Field) bool {
-		if strings.HasPrefix(strings.ToUpper(fl.Name), rgPrefix) {
-			removed = append(removed, strings.ToUpper(fl.Name))
-			return true
+	remove := func(name string) bool {
+		if !slices.Contains(removed, name) { // a file has it in several tags
+			removed = append(removed, name)
 		}
-		return false
+		return true
+	}
+	p := keepPlan(f, t, func(m *audiotag.Metadata) {
+		m.Fields = slices.DeleteFunc(m.Fields, func(fl audiotag.Field) bool {
+			name := strings.ToUpper(fl.Name)
+			return strings.HasPrefix(name, rgPrefix) && remove(name)
+		})
+		m.Frames = slices.DeleteFunc(m.Frames, func(fr audiotag.Frame) bool {
+			return slices.Contains(rgFrames, fr.ID) && remove(fr.ID)
+		})
 	})
-	meta.Frames = slices.DeleteFunc(meta.Frames, func(fr audiotag.Frame) bool {
-		if slices.Contains(rgFrames, fr.ID) {
-			removed = append(removed, fr.ID)
-			return true
-		}
-		return false
-	})
-	return keepPlan(f, meta, t), removed
+	return p, removed
 }
