@@ -46,7 +46,7 @@ The first round. It read all new code of the native window again, then went thro
 
 **RF-8 (P3) Error texts that begin with an umlaut** were damaged when their first letter was made a capital. Acceptance: `TestMessage`. **Done**
 
-**RF-9 (P2) Rename: *Only changed* changed the selection.** Now it only filters the view. Acceptance: `TestOnlyChanged`. **Done**
+**RF-9 (P2) Rename: *Only changed* dropped the selection and the reasons** why items weren't renamed. Now it only filters the view. Acceptance: `TestOnlyChangedKeepsReasons`. **Done**
 
 **RF-10 (P2) Rename failed for files that another program, or a page of DeskSafe itself, was reading for a moment.** Change: it tries again for up to 1 s per run. Spec: RN-9. Acceptance: `inuse_windows_test.go`. **Done**
 
