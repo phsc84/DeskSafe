@@ -131,9 +131,9 @@ func (p *batchPage) remove(files []*entry) {
 	p.files, p.sel = files, nil
 }
 
-func (p *batchPage) moved(moves []core.Move) {
+func (p *batchPage) moved(moves core.Moves) {
 	for _, e := range p.files {
-		if to := core.Moved(e.file().Path, moves); to != e.file().Path {
+		if to := moves.Of(e.file().Path); to != e.file().Path {
 			if e.pdf != nil {
 				f := *e.pdf
 				e.pdf = &f
@@ -323,15 +323,12 @@ func (p *batchPage) runAll(files []*entry, verb string, run func(ctx context.Con
 			return err
 		},
 		done: func(err error, took time.Duration) {
-			// The results are in the order of the files; after a cancel, only of those that were finished.
 			var bad []string
-			k := 0
-			for _, e := range files {
-				if k < len(b.Rows) && b.Rows[k].Name == e.file().Name() {
-					if e.result = &b.Rows[k]; e.result.Error != "" {
+			for i, e := range files {
+				if i < len(b.Rows) && b.Rows[i].Done { // after a cancel, some aren't
+					if e.result = &b.Rows[i]; e.result.Error != "" {
 						bad = append(bad, e.result.Name+": "+e.result.Error)
 					}
-					k++
 				}
 			}
 			switch {

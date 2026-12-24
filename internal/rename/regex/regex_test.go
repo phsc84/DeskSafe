@@ -116,13 +116,15 @@ func FuzzLikeGo(f *testing.F) {
 		f.Add(s, "aabbcxy")
 	}
 	plain := regexp.MustCompile(`^[a-cx()|*+?\[\].^$-]{0,12}$`)
+	// In JavaScript, [] is a class without characters and [^] one with all; in Go the ] belongs to the class.
+	other := regexp.MustCompile(`\[\^?\]`)
 	f.Fuzz(func(t *testing.T, src, text string) {
 		re, err := Compile(src, false)
 		if err != nil || len(text) > 40 {
 			return
 		}
 		loc, err := re.Find([]rune(text), 0)
-		if err != nil || !plain.MatchString(src) || strings.ContainsAny(text, "\r\u2028\u2029") || strings.ToValidUTF8(text, "") != text {
+		if err != nil || !plain.MatchString(src) || other.MatchString(src) || strings.ContainsAny(text, "\r\u2028\u2029") || strings.ToValidUTF8(text, "") != text {
 			return
 		}
 		g, err := regexp.Compile(src)

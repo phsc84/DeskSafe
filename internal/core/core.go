@@ -14,8 +14,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/phsc84/desksafe/internal/audio"
 	"github.com/phsc84/desksafe/internal/folderrun"
@@ -75,6 +77,7 @@ type Core struct {
 	preview *preview.Maker
 	undo    undos
 	stop    chan struct{}
+	closed  sync.Once
 }
 
 const (
@@ -119,10 +122,13 @@ func New(root string, busy func() bool) (*Core, error) {
 	return c, nil
 }
 
-// Close removes the temporary folder.
+// Close removes the temporary folder, once nothing uses it any more. Calling it again does nothing.
 func (c *Core) Close() {
-	close(c.stop)
-	os.RemoveAll(c.tempDir)
+	c.closed.Do(func() {
+		close(c.stop)
+		c.preview.Close()
+		os.RemoveAll(c.tempDir)
+	})
 }
 
 // removeStale deletes the temporary folders of instances that didn't clean up (crash, power loss).
@@ -285,7 +291,8 @@ func capitalize(s string) string {
 	if s == "" {
 		return s
 	}
-	return strings.ToUpper(s[:1]) + s[1:]
+	first, n := utf8.DecodeRuneInString(s) // it may be the ä of a file name
+	return strings.ToUpper(string(first)) + s[n:]
 }
 
 // sentence is an error as it is shown: with a capital letter and a full stop.

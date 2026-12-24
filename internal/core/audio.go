@@ -80,6 +80,15 @@ func (c *Core) CanUndo(tool string) int {
 	return 0
 }
 
+// Renamed keeps the Undo of the audio tools right after files have got other names.
+func (c *Core) Renamed(moves Moves) {
+	c.undo.mu.Lock()
+	defer c.undo.mu.Unlock()
+	for _, u := range c.undo.m {
+		u.Renamed(moves.Of)
+	}
+}
+
 // newUndo replaces the tool's Undo with a new one for files, or with none when their metadata would exceed
 // audio.UndoLimit (AU-9).
 func (c *Core) newUndo(tool string, files []*Audio) *audio.Undo {

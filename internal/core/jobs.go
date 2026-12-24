@@ -81,7 +81,7 @@ func (c *Core) Analyze(ctx context.Context, f *PDF) (a *pdfa.Analysis, err error
 	return a, err
 }
 
-// Batch is the result of a batch: one row per file that was reached.
+// Batch is the result of a batch: one row per file.
 type Batch struct {
 	Rows              []img.FileResult
 	Processed, Failed int
@@ -92,6 +92,9 @@ type Batch struct {
 func sum(rows []img.FileResult) Batch {
 	b := Batch{Rows: rows}
 	for _, r := range rows {
+		if !r.Done {
+			continue
+		}
 		if r.Error != "" {
 			b.Failed++
 			continue
@@ -123,13 +126,12 @@ func (c *Core) CompressAll(ctx context.Context, files []*PDF, dir string, level 
 		Started:  func(i int) { p.Current = files[i].Name(); report(p) },
 		Finished: func(int, img.FileResult) { p.Done++; report(p) },
 	})
-	var kept []img.FileResult
-	for i, r := range rows {
-		if done[i] {
-			kept = append(kept, r)
+	for i := range rows {
+		if rows[i].Done = done[i]; !done[i] {
+			rows[i] = img.FileResult{}
 		}
 	}
-	return sum(kept), ctx.Err()
+	return sum(rows), ctx.Err()
 }
 
 func (c *Core) compressOne(ctx context.Context, in, dir string, level pdf.Level, names *fsutil.Names) img.FileResult {
@@ -139,7 +141,9 @@ func (c *Core) compressOne(ctx context.Context, in, dir string, level pdf.Level,
 	if err == nil {
 		tmp := f.Name()
 		f.Close()
-		if _, err = c.pdf.Compress(ctx, in, tmp, level, nil); err != nil {
+		// A damaged file may also cause a panic in pdfcpu: nothing may stay beside the user's files.
+		err = guard.Call(func() error { _, err := c.pdf.Compress(ctx, in, tmp, level, nil); return err })
+		if err != nil {
 			os.Remove(tmp)
 		} else {
 			r.After = size(tmp)

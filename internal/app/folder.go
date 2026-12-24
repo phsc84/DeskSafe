@@ -86,11 +86,20 @@ func (m *folderMode) set(on bool) {
 	}
 }
 
-func (m *folderMode) opened(bool) { m.del = false } // FR-8
+// opened: Delete originals has to be chosen each time (FR-8), so its questions don't wait for the user either.
+func (m *folderMode) opened(bool) {
+	if m.del = false; m.step == confirming || m.step == confirmingPermanent {
+		m.step = choosing
+	}
+}
 
 // take switches to the mode that fits what was dropped or handed over.
 func (m *folderMode) take(files []found) bool {
-	if i := slices.IndexFunc(files, func(f found) bool { return f.dir }); i >= 0 && len(files) == 1 {
+	if !slices.ContainsFunc(files, func(f found) bool { return !f.dir }) && len(files) > 1 {
+		m.c.error("Drop one folder only.", "")
+		return true
+	}
+	if len(files) == 1 && files[0].dir {
 		m.set(true)
 		m.step, m.root = choosing, files[0].path
 		m.rescan()
@@ -101,12 +110,12 @@ func (m *folderMode) take(files []found) bool {
 	return false
 }
 
-func (m *folderMode) moved(moves []core.Move) {
+func (m *folderMode) moved(moves core.Moves) {
 	if m.root != "" {
-		m.root = core.Moved(m.root, moves)
+		m.root = moves.Of(m.root)
 	}
 	if m.out != "" {
-		m.out = core.Moved(m.out, moves)
+		m.out = moves.Of(m.out)
 	}
 }
 
@@ -336,8 +345,10 @@ func (m *folderMode) showConfirm(s *view.Screen) {
 		}
 		s.Blocks = append(s.Blocks, view.Row{ID: "bar", Items: []view.Item{view.Button{ID: "back", Text: "&Back", Tip: "Esc", Do: back}, view.Space{},
 			view.Button{ID: "go", Text: "&Continue", Primary: true, Do: func() {
-				if m.step = confirmingPermanent; permanentText(m.scan) == "" {
+				if permanentText(m.scan) == "" {
 					m.run(false)
+				} else {
+					m.step = confirmingPermanent
 				}
 			}}}})
 		return
@@ -361,14 +372,12 @@ func (m *folderMode) run(permanently bool) {
 		return
 	}
 	a := m.c.a
-	m.cancelScan()
-	m.step, m.deleting, m.progress, m.began = converting, m.del, core.Progress{}, time.Now()
-	m.c.clear()
+	del := m.del
 	var rows []folderrun.Row
 	var total core.Progress
-	m.c.start(job{text: "Looking for files…", inPlace: m.deleting,
+	started := m.c.start(job{text: "Looking for files…", inPlace: del,
 		run: func(ctx context.Context, report func(core.Progress)) (err error) {
-			rows, total, err = a.core.RunFolder(ctx, folderrun.RunOptions{Options: o, DeleteOriginals: m.deleting, DeletePermanently: permanently}, t, report)
+			rows, total, err = a.core.RunFolder(ctx, folderrun.RunOptions{Options: o, DeleteOriginals: del, DeletePermanently: permanently}, t, report)
 			return err
 		},
 		progress: func(p core.Progress) string {
@@ -379,10 +388,11 @@ func (m *folderMode) run(permanently bool) {
 			m.step, m.err, m.took, m.rows, m.progress, m.del = finished, err, took, rows, total, false
 			m.problems = problemsOf(rows)
 		}})
-	if a.job == nil {
-		m.step = choosing
+	if !started {
 		return
 	}
+	m.cancelScan()
+	m.step, m.deleting, m.progress, m.began = converting, del, core.Progress{}, time.Now()
 	m.tick(a.job)
 }
 
@@ -559,11 +569,11 @@ func newArchive(c common) page {
 }
 
 func (p *archive) opened(shown bool) { p.folder.opened(shown) }
-func (p *archive) moved(moves []core.Move) {
+func (p *archive) moved(moves core.Moves) {
 	p.folder.moved(moves)
 	if p.file != nil {
 		f := *p.file
-		f.Path = core.Moved(f.Path, moves)
+		f.Path = moves.Of(f.Path)
 		p.file = &f
 	}
 }

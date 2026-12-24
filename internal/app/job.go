@@ -44,11 +44,11 @@ type running struct {
 	ended      chan struct{} // closed when the work is over, before done is called
 }
 
-// start runs a job unless there is one already (API-1).
-func (c *common) start(j job) {
+// start runs a job. It returns false when there is one already (API-1) or a file dialog is open.
+func (c *common) start(j job) bool {
 	a := c.a
 	if a.job != nil || a.modal {
-		return
+		return false
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
 	r := &running{owner: c, inPlace: j.inPlace, whole: j.whole, cancel: cancel, ended: make(chan struct{})}
@@ -117,6 +117,7 @@ func (c *common) start(j job) {
 		})
 	}()
 	a.front.Render()
+	return true
 }
 
 func (a *App) cancel() {

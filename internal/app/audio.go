@@ -168,9 +168,9 @@ func (p *audioPage) empty() {
 	p.listed()
 }
 
-func (p *audioPage) moved(moves []core.Move) {
+func (p *audioPage) moved(moves core.Moves) {
 	for _, f := range p.files {
-		if to := core.Moved(f.Path, moves); to != f.Path {
+		if to := moves.Of(f.Path); to != f.Path {
 			n := *f.Audio
 			n.Path, f.Audio = to, &n
 		}
@@ -190,7 +190,11 @@ func (p *audioPage) touched(paths map[string]bool) {
 		return
 	}
 	var fresh []*core.Audio
-	p.a.beside(func() error { fresh = reopen(files); return nil }, func(error) {
+	p.a.beside(func() error { fresh = reopen(files); return nil }, func(err error) {
+		if err != nil {
+			p.fail("The changed files couldn't be read again.", err)
+			return
+		}
 		for i, f := range old {
 			f.Audio, f.row, f.tags = fresh[i], nil, nil
 		}

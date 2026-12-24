@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/gui/guitest"
 	"github.com/phsc84/desksafe/internal/gui/view"
 	"github.com/phsc84/desksafe/internal/gui/widget"
@@ -440,5 +442,17 @@ func TestPlaceAndClose(t *testing.T) {
 	n.until(t, "closed", func() bool { return n.ended })
 	if s.closing != 1 || len(got) != 2 {
 		t.Errorf("closing %d, places %d", s.closing, len(got))
+	}
+}
+
+// A panic in a page or the window ends the loop with an error, also from inside a control's message (AR-6).
+func TestPanicEndsTheLoop(t *testing.T) {
+	n, s := newTest(t)
+	n.show(t, s, "list")
+	n.bodyB.fns[1] = func(uint16) { panic("a bug") }
+	n.w.post(func() { win32.SendMessage(n.body.HWND(), win32.WM_COMMAND, 1, 0) })
+	err := guard.Call(func() error { return loop(n.preview, func() bool { return n.ended }) })
+	if !errors.Is(err, guard.ErrPanic) || !strings.Contains(string(guard.Stack(err)), "TestPanicEndsTheLoop") {
+		t.Errorf("%v", err)
 	}
 }

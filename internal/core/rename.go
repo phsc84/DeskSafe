@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -45,20 +46,23 @@ func ListItems(paths []string, left int) ([]*Item, error) {
 	return items, nil
 }
 
-// Move is an item that got another place, by itself or with its folder.
-type Move struct{ From, To string }
+// Moves says which new names items got, by their paths before. Every path in it is from before all of them:
+// with a swap (a ↔ b) or a shifted numbering (1 → 2, 2 → 3), following one after the other would lead to
+// the wrong file.
+type Moves map[string]string // path in lower case → new name
 
-// Moved returns the new place of path after the moves, in their order.
-func Moved(path string, moves []Move) string {
-	for _, m := range moves {
-		switch {
-		case path == m.From:
-			path = m.To
-		case len(path) > len(m.From) && strings.HasPrefix(path, m.From) && path[len(m.From)] == filepath.Separator:
-			path = m.To + path[len(m.From):]
-		}
+// Of returns where the item that was at path before is now: with its own new name, and those of the folders
+// it is in.
+func (m Moves) Of(path string) string {
+	dir := filepath.Dir(path)
+	if len(m) == 0 || dir == path {
+		return path
 	}
-	return path
+	now, name := m.Of(dir), m[strings.ToLower(path)]
+	if now == dir && name == "" {
+		return path
+	}
+	return filepath.Join(now, cmp.Or(name, filepath.Base(path)))
 }
 
 // CheckNames tells what is wrong with new names, by the path they are for; without problems the result is
@@ -73,17 +77,16 @@ func CheckNames(ops []rename.Op) map[string]string {
 	return problems
 }
 
-// Rename renames as many items as possible (RN-9). It returns what has moved, in order, and what failed, by
-// the path before.
-func Rename(ops []rename.Op) (moves []Move, failed map[string]string) {
-	errs := rename.Execute(ops)
-	failed = map[string]string{}
-	for _, i := range rename.Order(ops) { // the order Execute used, so folders move last
-		if errs[i] != nil {
-			failed[ops[i].From] = sentence(errs[i])
-			continue
+// Rename renames as many items as possible (RN-9). It returns the new names of what was renamed, and
+// what failed, by the path before.
+func Rename(ops []rename.Op) (moves Moves, failed map[string]string) {
+	moves, failed = Moves{}, map[string]string{}
+	for i, err := range rename.Execute(ops) {
+		if err != nil {
+			failed[ops[i].From] = sentence(err)
+		} else {
+			moves[strings.ToLower(ops[i].From)] = filepath.Base(ops[i].To)
 		}
-		moves = append(moves, Move{ops[i].From, ops[i].To})
 	}
 	return moves, failed
 }

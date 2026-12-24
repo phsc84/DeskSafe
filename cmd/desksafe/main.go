@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"sync/atomic"
 
 	"github.com/phsc84/desksafe/internal/app"
 	"github.com/phsc84/desksafe/internal/clipboard"
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/ghostscript"
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/gui"
 	"github.com/phsc84/desksafe/internal/gui/view"
 	"github.com/phsc84/desksafe/internal/settings"
@@ -26,9 +29,21 @@ func main() {
 		"as -experimental, and offer Delete originals in folder runs (also DESKSAFE_EXPERIMENTAL_DELETE=1)")
 	flag.Parse()
 	if err := run(*experimental || *experimentalDelete, *experimentalDelete); err != nil {
-		dialog.ShowError("DeskSafe", err.Error())
+		show(err)
 		os.Exit(1)
 	}
+}
+
+// show shows an error on another thread than the one the window was on: after a panic, no message may reach
+// what is left of it.
+func show(err error) {
+	runtime.LockOSThread()
+	done := make(chan struct{})
+	go func() {
+		dialog.ShowError("DeskSafe", err.Error())
+		close(done)
+	}()
+	<-done
 }
 
 func run(experimental, del bool) error {
@@ -47,7 +62,23 @@ func run(experimental, del bool) error {
 		return fmt.Errorf("DeskSafe couldn't be started: %w", err)
 	}
 	opt.Source = func(f view.Front) view.Source { return a.Connect(f) }
-	return gui.Run(opt)
+	defer a.Closed() // also when there was no window, or a page panicked
+	err = guard.Call(func() error { return gui.Run(opt) })
+	if at := place(guard.Stack(err)); at != "" {
+		err = fmt.Errorf("DeskSafe has to close, sorry.\n\n%w\n%s", err, at)
+	}
+	return err
+}
+
+// place is the line of DeskSafe where a panic happened, for a report.
+func place(stack []byte) string {
+	for line := range strings.Lines(string(stack)) {
+		if _, at, ok := strings.Cut(line, "desksafe/internal/"); ok && strings.Contains(at, ".go:") && !strings.HasPrefix(at, "guard/") {
+			at, _, _ = strings.Cut(at, " +0x")
+			return strings.TrimSpace(at)
+		}
+	}
+	return ""
 }
 
 // remember reads the settings and saves what changes (AR-7 to AR-9). They are a convenience: that they

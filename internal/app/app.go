@@ -57,6 +57,7 @@ type App struct {
 	job     *running
 	modal   bool // a file dialog is open
 	closing bool // the window closes when the job has ended
+	gone    bool // Closed was called
 	busy    atomic.Bool
 	ctx     context.Context // ends with the window
 	end     context.CancelFunc
@@ -78,7 +79,7 @@ type (
 	// unsaver says what closing the window would lose, "" for nothing (UI-10b).
 	unsaver interface{ unsaved() string }
 	// mover learns that files have got other names (Rename).
-	mover interface{ moved([]core.Move) }
+	mover interface{ moved(core.Moves) }
 	// toucher learns that files have changed (audio tools).
 	toucher interface{ touched(paths map[string]bool) }
 )
@@ -416,24 +417,25 @@ func (a *App) useIn(c *common, path string) {
 		}
 	}
 	a.front.Menu("use-in", names, func(i int) {
-		if a.job != nil {
-			return
-		}
-		if _, err := os.Stat(path); err != nil {
-			c.error("The file isn't there any more.", path)
-			a.front.Render()
-			return
-		}
-		a.open(fit[i].id)
-		a.give(a.page().shared(), files)
+		a.beside(func() error { _, err := os.Stat(path); return err }, func(err error) {
+			switch {
+			case a.job != nil || a.modal:
+			case err != nil:
+				c.error("The file isn't there any more.", path)
+			default:
+				a.open(fit[i].id)
+				a.give(a.page().shared(), files)
+			}
+		})
 	})
 }
 
 // renamed tells the pages the new names of files (RN-9).
-func (a *App) renamed(moves []core.Move) {
+func (a *App) renamed(moves core.Moves) {
 	if len(moves) == 0 {
 		return
 	}
+	a.core.Renamed(moves)
 	for _, p := range a.pages {
 		if m, ok := p.(mover); ok {
 			m.moved(moves)
@@ -490,8 +492,12 @@ func (a *App) leave() {
 }
 
 // Closed is called when the window is gone. At the end of the Windows session there is no time for
-// questions: the job gets a moment to stop.
+// questions: the job gets a moment to stop. Calling it again does nothing.
 func (a *App) Closed() {
+	if a.gone {
+		return
+	}
+	a.gone = true
 	if j := a.job; j != nil {
 		j.cancel()
 		select {

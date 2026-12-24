@@ -80,10 +80,7 @@ func (p *renamePage) add(paths []string) {
 
 // preview works out every new name (RN-7).
 func (p *renamePage) preview() {
-	selected := map[*listed]bool{}
-	for _, r := range valid(p.sel, len(p.shown)) {
-		selected[p.items[p.shown[r]]] = true
-	}
+	selected := p.selected()
 	p.refused = nil
 	l := make([]rename.Listed, len(p.items))
 	for i, it := range p.items {
@@ -91,6 +88,14 @@ func (p *renamePage) preview() {
 	}
 	p.names, p.err = rename.Plan(l, p.opt)
 	p.filter(selected)
+}
+
+func (p *renamePage) selected() map[*listed]bool {
+	out := map[*listed]bool{}
+	for _, r := range valid(p.sel, len(p.shown)) {
+		out[p.items[p.shown[r]]] = true
+	}
+	return out
 }
 
 // filter works out the rows (Only changed) and counts.
@@ -113,15 +118,15 @@ func (p *renamePage) filter(selected map[*listed]bool) {
 	}
 }
 
-func (p *renamePage) moved(moves []core.Move) {
+func (p *renamePage) moved(moves core.Moves) {
 	for _, it := range p.items {
-		if to := core.Moved(it.Path, moves); to != it.Path {
+		if to := moves.Of(it.Path); to != it.Path {
 			n := *it.Item
 			n.Path, it.Item = to, &n
 		}
 	}
 	for i := range p.last {
-		p.last[i].path = core.Moved(p.last[i].path, moves)
+		p.last[i].path = moves.Of(p.last[i].path)
 	}
 	p.preview()
 }
@@ -168,7 +173,7 @@ func (p *renamePage) do(ops []rename.Op, undoing bool) {
 		text, failure, done = "Undoing…", "The rename couldn't be undone.", "Restored the names of "
 	}
 	var problems, failed map[string]string
-	var moves []core.Move
+	var moves core.Moves
 	p.start(job{text: text, inPlace: true, whole: true,
 		run: func(context.Context, func(core.Progress)) error {
 			if problems = core.CheckNames(ops); len(problems) == 0 {
@@ -190,7 +195,7 @@ func (p *renamePage) do(ops []rename.Op, undoing bool) {
 				if (failed[op.From] != "") == undoing { // what couldn't be undone can be tried again
 					r := renamed{op.From, filepath.Base(op.To)}
 					if !undoing {
-						r = renamed{core.Moved(op.From, moves), filepath.Base(op.From)}
+						r = renamed{moves.Of(op.From), filepath.Base(op.From)}
 					}
 					last = append(last, r)
 				}
@@ -208,7 +213,7 @@ func (p *renamePage) do(ops []rename.Op, undoing bool) {
 			if len(failed) > 0 {
 				now := map[string]string{}
 				for from, why := range failed {
-					now[core.Moved(from, moves)] = why
+					now[moves.Of(from)] = why
 				}
 				p.refuse(now)
 				p.error("Renamed "+count(len(ops)-len(failed))+" of "+count(len(ops))+" items; "+count(len(failed))+" failed.", reasons(ops, failed))
@@ -320,7 +325,7 @@ func (p *renamePage) show(s *view.Screen) {
 		Side: []view.Block{view.Buttons{Rows: [][]view.Button{{add}, {addFolder}, {}, {remove}, {{ID: "clear", Text: "&Clear", Do: p.empty, Disabled: len(p.items) == 0}}, {},
 			{{ID: "undo", Text: "&Undo", Tip: "Gives the items of the last rename their previous names", Do: p.undo, Disabled: len(p.last) == 0}}}}}},
 		view.Row{ID: "bar", Items: []view.Item{view.Label{ID: "info", Text: view.Escape(info), Tip: tip, Tone: tone, Quiet: tone == view.None, Fill: true},
-			view.Field{ID: "only", Kind: view.Check, Text: "Only chan&ged", Value: view.Checked(p.only), Set: func(x string) { p.only = x == view.On; p.preview() }}, run}})
+			view.Field{ID: "only", Kind: view.Check, Text: "Only chan&ged", Value: view.Checked(p.only), Set: func(x string) { p.only = x == view.On; p.filter(p.selected()) }}, run}})
 	key(s, "Ctrl+O", add)
 	key(s, "Ctrl+S", run)
 	key(s, "Del", remove)

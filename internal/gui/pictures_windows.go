@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 
+	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/gui/widget"
 )
 
@@ -93,8 +94,8 @@ func (p *pictures) pump() {
 		ctx, cancel := context.WithCancel(context.Background())
 		p.open[w.key] = cancel
 		go func() {
-			img, err := w.load(ctx)
-			if err != nil {
+			var img image.Image
+			if guard.Call(func() (err error) { img, err = w.load(ctx); return err }) != nil {
 				img = nil
 			}
 			var rgba *widget.Bitmap

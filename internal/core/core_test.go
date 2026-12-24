@@ -285,19 +285,31 @@ func TestRename(t *testing.T) { // RN-1, RN-9
 	if len(moves) != 3 || len(failed) != 0 {
 		t.Fatalf("%v %v", moves, failed)
 	}
-	if got := Moved(b, moves); got != filepath.Join(dir, "pics", "sub", "b2.jpg") || !exists(got) {
+	if got := moves.Of(b); got != filepath.Join(dir, "pics", "sub", "b2.jpg") || !exists(got) {
 		t.Errorf("moved to %q", got)
 	}
-	if got := Moved(photos+"2", moves); got != photos+"2" {
+	if got := moves.Of(photos + "2"); got != photos+"2" {
 		t.Errorf("another folder moved to %q", got)
 	}
-	// Undo: the other way round, the last first (RN-10).
-	var back []rename.Op
-	for _, m := range moves {
-		back = append(back, op(Moved(m.From, moves), filepath.Base(m.From)))
-	}
+	// Undo: the new names back to the old ones (RN-10).
+	back := []rename.Op{op(moves.Of(photos), "photos"), op(moves.Of(a), "a.jpg"), op(moves.Of(b), "b.jpg")}
 	if moves, failed = Rename(back); len(moves) != 3 || len(failed) != 0 || !exists(a) || !exists(b) {
 		t.Errorf("undo: %v %v", moves, failed)
+	}
+
+	// A swap and a shifted numbering: each list follows the file it has, not the name.
+	in := func(name string) string { return filepath.Join(dir, "n", name) }
+	for _, name := range []string{"x", "y", "1", "2"} {
+		put(t, in(name), []byte(name))
+	}
+	moves, failed = Rename([]rename.Op{op(in("x"), "y"), op(in("y"), "x"), op(in("1"), "2"), op(in("2"), "3"), op(filepath.Join(dir, "n"), "m")})
+	if len(failed) != 0 {
+		t.Fatal(failed)
+	}
+	for _, name := range []string{"x", "y", "1", "2"} {
+		if b, err := os.ReadFile(moves.Of(in(name))); string(b) != name {
+			t.Errorf("%s is followed to %s, where %q is (%v)", name, moves.Of(in(name)), b, err)
+		}
 	}
 }
 
@@ -473,5 +485,33 @@ func TestReadExport(t *testing.T) {
 	}
 	if _, _, err := ReadExport(filepath.Join(dir, "none.zip")); err != errUnreadable {
 		t.Error(err)
+	}
+}
+
+// brokenPDF panics, as a parser may with a damaged file.
+type brokenPDF struct{ pdfOps }
+
+func (brokenPDF) Compress(context.Context, string, string, pdf.Level, func(int, int)) (pdf.CompressStats, error) {
+	panic("index out of range")
+}
+
+func TestNothingStaysBeside(t *testing.T) { // API-4, DLG-2a
+	c, dir := newCore(t)
+	dir = filepath.Join(dir, "in")
+	c.pdf = brokenPDF{}
+	b, err := c.CompressAll(t.Context(), []*PDF{{File: File{Path: put(t, filepath.Join(dir, "a.pdf"), nil)}}}, "", 0, quiet)
+	if err != nil || b.Failed != 1 || b.Rows[0].Error == "" {
+		t.Errorf("%+v %v", b, err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 1 {
+		t.Errorf("%d files", len(left))
+	}
+}
+
+func TestMessage(t *testing.T) {
+	for err, want := range map[string]string{"übung.mp3 can't be read": "Übung.mp3 can't be read.", "no space": "No space.", "Done!": "Done!", "": ""} {
+		if got := Message(errors.New(err)); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }

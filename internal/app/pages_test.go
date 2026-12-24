@@ -218,6 +218,7 @@ func TestMerge(t *testing.T) { // MG-1 to MG-7
 	}
 	w.choose = "Edit pages"
 	w.click("use-in")
+	w.step() // is the file there?
 	w.settle()
 	if strings.Join(w.menu, ",") != "Edit pages,Compress,Archive (PDF/A)" || w.a.cur != "pages" || !strings.HasPrefix(w.labelText("file"), "out.pdf · ") {
 		t.Error(w.menu, w.a.cur, w.labelText("file"))
@@ -225,6 +226,7 @@ func TestMerge(t *testing.T) { // MG-1 to MG-7
 	w.a.open("merge")
 	os.Remove(out)
 	w.click("use-in")
+	w.step() // is the file there?
 	w.foot(view.Problem, "The file isn't there any more.")
 
 	w.drop(w.put("y.txt", nil))
@@ -409,7 +411,8 @@ func TestPictures(t *testing.T) { // SPEC-images section 5
 	w.settle()
 	w.foot(view.OK, "1 converted · ")
 	w.choose = "Compress"
-	if w.click("use-in"); w.a.cur != "imgcompress" {
+	w.click("use-in")
+	if w.step(); w.a.cur != "imgcompress" {
 		t.Error(w.menu, w.a.cur)
 	}
 	w.settle()

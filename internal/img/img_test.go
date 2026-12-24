@@ -483,8 +483,8 @@ func TestBatchCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	res, err := Run(ctx, []Item{{a, dir}, {a, dir}}, Options{Tool: Resize, Percent: 10}, nil)
-	if !errors.Is(err, context.Canceled) || len(res) != 0 {
-		t.Fatalf("err %v, %d results", err, len(res))
+	if !errors.Is(err, context.Canceled) || len(res) != 2 || res[0].Done || res[1].Done {
+		t.Fatalf("err %v, %+v", err, res)
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
 		t.Fatalf("%d files in the folder, want only the original", len(entries))

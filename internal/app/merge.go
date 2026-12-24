@@ -126,7 +126,7 @@ func (p *mergePage) unsaved() string {
 	return "The " + count(len(p.list)) + " files in the list of Merge haven't been merged."
 }
 
-func (p *mergePage) moved(moves []core.Move) {
+func (p *mergePage) moved(moves core.Moves) {
 	f := movedFiles(moves, func(f *core.PDF) (*core.PDF, *core.File) { n := *f; return &n, &n.File })
 	p.list, p.merged = f(p.list), f(p.merged)
 	for _, l := range [][]state[*core.PDF]{p.steps.past, p.steps.future} {
@@ -138,7 +138,7 @@ func (p *mergePage) moved(moves []core.Move) {
 
 // movedFiles returns what gives the files of lists their new paths. Files are never changed, as work beside
 // the window may be reading them: a file with a new path is a copy, the same one in every list.
-func movedFiles[T comparable](moves []core.Move, clone func(T) (T, *core.File)) func([]T) []T {
+func movedFiles[T comparable](moves core.Moves, clone func(T) (T, *core.File)) func([]T) []T {
 	known := map[T]T{}
 	return func(list []T) []T {
 		out := make([]T, len(list))
@@ -146,8 +146,8 @@ func movedFiles[T comparable](moves []core.Move, clone func(T) (T, *core.File)) 
 			n, ok := known[f]
 			if !ok {
 				c, file := clone(f)
-				if n = f; core.Moved(file.Path, moves) != file.Path {
-					file.Path, n = core.Moved(file.Path, moves), c
+				if n = f; moves.Of(file.Path) != file.Path {
+					file.Path, n = moves.Of(file.Path), c
 				}
 				known[f] = n
 			}
@@ -261,6 +261,7 @@ type editPages struct {
 	arranged[pdf.PageEdit]
 	file  *core.PDF
 	saved []pdf.PageEdit // the list as it was opened or last saved
+	asked int            // counts the files opened, so that only the last one is shown
 }
 
 func newEditPages(c common) page {
@@ -310,25 +311,38 @@ func (p *editPages) choose() {
 
 // open shows a file; one that can't be read leaves the current one (PG-1).
 func (p *editPages) open(path string) {
+	p.asked++
+	mine, was := p.asked, p.list
 	p.openPDFs([]string{path}, func(files []*core.PDF) {
+		if p.asked != mine {
+			return
+		}
 		f := files[0]
 		if f.Error != "" {
 			p.error(f.Name()+" can't be read.", f.Error)
 			return
 		}
-		if p.file != nil {
-			p.a.core.Forget(p.file.ID)
+		if slices.Equal(p.list, was) {
+			p.begin(f)
+		} else { // changed while the new file was being read
+			p.ask(func() { p.begin(f) })
 		}
-		p.file, p.saved, p.large = f, original(f), 0
-		p.steps = history[pdf.PageEdit]{}
-		p.set(state[pdf.PageEdit]{items: original(f)})
 	})
 }
 
-func (p *editPages) moved(moves []core.Move) {
+func (p *editPages) begin(f *core.PDF) {
+	if p.file != nil {
+		p.a.core.Forget(p.file.ID)
+	}
+	p.file, p.saved, p.large = f, original(f), 0
+	p.steps = history[pdf.PageEdit]{}
+	p.set(state[pdf.PageEdit]{items: original(f)})
+}
+
+func (p *editPages) moved(moves core.Moves) {
 	if p.file != nil {
 		f := *p.file
-		f.Path = core.Moved(f.Path, moves)
+		f.Path = moves.Of(f.Path)
 		p.file = &f
 	}
 }
@@ -434,7 +448,7 @@ func (p *editPages) write(pages []pdf.PageEdit, only bool) {
 			return err
 		},
 		func(out string, took time.Duration) {
-			if !only {
+			if !only && p.file == f {
 				p.saved = pages
 			}
 			p.ok("Saved "+filepath.Base(out)+" ("+plural(len(pages), "page")+") · "+duration(took)+when(len(lost) > 0, " · without its "+and(lost)), "", out, true)

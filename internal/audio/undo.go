@@ -268,3 +268,17 @@ func checkRestored(tmp string, e *undoEntry) error {
 	}
 	return nil
 }
+
+// Renamed tells where the files are now that others have renamed (RN-9); now returns the new path of an old one.
+func (u *Undo) Renamed(now func(path string) string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	entries, order := map[string]*undoEntry{}, []string(nil)
+	for _, old := range u.order {
+		if e := u.entries[old]; e != nil { // not dropped
+			e.path = now(old)
+			entries[e.path], order = e, append(order, e.path)
+		}
+	}
+	u.entries, u.order = entries, order
+}
