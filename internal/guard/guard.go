@@ -1,7 +1,6 @@
 // Package guard keeps a bug in one file's processing from ending the whole
 // program. A panic in a goroutine ends the process, and without a console
-// nobody would even see why; Go's HTTP server only protects the goroutines
-// of its handlers.
+// nobody would even see why.
 package guard
 
 import (

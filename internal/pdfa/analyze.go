@@ -13,19 +13,14 @@ import (
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/phsc84/desksafe/internal/pdf"
 )
-
-func init() {
-	// No pdfcpu config directory under the user profile (as internal/pdf).
-	api.DisableConfigDir()
-}
 
 // Claim is the PDF/A conformance a file states in its XMP metadata.
 type Claim struct {
-	Part        int    `json:"part"`
-	Conformance string `json:"conformance"` // "B", "U", "A"; may be empty
+	Part        int
+	Conformance string // "B", "U", "A"; may be empty
 }
 
 func (c *Claim) String() string {
@@ -34,15 +29,15 @@ func (c *Claim) String() string {
 
 // Analysis is what the page shows before converting (AN-1 to AN-3).
 type Analysis struct {
-	Version  string   `json:"version"`
-	Pages    int      `json:"pages"`
-	Size     int64    `json:"size"`
-	PDFA     *Claim   `json:"pdfa"`
-	Blocking []string `json:"blocking"`
-	Warnings []string `json:"warnings"`
+	Version  string
+	Pages    int
+	Size     int64
+	PDFA     *Claim
+	Blocking []string
+	Warnings []string
 	// Losses names what the conversion loses for good (SPEC-folders FP-5): a
 	// folder run then keeps the original.
-	Losses []string `json:"-"`
+	Losses []string
 }
 
 // facts is what one read of a PDF tells; Analyze and the checks after
@@ -130,11 +125,8 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 // itself, so nothing is missing.
 func missing(fontType string, embedded bool) bool { return !embedded && fontType != "Type3" }
 
-func conf() *model.Configuration {
-	c := model.NewDefaultConfiguration()
-	c.ValidationMode = model.ValidationRelaxed // real-world PDFs are messy
-	return c
-}
+// maxMetadata is far more than any XMP packet has.
+const maxMetadata = 16 << 20
 
 // read collects the facts of one PDF.
 func read(ctx context.Context, path string) (*facts, error) {
@@ -145,7 +137,7 @@ func read(ctx context.Context, path string) (*facts, error) {
 		return nil, err
 	}
 	defer file.Close()
-	info, err := api.PDFInfo(ctx, file, path, nil, true, conf())
+	info, err := api.PDFInfo(ctx, file, path, nil, true, pdf.Config())
 	if err != nil {
 		if errors.Is(err, pdfcpu.ErrWrongPassword) {
 			return nil, ErrNeedsPassword
@@ -165,7 +157,7 @@ func read(ctx context.Context, path string) (*facts, error) {
 	if _, err := file.Seek(0, 0); err != nil {
 		return nil, err
 	}
-	pc, err := api.ReadAndValidate(ctx, file, conf())
+	pc, err := api.ReadAndValidate(ctx, file, pdf.Config())
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +171,7 @@ func read(ctx context.Context, path string) (*facts, error) {
 		walk(e.Object, f, 0)
 		if sd, ok := e.Object.(types.StreamDict); ok {
 			if t := sd.Dict.Type(); t != nil && *t == "Metadata" && f.claim == nil {
-				if err := sd.Decode(); err == nil {
+				if err := sd.DecodeWithLimit(maxMetadata); err == nil {
 					f.claim = parseClaim(sd.Content)
 				}
 			}

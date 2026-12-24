@@ -11,10 +11,10 @@ import (
 
 // TagOptions are the Tag options shared by the audio tools (AU-8).
 type TagOptions struct {
-	ID3v2Version int              `json:"id3v2Version"` // 3 or 4
-	APE          bool             `json:"ape"`          // also write APEv2 to MP3
-	ID3v1        bool             `json:"id3v1"`        // also write ID3v1 to MP3
-	Padding      audiotag.Padding `json:"padding"`
+	ID3v2Version int  // 3 or 4
+	APE          bool // also write APEv2 to MP3
+	ID3v1        bool // also write ID3v1 to MP3
+	Padding      audiotag.Padding
 }
 
 // DefaultTagOptions are the defaults of AU-8 (SPEC-audio decision 8).
@@ -29,22 +29,22 @@ const (
 
 // CleanOptions are the options of Clean up tags (CL-1 to CL-5).
 type CleanOptions struct {
-	Trim          bool `json:"trim"`
-	RemoveEmpty   bool `json:"removeEmpty"`
-	Dedupe        bool `json:"dedupe"`
-	StandardNames bool `json:"standardNames"`
-	SplitNumbers  bool `json:"splitNumbers"`
+	Trim          bool
+	RemoveEmpty   bool
+	Dedupe        bool
+	StandardNames bool
+	SplitNumbers  bool
 
-	RemoveFields       []string `json:"removeFields"`
-	RemovePictures     bool     `json:"removePictures"`
-	RemoveBinaryFrames bool     `json:"removeBinaryFrames"`
+	RemoveFields       []string
+	RemovePictures     bool
+	RemoveBinaryFrames bool
 
-	APE            string `json:"ape"`   // APEMerge, APEKeep, APEWrite
-	ID3v1          bool   `json:"id3v1"` // write ID3v1 (otherwise removed)
-	ConvertVersion bool   `json:"convertVersion"`
-	Smallest       bool   `json:"smallest"`
+	APE            string // APEMerge, APEKeep, APEWrite
+	ID3v1          bool   // write ID3v1 (otherwise removed)
+	ConvertVersion bool
+	Smallest       bool
 
-	Tags TagOptions `json:"tags"`
+	Tags TagOptions
 }
 
 // DefaultCleanOptions are the defaults of CL-1 to CL-5 for the given tag

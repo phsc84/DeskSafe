@@ -54,20 +54,20 @@ type File struct {
 
 // Scan is the result shown on the page (FR-4).
 type Scan struct {
-	Files   int            `json:"files"`   // to convert
-	Folders int            `json:"folders"` // with files to convert
-	Bytes   int64          `json:"bytes"`
-	Skipped map[string]int `json:"skipped"` // by reason
+	Files   int // to convert
+	Folders int // with files to convert
+	Bytes   int64
+	Skipped map[string]int // by reason
 	// Unreadable counts folders that couldn't be read.
-	Unreadable   int     `json:"unreadable"`
-	NoRecycleBin []Drive `json:"noRecycleBin"` // FR-10
-	TooMany      bool    `json:"tooMany"`
+	Unreadable   int
+	NoRecycleBin []Drive // FR-10
+	TooMany      bool
 }
 
 // Drive is a drive without a Recycle Bin and how many files are on it.
 type Drive struct {
-	Drive string `json:"drive"`
-	Files int    `json:"files"`
+	Drive string
+	Files int
 }
 
 // Find lists the files a tool picks up, in the folders' order (FR-2, FR-3).

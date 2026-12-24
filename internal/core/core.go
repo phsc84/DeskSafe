@@ -1,6 +1,6 @@
 // Package core is what DeskSafe's tools do, without a window: opening files, the output rules, single
 // files and batches, folder runs, renaming, the audio tools and reading Proton Pass exports
-// (docs/SPEC-gui.md section 5). Its functions run until they are done; internal/app calls them as jobs
+// (docs/SPEC-gui.md section 7). Its functions run until they are done; internal/app calls them as jobs
 // beside the window's thread and cancels them with their context. Errors have the text to show.
 package core
 

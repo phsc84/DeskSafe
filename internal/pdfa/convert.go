@@ -28,8 +28,8 @@ var pdfaDef []byte
 
 // Result of a conversion (PU-5, CK-2).
 type Result struct {
-	Pages  int      `json:"pages"`
-	Failed []string `json:"failed"` // basic checks that failed (CK-1); empty: all passed
+	Pages  int
+	Failed []string // basic checks that failed (CK-1); empty: all passed
 }
 
 // ErrTimeout: the conversion took longer than Timeout (PA-9).

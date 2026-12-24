@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -22,8 +23,19 @@ const (
 // folder (SPEC-audio AU-6). It uses ReplaceFileW, which keeps dst's
 // creation time, attributes, permissions and alternate data streams;
 // where that fails (some network shares), it moves src over dst and
-// copies dst's creation time. On failure dst is unchanged.
+// copies dst's creation time. On failure dst is unchanged and src is removed. In one
+// rare failure Windows has already removed dst; the new file is then the only one
+// left, so it is never deleted (GoneError).
 func ReplaceFile(src, dst string) error {
+	err := replace(src, dst)
+	var gone *GoneError
+	if err != nil && !errors.As(err, &gone) {
+		os.Remove(src)
+	}
+	return err
+}
+
+func replace(src, dst string) error {
 	before, statErr := os.Stat(dst)
 	d, err := windows.UTF16PtrFromString(dst)
 	if err != nil {
@@ -33,9 +45,8 @@ func ReplaceFile(src, dst string) error {
 	if err != nil {
 		return &os.LinkError{Op: "replace", Old: src, New: dst, Err: err}
 	}
-	r, _, e := procReplaceFileW.Call(uintptr(unsafe.Pointer(d)), uintptr(unsafe.Pointer(s)), 0,
-		replacefileIgnoreMergeErrors|replacefileIgnoreACLErrors, 0, 0)
-	if r != 0 {
+	e := replaceFileW(d, s)
+	if e == nil {
 		return nil
 	}
 	if errors.Is(e, windows.ERROR_SHARING_VIOLATION) || errors.Is(e, windows.ERROR_LOCK_VIOLATION) ||
@@ -44,13 +55,46 @@ func ReplaceFile(src, dst string) error {
 	}
 	// ERROR_UNABLE_TO_REMOVE_REPLACED, ERROR_UNABLE_TO_MOVE_REPLACEMENT and
 	// file systems without ReplaceFile support leave dst as it was.
-	if err := windows.MoveFileEx(s, d, windows.MOVEFILE_REPLACE_EXISTING); err != nil {
+	if err := moveOver(s, d); err != nil {
+		if _, there := os.Lstat(dst); statErr == nil && errors.Is(there, os.ErrNotExist) {
+			return rescue(src, dst, err)
+		}
 		return &os.LinkError{Op: "replace", Old: src, New: dst, Err: err}
 	}
 	if statErr == nil {
 		keepCreation(before, dst)
 	}
 	return nil
+}
+
+// The two calls of Windows; tests let them fail.
+var (
+	replaceFileW = func(dst, src *uint16) error {
+		r, _, e := procReplaceFileW.Call(uintptr(unsafe.Pointer(dst)), uintptr(unsafe.Pointer(src)), 0,
+			replacefileIgnoreMergeErrors|replacefileIgnoreACLErrors, 0, 0)
+		if r != 0 {
+			return nil
+		}
+		return e
+	}
+	moveOver = func(src, dst *uint16) error { return windows.MoveFileEx(src, dst, windows.MOVEFILE_REPLACE_EXISTING) }
+)
+
+// rescue is for ERROR_UNABLE_TO_MOVE_REPLACEMENT_2: dst is gone and src couldn't take its place, mostly
+// because another program (a virus scanner) has it open for a moment. It tries again for a while, then under
+// a name that the user sees and SweepTemp leaves alone.
+func rescue(src, dst string, cause error) error {
+	for range 20 {
+		time.Sleep(50 * time.Millisecond)
+		if RenameNoReplace(src, dst) == nil {
+			return nil
+		}
+	}
+	at := SiblingName(dst, "new")
+	if RenameNoReplace(src, at) != nil {
+		at = src
+	}
+	return &GoneError{At: at, Err: cause}
 }
 
 // keepCreation sets path's creation time to before's, leaving the

@@ -30,31 +30,31 @@ const (
 
 // Row is the result for one file (section 8).
 type Row struct {
-	Path    string `json:"path"`   // relative to the chosen folder, for display
-	Output  string `json:"output"` // file name
-	Outcome string `json:"outcome"`
+	Path    string // relative to the chosen folder, for display
+	Output  string // file name
+	Outcome string
 	// Reason says why a file was skipped or failed, or its original kept.
-	Reason   string   `json:"reason"`
-	Before   int64    `json:"before"`
-	After    int64    `json:"after"`
-	Original string   `json:"original"`
-	Warnings []string `json:"warnings"`
+	Reason   string
+	Before   int64
+	After    int64
+	Original string
+	Warnings []string
 }
 
 // Progress are the counters of a run (FR-15).
 type Progress struct {
-	Done               int    `json:"done"`
-	Total              int    `json:"total"`
-	Current            string `json:"current"` // relative path of the file started last
-	Converted          int    `json:"converted"`
-	Skipped            int    `json:"skipped"`
-	Failed             int    `json:"failed"`
-	Recycled           int    `json:"recycled"`
-	DeletedPermanently int    `json:"deletedPermanently"`
-	Kept               int    `json:"kept"`
-	Before             int64  `json:"before"` // of the converted files
-	After              int64  `json:"after"`
-	EtaMs              int64  `json:"etaMs,omitempty"` // 0: not known yet
+	Done               int
+	Total              int
+	Current            string // relative path of the file started last
+	Converted          int
+	Skipped            int
+	Failed             int
+	Recycled           int
+	DeletedPermanently int
+	Kept               int
+	Before             int64 // of the converted files
+	After              int64
+	EtaMs              int64 // 0: not known yet
 }
 
 // Originals deletes originals; tests replace it.

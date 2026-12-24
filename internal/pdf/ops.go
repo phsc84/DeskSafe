@@ -1,5 +1,5 @@
 // Package pdf implements the PDF tools (merge, sort, delete, compress) on top
-// of pdfcpu. It is UI-agnostic: the web interface's server calls these functions.
+// of pdfcpu.
 package pdf
 
 import (
@@ -7,30 +7,29 @@ import (
 	"fmt"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/pdfcpu/pdfcpu/pkg/filter"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
-func init() {
-	// pdfcpu would otherwise create a config directory under the user profile
-	// on first use. We want zero side effects outside the files we write.
-	api.DisableConfigDir()
-}
-
-// newConf is pdfcpu's default configuration, which optimizes losslessly on
-// read and before writing (dedupes resources, drops unused objects) and packs
-// objects into compressed object streams. Compress always wants that; Merge
-// only when asked.
-func newConf() *model.Configuration {
-	conf := model.NewDefaultConfiguration()
+// Config is pdfcpu's own configuration for reading, for every package that uses it: nothing is read from or
+// written to the user profile, where pdfcpu would otherwise make a folder, and nothing goes online for what
+// a PDF links to (SPEC-gui SEC-1). It optimizes losslessly on read and before writing (dedupes resources, drops
+// unused objects) and packs objects into compressed object streams: Compress always wants that, Merge only
+// when asked.
+func Config() *model.Configuration {
+	conf := model.NewStatelessConfiguration()
 	conf.ValidationMode = model.ValidationRelaxed // real-world PDFs are messy
-	conf.Offline = true                           // no connection for anything a PDF links to (SPEC-gui SEC-1)
+	conf.Offline = true
 	return conf
 }
 
-// plainConf is newConf without any of pdfcpu's optimizing or compressing, so
+// maxDecoded is how large a compressed stream of a PDF may become.
+const maxDecoded = filter.DefaultMaxDecodeBytes
+
+// plainConf is Config without any of pdfcpu's optimizing or compressing, so
 // an operation does only what it says (SPEC-pdf).
 func plainConf() *model.Configuration {
-	conf := newConf()
+	conf := Config()
 	conf.Optimize = false
 	conf.OptimizeBeforeWriting = false
 	conf.OptimizeResourceDicts = false
@@ -38,15 +37,6 @@ func plainConf() *model.Configuration {
 	conf.WriteObjectStream = false
 	conf.WriteXRefStream = false
 	return conf
-}
-
-// PageCount returns the number of pages of a PDF.
-func PageCount(ctx context.Context, in string) (int, error) {
-	pc, err := api.ReadContextFile(ctx, in)
-	if err != nil {
-		return 0, err
-	}
-	return pc.PageCount, nil
 }
 
 // Size is a page's size in points as displayed: the crop box, turned by the
@@ -93,7 +83,7 @@ func Merge(ctx context.Context, inputs []string, out string, optimize bool) erro
 	}
 	conf := plainConf()
 	if optimize {
-		conf = newConf()
+		conf = Config()
 	}
 	return api.MergeCreateFile(ctx, inputs, out, false, conf)
 }

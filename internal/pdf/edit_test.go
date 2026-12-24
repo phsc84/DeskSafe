@@ -121,7 +121,7 @@ func text(t *testing.T, f string) string {
 			}
 		case types.StreamDict:
 			walk(o.Dict)
-			if err := o.Decode(); err == nil {
+			if err := o.DecodeWithLimit(maxDecoded); err == nil {
 				b.Write(o.Content)
 			}
 		case types.StringLiteral, types.HexLiteral:

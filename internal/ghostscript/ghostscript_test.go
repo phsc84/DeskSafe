@@ -110,7 +110,7 @@ func TestRunaway(t *testing.T) {
 		t.Skip("takes over 5 s and leaves a busy thread")
 	}
 	ps := filepath.Join(t.TempDir(), "loop.ps")
-	if err := os.WriteFile(ps, []byte("0 1 400000000 { pop } for quit"), 0o600); err != nil {
+	if err := os.WriteFile(ps, []byte("0 1 100000000 { pop } for quit"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// Go can't interrupt compiled WebAssembly. A garbage collection that starts now would wait for the loop, and

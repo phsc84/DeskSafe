@@ -19,12 +19,12 @@ const (
 
 // Options of one run; which fields count depends on the tool.
 type Options struct {
-	Tool     string `json:"-"`
-	Format   string `json:"format"`   // convert: "jpeg" or "png" (CV-1)
-	Quality  int    `json:"quality"`  // convert, JPEG: 90, 80 or 70 (CV-2)
-	Percent  int    `json:"percent"`  // resize: shrink the longer side by 1 to 99 % (RS-1)
-	Level    string `json:"level"`    // compress: light, medium, strong (IC-1)
-	StripGPS bool   `json:"stripGPS"` // IM-7d
+	Tool     string
+	Format   string // convert: "jpeg" or "png" (CV-1)
+	Quality  int    // convert, JPEG: 90, 80 or 70 (CV-2)
+	Percent  int    // resize: shrink the longer side by 1 to 99 % (RS-1)
+	Level    string // compress: light, medium, strong (IC-1)
+	StripGPS bool   // IM-7d
 }
 
 // Check validates the options for a tool.
