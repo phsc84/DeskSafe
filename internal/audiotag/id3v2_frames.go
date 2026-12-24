@@ -181,6 +181,9 @@ func (d *frameDecoder) textFrame(values []string) bool {
 		if d.id == "TPOS" {
 			nf, tf = FieldDisc, FieldTotalDiscs
 		}
+		if len(values) > 1 {
+			d.t.warnf("%s has several values; only the first is used", d.id)
+		}
 		if n != "" {
 			d.add(nf, n)
 		}

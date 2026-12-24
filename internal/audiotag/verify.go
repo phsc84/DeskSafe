@@ -97,6 +97,9 @@ func expected(p Plan, format Format) ([]wantTag, error) {
 		}
 		out = append(out, wantTag{APE, t.Meta})
 	}
+	for range p.lyrics3 {
+		out = append(out, wantTag{Lyrics3, nil})
+	}
 	if p.ID3v1 {
 		out = append(out, wantTag{ID3v1, readID3v1(p.encodedID3v1(), 0).Meta})
 	}
@@ -190,6 +193,9 @@ func (f *File) InOrder() bool {
 	last := 0
 	for _, b := range f.Blocks {
 		i := slices.Index(order, b.Type)
+		if b.Type > BlockPicture { // one that isn't known, behind APPLICATION
+			i = slices.Index(order, BlockApplication)
+		}
 		if i < last {
 			return false
 		}

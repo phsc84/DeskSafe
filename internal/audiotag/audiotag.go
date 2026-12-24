@@ -92,7 +92,7 @@ type Tag struct {
 
 	frames   []id3Item // ID3v2: in file order, for byte-identical rewrites (AT-11)
 	items    []apeItem // APEv2: the same
-	raw      []byte    // ID3v1: the same
+	raw      []byte    // ID3v1 and Lyrics3: the same
 	warnings []string
 }
 
@@ -453,20 +453,25 @@ func readTrailing(rd *reader, f *File, start int64) (int64, error) {
 	return end, nil
 }
 
-// trailingAt returns the tag that ends at end, if any.
+// trailingAt returns the tag that ends at end, if any. ID3v1 comes last: only its beginning tells it, and
+// that can be part of another tag, of the APETAGEX in front of an APE tag or of lyrics, while the others say at
+// their end what they are (SF-20).
 func trailingAt(rd *reader, start, end int64) (*Tag, error) {
-	if end-start >= 128 {
-		if b := rd.peek(end-128, 128); len(b) == 128 && string(b[:3]) == "TAG" {
-			return readID3v1(b, end-128), nil
-		}
-	}
 	if t, err := readAPEEndingAt(rd, start, end); t != nil || err != nil {
 		return t, err
 	}
 	if t := lyrics3EndingAt(rd, start, end); t != nil {
 		return t, nil
 	}
-	return id3v2FooterEndingAt(rd, start, end)
+	if t, err := id3v2FooterEndingAt(rd, start, end); t != nil || err != nil {
+		return t, err
+	}
+	if end-start >= 128 {
+		if b := rd.peek(end-128, 128); len(b) == 128 && string(b[:3]) == "TAG" {
+			return readID3v1(b, end-128), nil
+		}
+	}
+	return nil, nil
 }
 
 func countKind(tags []*Tag, k Kind) int {

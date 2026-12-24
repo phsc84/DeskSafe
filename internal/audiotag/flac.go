@@ -220,9 +220,25 @@ func encodeFLACPicture(p *Picture) []byte {
 	return b.Bytes()
 }
 
-// flacHashOrder is the order in which kept blocks enter the audio hash
-// and are written (AT-6, AT-10); APPLICATION after CUESHEET.
-var flacHashOrder = []uint8{BlockStreamInfo, BlockSeekTable, BlockCueSheet, BlockApplication}
+// keptBlocks are the blocks that a write copies, in the order in which they
+// enter the audio hash and are written (AT-6, AT-10): APPLICATION after
+// CUESHEET, and at the end those of a type that isn't known (SF-23).
+func (f *File) keptBlocks() []Block {
+	var out []Block
+	for _, t := range []uint8{BlockStreamInfo, BlockSeekTable, BlockCueSheet, BlockApplication} {
+		for _, b := range f.Blocks {
+			if b.Type == t {
+				out = append(out, b)
+			}
+		}
+	}
+	for _, b := range f.Blocks {
+		if b.Type > BlockPicture {
+			out = append(out, b)
+		}
+	}
+	return out
+}
 
 // encodeFLACHead writes fLaC and the metadata blocks of f with m and the
 // given padding (AT-10).
@@ -232,20 +248,18 @@ func encodeFLACHead(f *File, m *Metadata, padding int) ([]byte, error) {
 		data []byte
 	}
 	var blocks []blk
-	kept := func(t uint8) {
-		for _, b := range f.Blocks {
-			if b.Type == t {
-				blocks = append(blocks, blk{t, b.Data})
-			}
-		}
+	kept := f.keptBlocks()
+	first := 0 // of those behind the comments
+	for first < len(kept) && (kept[first].Type == BlockStreamInfo || kept[first].Type == BlockSeekTable) {
+		blocks = append(blocks, blk{kept[first].Type, kept[first].Data})
+		first++
 	}
-	kept(BlockStreamInfo)
-	kept(BlockSeekTable)
 	if len(m.Fields) > 0 || m.Vendor != "" {
 		blocks = append(blocks, blk{BlockVorbis, encodeVorbis(m)})
 	}
-	kept(BlockCueSheet)
-	kept(BlockApplication)
+	for _, b := range kept[first:] {
+		blocks = append(blocks, blk{b.Type, b.Data})
+	}
 	for i := range m.Pictures {
 		blocks = append(blocks, blk{BlockPicture, encodeFLACPicture(&m.Pictures[i])})
 	}
