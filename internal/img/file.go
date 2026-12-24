@@ -109,10 +109,10 @@ func verifyFile(path string, w, h int, src Meta) (lost []string, err error) {
 		return nil, fmt.Errorf("%d×%d pixels instead of %d×%d", s.X, s.Y, w, h)
 	}
 	if len(src.Exif) > 0 && len(m.Exif) == 0 {
-		lost = append(lost, "EXIF too large, not kept") // IM-7c
+		lost = append(lost, exifTooLarge) // IM-7c
 	}
 	if len(src.XMP) > 0 && len(m.XMP) == 0 {
-		lost = append(lost, "XMP too large, not kept") // IM-7c
+		lost = append(lost, xmpTooLarge) // IM-7c
 	}
 	if !bytes.Equal(src.ICC, m.ICC) {
 		lost = append(lost, noProfile)

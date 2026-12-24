@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"strings"
 
 	"golang.org/x/image/draw"
 )
@@ -66,7 +67,7 @@ func Process(p *Picture, o Options) (*Output, error) {
 	src := p.Image
 	asPNG := false
 	quality := 90
-	var note string
+	var notes []string
 
 	switch o.Tool {
 	case Convert:
@@ -82,29 +83,31 @@ func Process(p *Picture, o Options) (*Output, error) {
 		quality = levels[o.Level]
 		if !p.Opaque { // IC-2
 			asPNG = true
-			note = "PNG kept (transparency)"
+			notes = append(notes, "PNG kept (transparency)")
 		}
 	}
 
 	meta := Meta{ICC: p.Meta.ICC} // IM-6: unchanged
 	if !fitsRGB(meta.ICC) {
 		meta.ICC = nil
-		if note == "" {
-			note = noProfile
-		}
+		notes = append(notes, noProfile)
 	}
 	if len(p.Meta.Exif) > 0 {
 		var ok bool
 		if meta.Exif, ok = p.Meta.Exif.Patch(src.Rect.Dx(), src.Rect.Dy(), o.StripGPS); !ok { // IM-7b, IM-7d
-			meta.Exif, note = nil, "damaged EXIF with the location not kept"
+			meta.Exif = nil
+			notes = append(notes, "damaged EXIF with the location not kept")
+		} else if o.StripGPS && p.Meta.Exif.MakerNoteUnknown() {
+			notes = append(notes, "the camera's own data that may have the location not kept")
 		}
 	}
 	meta.XMP = patchXMP(p.Meta.XMP, o.StripGPS)
 	if o.StripGPS && bytes.IndexByte(bytes.TrimRight(meta.XMP, "\x00"), 0) >= 0 { // UTF-16 or damaged: a location isn't found in it
-		meta.XMP, note = nil, "XMP that may have the location not kept"
+		meta.XMP = nil
+		notes = append(notes, "XMP that may have the location not kept")
 	}
 
-	out := &Output{Width: src.Rect.Dx(), Height: src.Rect.Dy(), Note: note}
+	out := &Output{Width: src.Rect.Dx(), Height: src.Rect.Dy(), Note: strings.Join(notes, " · ")}
 	var buf bytes.Buffer
 	if asPNG {
 		enc := png.Encoder{CompressionLevel: png.BestCompression}
@@ -122,9 +125,7 @@ func Process(p *Picture, o Options) (*Output, error) {
 		return nil, err
 	}
 	data, dropped := jpegWithMeta(buf.Bytes(), meta)
-	if dropped {
-		out.Note = "EXIF too large, not kept" // IM-7c
-	}
+	out.Note = strings.Join(append(notes, dropped...), " · ")
 	out.Data, out.Ext = data, ".jpg"
 	return out, nil
 }

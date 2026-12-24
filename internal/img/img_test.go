@@ -285,8 +285,8 @@ func TestMetadataKept(t *testing.T) {
 			if h, _ := tf.u32(py.at + 8); h != 32 {
 				t.Errorf("%s: PixelY %d", format, h)
 			}
-			if !bytes.Contains(m.Exif, []byte("ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMN")) {
-				t.Errorf("%s: maker note lost", format)
+			if strip == bytes.Contains(m.Exif, []byte("ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMN")) {
+				t.Errorf("%s strip=%v: maker note there: %v", format, strip, strip)
 			}
 			g, _ := find(es, tagGPSIFD)
 			goff, _ := tf.u32(g.at + 8)

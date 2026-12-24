@@ -191,7 +191,7 @@ func TestJPEGMeta(t *testing.T) {
 			t.Errorf("%s: EXIF %q, ICC %q", name, m.Exif, m.ICC)
 		}
 	}
-	if b, dropped := jpegWithMeta([]byte{0xFF}, Meta{}); len(b) != 1 || dropped {
+	if b, dropped := jpegWithMeta([]byte{0xFF}, Meta{}); len(b) != 1 || dropped != nil {
 		t.Error("jpegWithMeta of something too short")
 	}
 }
