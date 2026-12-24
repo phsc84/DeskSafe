@@ -82,7 +82,7 @@ Runs with pdfcpu when a file is opened, before anything is converted.
 - **PA-7** Input limit 200 MB *(spike)*: Ghostscript's working memory and the copies in the work folder grow with the input. Larger files are refused before conversion: "Too large: N MB, limit 200 MB."
 - **PA-8** Cancel: the job runs with a context; **Cancel** ends it, and Ghostscript stops at its next file access, within about 40 ms (TP-8). The job ends as failed with "Cancelled."; nothing is written.
 - **PA-9** Timeout: a conversion that runs longer than 10 minutes is stopped as in PA-8, and the error says "stopped after 10 minutes". *(spike)*
-- **PA-10** A non-zero exit code or a trap inside the WASM module ends as a failed job with "conversion failed (Ghostscript error)" plus Ghostscript's last error line, never as a crash of the exe.
+- **PA-10** A non-zero exit code or a trap inside the WASM module ends as a failed job with "conversion failed (Ghostscript error)" plus Ghostscript's last error line, never as a crash of the exe. A result that can't be stored (disk full) isn't blamed on Ghostscript.
 - **PA-11** Originals are never modified (as in SPEC-pdf); only folder mode may delete them (SPEC-folders FR-9), and the output then takes their name (FP-3). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
 
 ## 7. Interface

@@ -140,3 +140,21 @@ func TestTooLargeMessage(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// TestDeliver: only a missing output is Ghostscript's fault, not a folder that can't be written to (PA-10).
+func TestDeliver(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "out.pdf")
+	if err := deliver(src, filepath.Join(dir, "a.pdf")); err == nil || !strings.Contains(err.Error(), "no output") {
+		t.Errorf("no output: %v", err)
+	}
+	if err := os.WriteFile(src, []byte("%PDF"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := deliver(src, filepath.Join(dir, "gone", "a.pdf")); err == nil || strings.Contains(err.Error(), "Ghostscript") {
+		t.Errorf("no folder: %v", err)
+	}
+	if err := deliver(src, filepath.Join(dir, "a.pdf")); err != nil {
+		t.Error(err)
+	}
+}

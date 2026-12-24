@@ -35,7 +35,8 @@ asks for it (`optimize`).
   1. Read + validate (relaxed mode).
   2. Medium/High: image XObjects whose filter chain ends in `DCTDecode` (preceding
      lossless filters allowed), 8 bpc, Gray or RGB, no `/Decode`, no `/ImageMask`,
-     no color-key `/Mask` are decoded, box-filter downscaled to the level's max
+     no color-key `/Mask`, no soft mask with `/Matte` (picture and mask must keep
+     their sizes then) are decoded, box-filter downscaled to the level's max
      dimension, re-encoded (parallel, one worker per CPU) and replaced only if
      smaller. Filter chain becomes plain `DCTDecode`.
   3. pdfcpu optimise (dedupe resources, drop unused objects, object/xref streams).

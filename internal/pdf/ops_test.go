@@ -5,6 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
 const fivePages = "testdata/five-pages.pdf"
@@ -110,5 +113,46 @@ func TestCompress(t *testing.T) {
 func TestOffline(t *testing.T) { // SPEC-gui SEC-1
 	if !Config().Offline || !plainConf().Offline {
 		t.Error("pdfcpu may open connections")
+	}
+}
+
+// TestMatte: a picture blended with a colour for its soft mask keeps its size, and so does the mask (CP-2).
+func TestMatte(t *testing.T) {
+	for _, matte := range []bool{false, true} {
+		pc, err := api.ReadContextFile(t.Context(), "testdata/photo.pdf")
+		if err != nil {
+			t.Fatal(err)
+		}
+		mask := types.StreamDict{Dict: types.Dict{"Type": types.Name("XObject"), "Subtype": types.Name("Image"), "Width": types.Integer(2),
+			"Height": types.Integer(2), "ColorSpace": types.Name("DeviceGray"), "BitsPerComponent": types.Integer(8)}, Content: []byte{0, 90, 180, 255}}
+		if matte {
+			mask.Dict["Matte"] = types.Array{types.Integer(0), types.Integer(0), types.Integer(0)}
+		}
+		if err := mask.Encode(); err != nil {
+			t.Fatal(err)
+		}
+		ref, err := pc.IndRefForNewObject(mask)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, e := range pc.Table {
+			if sd, ok := e.Object.(types.StreamDict); ok && eligible(sd) {
+				sd.Dict["SMask"] = *ref
+				n++
+			}
+		}
+		dir := t.TempDir()
+		in, out := filepath.Join(dir, "in.pdf"), filepath.Join(dir, "out.pdf")
+		if err := api.WriteContextFile(t.Context(), pc, in); err != nil || n != 1 {
+			t.Fatal(n, err)
+		}
+		st, err := Compress(t.Context(), in, out, High, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (st.ImagesRewritten == 0) != matte {
+			t.Errorf("matte %v: %+v", matte, st)
+		}
 	}
 }

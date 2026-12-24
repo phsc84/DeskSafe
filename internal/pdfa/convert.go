@@ -77,8 +77,8 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 		return nil, conversionError(err)
 	}
 
-	if err := copyFile(filepath.Join(work, "out.pdf"), out); err != nil {
-		return nil, fmt.Errorf("Ghostscript wrote no output: %w", err)
+	if err := deliver(filepath.Join(work, "out.pdf"), out); err != nil {
+		return nil, err
 	}
 	return check(ctx, in, out)
 }
@@ -131,8 +131,12 @@ func check(ctx context.Context, in, out string) (*Result, error) {
 	return r, nil
 }
 
-func copyFile(src, dst string) error {
+// deliver copies what Ghostscript wrote to the output.
+func deliver(src, dst string) error {
 	s, err := os.Open(src)
+	if errors.Is(err, os.ErrNotExist) {
+		return errors.New("Ghostscript wrote no output")
+	}
 	if err != nil {
 		return err
 	}
