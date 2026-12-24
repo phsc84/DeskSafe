@@ -146,6 +146,9 @@ func eligible(sd types.StreamDict) bool {
 			return false
 		}
 	}
+	if o := fp[len(fp)-1].DecodeParms["ColorTransform"]; o != nil && o != types.Integer(1) {
+		return false // the colours aren't stored as our decoder reads them (or a reference, which isn't worth following)
+	}
 	if len(sd.Raw) == 0 {
 		return false
 	}

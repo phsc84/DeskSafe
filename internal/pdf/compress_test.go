@@ -70,11 +70,17 @@ func TestEligible(t *testing.T) { // CP-2
 		"no filter":        {func(sd *types.StreamDict) { sd.FilterPipeline = nil }, false},
 		"no JPEG":          {func(sd *types.StreamDict) { sd.FilterPipeline = []types.PDFFilter{{Name: "FlateDecode"}} }, false},
 		"JPEG in JPEG":     {func(sd *types.StreamDict) { sd.FilterPipeline = []types.PDFFilter{dct, dct} }, false},
-		"empty":            {func(sd *types.StreamDict) { sd.Raw = nil }, false},
-		"1 bit":            {func(sd *types.StreamDict) { sd.Dict["BitsPerComponent"] = types.Integer(1) }, false},
-		"decode array":     {func(sd *types.StreamDict) { sd.Dict["Decode"] = types.Array{types.Integer(1), types.Integer(0)} }, false},
-		"image mask":       {func(sd *types.StreamDict) { sd.Dict["ImageMask"] = types.Boolean(true) }, false},
-		"colour-key mask":  {func(sd *types.StreamDict) { sd.Dict["Mask"] = types.Array{types.Integer(0), types.Integer(5)} }, false},
+		"stored as YCbCr": {func(sd *types.StreamDict) {
+			sd.FilterPipeline[0].DecodeParms = types.Dict{"ColorTransform": types.Integer(1)}
+		}, true},
+		"stored as RGB": {func(sd *types.StreamDict) {
+			sd.FilterPipeline[0].DecodeParms = types.Dict{"ColorTransform": types.Integer(0)}
+		}, false},
+		"empty":           {func(sd *types.StreamDict) { sd.Raw = nil }, false},
+		"1 bit":           {func(sd *types.StreamDict) { sd.Dict["BitsPerComponent"] = types.Integer(1) }, false},
+		"decode array":    {func(sd *types.StreamDict) { sd.Dict["Decode"] = types.Array{types.Integer(1), types.Integer(0)} }, false},
+		"image mask":      {func(sd *types.StreamDict) { sd.Dict["ImageMask"] = types.Boolean(true) }, false},
+		"colour-key mask": {func(sd *types.StreamDict) { sd.Dict["Mask"] = types.Array{types.Integer(0), types.Integer(5)} }, false},
 	} {
 		sd := picture(t, 8, 8, true)
 		if c.change(&sd); eligible(sd) != c.want {

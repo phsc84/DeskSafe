@@ -35,7 +35,8 @@ asks for it (`optimize`).
   1. Read + validate (relaxed mode).
   2. Medium/High: image XObjects whose filter chain ends in `DCTDecode` (preceding
      lossless filters allowed), 8 bpc, Gray or RGB, no `/Decode`, no `/ImageMask`,
-     no color-key `/Mask`, no soft mask with `/Matte` (picture and mask must keep
+     no color-key `/Mask`, no `ColorTransform` other than 1 (the colours are stored
+     differently then), no soft mask with `/Matte` (picture and mask must keep
      their sizes then) are decoded, box-filter downscaled to the level's max
      dimension, re-encoded (parallel, one worker per CPU) and replaced only if
      smaller. Filter chain becomes plain `DCTDecode`.
@@ -51,9 +52,10 @@ asks for it (`optimize`).
 - **PE-2** Nothing of a deleted page may stay in the file. People delete pages to
   get rid of what is on them. So these go with it:
   - the page, its content, pictures, thumbnail and annotations;
-  - pictures, forms, patterns and property lists that a list of resources
-    shared by several pages names, but no kept page uses. A name counts as used
-    if it appears in the page's content or in that of a form it uses;
+  - pictures, forms, patterns, property lists and soft masks (`ExtGState` with
+    an `SMask`) that a list of resources shared by several pages names, but no
+    kept page uses. A name counts as used if it appears in the page's content or
+    in that of a form it uses;
   - bookmarks that lead to it. One with children that stay loses its target;
   - named destinations on it, and links on other pages that lead there;
   - form fields shown only on it, with their values, and `XFA`, which holds all
@@ -61,8 +63,10 @@ asks for it (`optimize`).
   - the structure tree (tags for screen readers, may hold the text of any page),
     article threads, `PieceInfo`, captured web content, the metadata stream.
 - **PE-3** Attachments stay: they belong to the document, not to a page.
-- **PE-4** When a document can't be changed this way, its pages are copied into a
-  new one (`pdfcpu` CollectFile), and the result names what the file lacks.
+- **PE-4** When a document can't be changed this way, all its pages are copied
+  into a new one (`pdfcpu` Collect), which is changed then, so that PE-2 holds
+  there, too; the result names what the file lacks. If that fails as well, there
+  is no new file but an error.
 - **PE-5** `PageLabels` go when the order or number of pages changes. pdfcpu writes
   no metadata stream (XMP) in any case.
 

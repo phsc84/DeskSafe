@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"slices"
 	"strings"
 
@@ -28,7 +29,7 @@ type PageEdit struct {
 // It changes the page tree and keeps the rest of the document: bookmarks,
 // attachments, forms, properties (SPEC-pdf PE-1). Nothing of a deleted page
 // stays in the new file (PE-2). When a document can't be changed that way,
-// its pages are copied into a new one instead; lost then names what the new
+// a new one with its pages is changed instead; lost then names what the new
 // file lacks (PE-4).
 func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []string, err error) {
 	pc, err := api.ReadContextFile(ctx, in)
@@ -38,15 +39,21 @@ func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []st
 	if err := checkPages(pages, pc.PageCount); err != nil {
 		return nil, err
 	}
-	pc.Configuration = plainConf()
-	if err = rearrange(ctx, pc, pages); err == nil {
-		err = api.WriteContextFile(ctx, pc, out)
-	}
-	if err == nil || ctx.Err() != nil {
+	n := pc.PageCount
+	if err = write(ctx, pc, out, pages); err == nil || ctx.Err() != nil {
 		return nil, err
 	}
 	log.Printf("pages are copied, the document can't be changed: %v", err)
-	return copyPages(ctx, in, out, pages)
+	return copyPages(ctx, in, out, n, pages)
+}
+
+// write is Rearrange for the document pc.
+func write(ctx context.Context, pc *model.Context, out string, pages []PageEdit) error {
+	pc.Configuration = plainConf()
+	if err := rearrange(ctx, pc, pages); err != nil {
+		return err
+	}
+	return api.WriteContextFile(ctx, pc, out)
 }
 
 func checkPages(pages []PageEdit, n int) error {
@@ -69,27 +76,31 @@ func checkPages(pages []PageEdit, n int) error {
 	return nil
 }
 
-// copyPages is Rearrange for a document whose page tree can't be changed.
-func copyPages(ctx context.Context, in, out string, pages []PageEdit) ([]string, error) {
-	sel := make([]string, len(pages))
-	for i, p := range pages {
-		sel[i] = fmt.Sprint(p.Page)
-	}
-	if err := api.CollectFile(ctx, in, out, sel, plainConf()); err != nil {
+// copyPages is Rearrange for a document of n pages whose page tree can't be changed. All pages are copied
+// first and the copy is changed then: copying only some would take along what the others have in common with
+// them, such as a list of all pictures (PE-2). When the copy can't be changed either, there is no new file.
+func copyPages(ctx context.Context, in, out string, n int, pages []PageEdit) ([]string, error) {
+	f, err := os.Open(in)
+	if err != nil {
 		return nil, err
 	}
-	for _, deg := range []int{90, 180, 270} {
-		var turned []string
-		for i, p := range pages {
-			if p.Rotate == deg {
-				turned = append(turned, fmt.Sprint(i+1))
-			}
-		}
-		if len(turned) > 0 {
-			if err := api.RotateFile(ctx, out, "", deg, turned, plainConf()); err != nil {
-				return nil, err
-			}
-		}
+	defer f.Close()
+	var all bytes.Buffer
+	if err := api.Collect(ctx, f, &all, []string{fmt.Sprintf("1-%d", n)}, plainConf()); err != nil {
+		return nil, err
+	}
+	pc, err := api.ReadContext(ctx, bytes.NewReader(all.Bytes()), plainConf())
+	if err != nil {
+		return nil, err
+	}
+	if err := pc.EnsurePageCount(); err != nil {
+		return nil, err
+	}
+	if pc.PageCount != n {
+		return nil, fmt.Errorf("the copy has %d pages instead of %d", pc.PageCount, n)
+	}
+	if err := write(ctx, pc, out, pages); err != nil {
+		return nil, err
 	}
 	return []string{"bookmarks", "attachments", "form fields", "document properties"}, nil
 }
@@ -314,7 +325,7 @@ func (e *editor) trimResources(p *page, nr int) error {
 	if err != nil {
 		return err
 	}
-	for _, kind := range []string{"XObject", "Pattern", "Properties"} {
+	for _, kind := range []string{"XObject", "Pattern", "Properties", "ExtGState"} {
 		d, err := e.DereferenceDict(res[kind])
 		if err != nil {
 			return err
@@ -324,7 +335,7 @@ func (e *editor) trimResources(p *page, nr int) error {
 		}
 		left := types.Dict{}
 		for name, x := range d {
-			if used[name] || kind != "XObject" && mentions(content, name) {
+			if used[name] || kind != "XObject" && mentions(content, name) || kind == "ExtGState" && !e.hasMask(x) {
 				left[name] = x
 			}
 		}
@@ -335,6 +346,16 @@ func (e *editor) trimResources(p *page, nr int) error {
 		}
 	}
 	return nil
+}
+
+// hasMask reports whether the graphics state o draws a form as a mask, which can show what a page has.
+func (e *editor) hasMask(o types.Object) bool {
+	d, err := e.DereferenceDict(o)
+	if err != nil || d == nil {
+		return err != nil
+	}
+	mask, err := e.DereferenceDict(d["SMask"]) // or the name None
+	return err == nil && mask != nil
 }
 
 // usedObjects finds the pictures and forms that content mentions, and those that these forms mention: a form

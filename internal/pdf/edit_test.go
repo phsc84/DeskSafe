@@ -259,7 +259,7 @@ func must[T any](v T, err error) T {
 // PE-4: a page tree that can't be changed is copied, and the page says so.
 func TestCopyPages(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.pdf")
-	lost, err := copyPages(t.Context(), fivePages, out, []PageEdit{{Page: 5, Rotate: 90}, {Page: 1}})
+	lost, err := copyPages(t.Context(), fivePages, out, 5, []PageEdit{{Page: 5, Rotate: 90}, {Page: 1}})
 	if err != nil || !slices.Contains(lost, "bookmarks") {
 		t.Fatal(lost, err)
 	}
