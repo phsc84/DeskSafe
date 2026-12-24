@@ -1,4 +1,4 @@
-// Package settings keeps what DeskSafe remembers between runs (SPEC-webui
+// Package settings keeps what DeskSafe remembers between runs (SPEC-gui
 // AR-7) in %LOCALAPPDATA%\DeskSafe\settings.json. Local, not roaming: a
 // window position only makes sense on the PC's own monitors.
 package settings
@@ -17,8 +17,8 @@ type Settings struct {
 	Window *Window `json:"window,omitempty"`
 	// AudioTags are the Tag options of the audio tools (SPEC-audio AU-8).
 	AudioTags *AudioTags `json:"audioTags,omitempty"`
-	// Tools are the options of the other tools as last used (SPEC-webui AR-9),
-	// checked by the server.
+	// Tools are the options of the other tools as last used (SPEC-gui AR-9),
+	// checked by the pages.
 	Tools map[string]map[string]string `json:"tools,omitempty"`
 }
 

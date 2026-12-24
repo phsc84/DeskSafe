@@ -1,5 +1,5 @@
 // Package rename checks and carries out batch renames of files and folders
-// in place (SPEC-webui 6.4). The page computes the new names; this package
+// in place (SPEC-gui 6.4). The page computes the new names; this package
 // decides whether they may be used and applies them safely (RN-9).
 package rename
 

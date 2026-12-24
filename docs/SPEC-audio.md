@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Status | Draft 6 (2026-12-20): phase C implemented behind `-experimental` (Edit tags; ED-9 added, ED-2, ED-6, ED-7 made precise). Draft 5 (2026-12-20): phase B implemented behind `-experimental` (loudness meter, decoders, ReplayGain page; RG-6a and the failures of RG-8 added). Draft 4 (2026-12-20): decoder spike done, go (AS-7); forks `wazero-libflac` and `wazero-mpg123` released and embedded. Draft 3 (2026-12-20): phase A implemented behind `-experimental` (tag engine, section 4, Clean up tags). Draft 2 (2026-12-20): track gain only, defaults confirmed (decisions 8, 9). Draft 1 (2026-12-20). Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
-| Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, dialogs, API; section 10 lists what changes there. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libFLAC and mpg123. [SPEC-folders.md](SPEC-folders.md): the scan rules reused by AU-2. |
+| Builds on | [SPEC-gui.md](SPEC-gui.md): shell, security, dialogs. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libFLAC and mpg123. [SPEC-folders.md](SPEC-folders.md): the scan rules reused by AU-2. |
 
 ## 0. How to use this document
 
-Same rules as SPEC-webui section 0: requirement IDs (`AU-1`, `AT-1`, `CL-1`, `RG-1`, `ED-1`, `AS-1`, …) are testable, text wins over wireframes, security (SPEC-webui section 4) is not weakened by anything here.
+Same rules as SPEC-gui section 0: requirement IDs (`AU-1`, `AT-1`, `CL-1`, `RG-1`, `ED-1`, `AS-1`, …) are testable, text wins over wireframes, security (SPEC-gui section 4) is not weakened by anything here.
 
 ## 1. Purpose and scope
 
@@ -23,11 +23,11 @@ Same rules as SPEC-webui section 0: requirement IDs (`AU-1`, `AT-1`, `CL-1`, `RG
 
 Unlike the PDF and image tools, **all three change the user's files in place** (decision 2). Section 4 makes that safe: the audio data is never touched, every write is checked before it replaces the original, and the last run can be undone.
 
-The category is shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) until its tests with real files are done (section 12); the server refuses its requests otherwise.
+The category is shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) until its tests with real files are done (section 12).
 
 **Never offered** (decision 9): album gain and true peak.
 
-**Not offered (yet):** other formats (M4A/AAC, Opus, Ogg Vorbis, WAV, WavPack, Ogg FLAC); changing the audio itself (lossless MP3 gain as in MP3Gain, re-encoding FLAC at a higher level, AS-5); tags from file names and file names from tags (a later addition to Rename, SPEC-webui 6.4); online lookups (MusicBrainz, freedb, cover search); playing audio; CUE sheets as separate files.
+**Not offered (yet):** other formats (M4A/AAC, Opus, Ogg Vorbis, WAV, WavPack, Ogg FLAC); changing the audio itself (lossless MP3 gain as in MP3Gain, re-encoding FLAC at a higher level, AS-5); tags from file names and file names from tags (a later addition to Rename, SPEC-gui 6.4); online lookups (MusicBrainz, freedb, cover search); playing audio; CUE sheets as separate files.
 
 ## 2. Formats
 
@@ -114,8 +114,8 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 
 ## 4. Changing files (shared by the three tools)
 
-- **AU-2** Lists: **Add files…** (Open dialog with multiple selection, filter "Audio (*.mp3;*.flac)" and "All files (*.*)") and **Add folder…** (folder picker with multiple selection). An added folder contributes every `.mp3` and `.flac` in it, on all levels, with SPEC-folders FR-2's rules: links, junctions and mount points are neither listed nor followed; hidden and system files and names starting with a dot are skipped. At most 20,000 files per list; the same file is listed once. Dropped files can't be used (no paths, as RN-1); the page says to use Add files….
-- **AU-3** Handles: as for Rename, the server issues handles for the files it listed on an audio page, and only those may be changed (SPEC-webui SEC-6, section 10).
+- **AU-2** Lists: **Add files…** (Open dialog with multiple selection, filter "Audio (*.mp3;*.flac)" and "All files (*.*)") and **Add folder…** (folder picker with multiple selection). An added folder contributes every `.mp3` and `.flac` in it, on all levels, with SPEC-folders FR-2's rules: links, junctions and mount points are neither listed nor followed; hidden and system files and names starting with a dot are skipped. At most 20,000 files per list; the same file is listed once. Files and folders dropped on the page are added the same way.
+- **AU-3** Only the files on the list of an audio page are changed, and only by a button of that page (SPEC-gui SEC-6).
 - **AU-4** Each changed file is written as a whole new file in the same folder, under a hidden temporary name (`.<name>.desksafe-tmp`), never by writing into the original. Writing into existing padding, as some taggers do to save time, isn't used: it can't be checked before it takes effect, and a crash in the middle would damage the file.
 - **AU-5** Before the new file replaces the original, it is read back and checked:
   - the audio region has the original's hash (AT-7);
@@ -174,7 +174,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 - **CL-3** Tag types, MP3: **ID3v2** is always written (version from AU-8). **APEv2**: *Merge into ID3v2 and remove* (default) / *Keep* (also updated) / *Write* (as AU-8). **ID3v1**: *Remove* (default) / *Write*. **Lyrics3** is always removed. Before an APE or ID3v1 tag is removed, its fields are merged into ID3v2; fields that already exist there win, and conflicts with different values are listed in the preview (CL-6). FLAC: always AT-12.
 - **CL-4** **Convert ID3v2 to the chosen version** (on): files whose ID3v2 has a different version than AU-8 are converted, even if no rule changes a field.
 - **CL-5** **Smallest file** (off): padding *None* (AT-13) for this run, whatever the Tag options say; with FLAC, the metadata blocks are also put in AT-10's order. Together with the rules this is foobar2000's *Optimize file layout + minimize file size*. The page explains the trade-off: "Without padding, every later tag change rewrites the whole file. On local disks that takes a moment; on the NAS it takes longer."
-- **CL-6** Preview: as soon as files are listed and whenever an option changes, the server works out per file what would change, without writing (a job, API-1; cancellable). The rows show `k changes` (after the run: the size difference); selecting a row shows the list: `ARTIST: "Beatles " → "Beatles"`, `TRACKNUMBER: "3/12" → 3, TOTALTRACKS: 12`, `APEv2 removed (fields merged)`, `conflict: ALBUM "Help" (ID3v2) vs "Help!" (APE), ID3v2 kept`, `padding 64 KB → 0`. Files with nothing to change are marked *unchanged* and aren't written. The preview is the confirmation, as with Rename (RN-9); **Clean up** (Ctrl+S) starts the run.
+- **CL-6** Preview: as soon as files are listed and whenever an option changes, DeskSafe works out per file what would change, without writing (beside the window, API-5: a newer preview replaces it). The rows show `k changes` (after the run: the size difference); selecting a row shows the list: `ARTIST: "Beatles " → "Beatles"`, `TRACKNUMBER: "3/12" → 3, TOTALTRACKS: 12`, `APEv2 removed (fields merged)`, `conflict: ALBUM "Help" (ID3v2) vs "Help!" (APE), ID3v2 kept`, `padding 64 KB → 0`. Files with nothing to change are marked *unchanged* and aren't written. The preview is the confirmation, as with Rename (RN-9); **Clean up** (Ctrl+S) starts the run.
 
 ### 5.2 ReplayGain
 
@@ -223,8 +223,8 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 - **ED-3** **+ Add field** adds a field by name (letters, digits, space, `_`; upper case; at most 64 characters) to all selected files. A ✕ next to a field removes it from all of them.
 - **ED-4** Hints, which never block saving: a DATE that isn't `YYYY`, `YYYY-MM` or `YYYY-MM-DD` warns "ID3v2.3 keeps only the year" for MP3 with v2.3; a track or disc number that isn't a number warns; a value that doesn't fit into ID3v1 (when written, AU-8) warns that it will be truncated there. As built: a DATE in another form warns "Use YYYY, YYYY-MM or YYYY-MM-DD"; a longer valid DATE warns "ID3v2.3 keeps only the year" when an MP3 with ID3v2.3 is selected; ID3v1 limits are 30 bytes (28 for COMMENT) and apply to MP3s that have or will get ID3v1.
 - **ED-5** **Number tracks** sets TRACKNUMBER 1, 2, … in list order for the selected files, and TOTALTRACKS to their count (option in a small dialog).
-- **ED-6** Cover art: the panel shows the front cover (or the first picture) of the selection, ‹multiple values› if it differs. **Replace…** (Open dialog "Pictures (*.jpg;*.jpeg;*.png)" for one file; the content must be JPEG or PNG, at most 16 MB, AT-9a; its size in pixels goes into the FLAC PICTURE block) sets it as front cover in all selected files; **Remove** removes all pictures; **Save as…** writes the shown picture to a file (Save dialog for JPEG or PNG, proposing `<file name> - Front cover.jpg` in the audio file's folder; the dialog asks before overwriting). Other picture types (back cover, …) are listed by type and can be removed one by one. Pictures are shown with `GET /api/audio/picture/{handle}` (section 10).
-- **ED-7** **Save** (Ctrl+S) writes all changed files through section 4, then shows the result per row (AU-14). Changes that aren't saved are kept while DeskSafe runs; leaving the page or closing the window with unsaved changes asks first ("k files have unsaved changes. Discard them?"). Closing the window shows the browser's own question (its text can't be set); leaving the page and Clear ask with the text above.
+- **ED-6** Cover art: the panel shows the front cover (or the first picture) of the selection, ‹multiple values› if it differs. **Replace…** (Open dialog "Pictures (*.jpg;*.jpeg;*.png)" for one file; the content must be JPEG or PNG, at most 16 MB, AT-9a; its size in pixels goes into the FLAC PICTURE block) sets it as front cover in all selected files; **Remove** removes all pictures; **Save as…** writes the shown picture to a file (Save dialog for JPEG or PNG, proposing `<file name> - Front cover.jpg` in the audio file's folder; the dialog asks before overwriting). Other picture types (back cover, …) are listed by type and can be removed one by one..
+- **ED-7** **Save** (Ctrl+S) writes all changed files through section 4, then shows the result per row (AU-14). Changes that aren't saved are kept while DeskSafe runs; they also stay when you go to another page. Closing the window and **Clear** ask first ("k files have unsaved changes."), with **Keep editing** as the default.
 - **ED-8** Editing doesn't change other fields: only the fields edited are written anew; everything else follows AT-11.
 - **ED-9** Tag types: as RG-6a, a file keeps its tag types and its ID3v2 version; the Tag options decide only tags that have to be added, and the padding. Undo is the tool's own (`{tool: "tags"}`).
 
@@ -239,8 +239,8 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 | `third_party/libflac`, `third_party/mpg123` | Embedded `libflac.wasm` and `mpg123.wasm`, `VERSION`, `SHA256SUMS`, licences (SPEC-thirdparty TP-5) |
 | `internal/audio` | The three tools: listing (AU-2), Clean up rules and preview, ReplayGain runs, editor changes, writing and checking (AU-4 to AU-6), Undo store (AU-9), batch engine |
 | `internal/fsutil` | New `ReplaceFile` (AU-6) beside `WriteAtomic` and `RenameNoReplace` |
-| `internal/server` | Audio dialogs, handles that allow changing a file (AU-3), audio jobs and endpoints (section 10) |
-| `web/` | Category Audio in the registry; `js/pages/tagclean.js`, `js/pages/replaygain.js`, `js/pages/tags.js` on the shared `js/pages/audiobase.js` (list, panel, Tag options, runs, summary, Undo); sortable columns in `js/table.js` |
+| `internal/core` (`audio.go`) | Listing, preview, runs with progress, the Undo store of each page, covers |
+| `internal/app` (`audio.go`, `tags.go`) | The three pages: list with sortable columns, panel, Tag options, runs, Undo |
 
 ## 7. Size and performance
 
@@ -253,15 +253,11 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 ## 8. Security
 
 - **AU-17** Untrusted input: audio files from anywhere. Tags are parsed only by memory-safe Go (AT-5); decoders run in the WASM sandbox and see only the audio data (RG-9). Fuzz targets for the MP3 and FLAC parsers (section 12).
-- **AU-18** Only files listed on an audio page can be changed, and only by the three tools (AU-3); the server never writes outside the listed file's folder (temporary file and replacement in the same folder, Undo data in SEC-7's temp folder).
+- **AU-18** Only files listed on an audio page are changed, and only by the three tools (AU-3). Nothing is written outside the listed file's folder (temporary file and replacement in the same folder), except Undo data in the temp folder (AR-6a).
 
 ## 9. Licences
 
 DeskSafe is GPL-3.0. libFLAC is BSD-3-Clause (Xiph.Org; only the library is built, not the GPL command-line tools). libmpg123 is LGPL-2.1, which allows combining with a GPL-3.0 work. Both are listed in `THIRD_PARTY_LICENSES`; the release notes link the fork tags (TP-7). MP3 and FLAC are free of patents (the MP3 patents expired in 2017).
-
-## 10. Changes to SPEC-webui
-
-Done with phase A (2026-12-20): section 1 (Audio in scope behind `-experimental`), SEC-6 (audio pages change existing files, only listed ones, only their tags), section 3 (`GET`/`POST /api/audio/options`, `POST /api/audio/add`, `/api/audio/items`, `/api/audio/clean/preview`, `/api/audio/clean`, `/api/audio/undo`; jobs carry per-file rows `audio`), DLG-3 (audio filter), UI-3 (Clean up tags is `Alt+9`; later audio tools have no digit), section 7 (packages). Done with phase B (2026-12-20): section 1 and 3 (`/api/audio/replaygain`, `/api/audio/replaygain/remove`, `gain` and `peak` in audio items), section 7 (`internal/audiodec`, `internal/loudness`); ReplayGain has no digit (UI-3). Done with phase C (2026-12-20): `/api/audio/tags`, `GET /api/audio/picture/{handle}`, `/api/audio/picture/save`, `/api/audio/cover`, `/api/audio/save`; DLG-3 (cover picture filter, picture Save dialog); Edit tags has no digit (UI-3).
 
 ## 11. Implementation phases
 
@@ -281,7 +277,7 @@ Done with phase A (2026-12-20): section 1 (Audio in scope behind `-experimental`
 - **Section 4:** a failing check leaves the original unchanged; a simulated crash after the temporary file and after the replacement; a read-only file; a file held open by another process (Windows); creation time, attributes and alternate data streams kept (Windows); *Keep modification date*; Undo restores byte for byte; Undo skips a file changed since; cancel.
 - **Clean up tags:** each rule; tag type choices with merging and conflicts; the preview matches what the run then does; unchanged files aren't written.
 - **ReplayGain:** EBU Tech 3341 signals (synthetic, generated in the test) for loudness and gating; 44.1, 48 and 96 kHz; mono, stereo, 5.1; MD5 mismatch; a trap in a module ends as a failed row (as the libde265 test); cancel inside a file and inside an album.
-- **Edit tags:** ‹multiple values› kept and replaced, fields added and removed, pictures replaced, removed and saved, Number tracks, unsaved-changes prompt (Playwright).
+- **Edit tags:** ‹multiple values› kept and replaced, fields added and removed, pictures replaced, removed and saved, Number tracks, unsaved-changes prompt (`internal/app`).
 - **Real files (user, once at the end, on copies):** a few hundred of your own MP3s and FLACs, including old ones from different programs (iTunes, Windows Media Player, EAC, Mp3tag, foobar2000) and some known to be messy; the track gain and peak of 20 of them (one mono file among them) measured in foobar2000 2.x, exported as a list (RG-12). These files are never committed to a repository (copyright). Compare also how foobar2000 writes a positive gain (with or without `+`, RG-4) and the values DeskSafe writes for the same files.
 - **Manual check on Windows 11:** after Clean up and Edit tags, Explorer's Details view and the Properties dialog show title, artist, album and track of v2.4 and v2.3 MP3s and of FLACs; foobar2000 shows the same fields and the same ReplayGain; a second program (e.g. Mp3tag or MusicBee) reads them too; files still play gaplessly.
 

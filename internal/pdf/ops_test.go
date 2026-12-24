@@ -106,3 +106,9 @@ func TestCompress(t *testing.T) {
 		}
 	}
 }
+
+func TestOffline(t *testing.T) { // SPEC-gui SEC-1
+	if !newConf().Offline || !plainConf().Offline {
+		t.Error("pdfcpu may open connections")
+	}
+}

@@ -1,20 +1,20 @@
 # SPEC – PDF tools (v0.3)
 
 ## Goals
-- Single Windows executable with a local web interface (SPEC-webui.md), no
+- Single Windows executable with a native window (SPEC-gui.md), no
   installer, no telemetry. The PDF operations write no files besides the
   requested output (pdfcpu config dir disabled); the app itself keeps only
-  `%LOCALAPPDATA%\DeskSafe` (SPEC-webui AR-7).
+  `%LOCALAPPDATA%\DeskSafe` (SPEC-gui AR-7).
 - Fast: typical operations on office documents finish in milliseconds; work runs
   off the UI thread.
 - Safe: inputs are never modified; outputs are atomic; overwriting needs explicit
   confirmation (Save dialog).
 - Core logic in `internal/pdf` is UI-agnostic; the GUI is a thin front end.
-- Target: Windows 11 (as RestoreSafe), x64 and ARM64. UI language English.
+- Target: Windows 11 (as RestoreSafe), x64. UI language English.
 
 ## GUI
 
-Specified in [SPEC-webui.md](SPEC-webui.md).
+Specified in [SPEC-gui.md](SPEC-gui.md).
 
 ## Core operations (`internal/pdf`)
 
@@ -27,7 +27,7 @@ streams; making files smaller is Compress's job, or Merge's when the user
 asks for it (`optimize`).
 
 - `Merge(inputs, out, optimize)` – ≥ 2 inputs, order preserved; with
-  `optimize` also the lossless optimizing of Compress step 3 (SPEC-webui MG-7).
+  `optimize` also the lossless optimizing of Compress step 3 (SPEC-gui MG-7).
 - `Rearrange(in, out, pages)` – exactly the given pages (`{page, rotate}`) in
   the given order; each at most once, at least one. Covers sorting, deleting,
   turning and extracting. Section "Page editing".

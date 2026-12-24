@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Status | Draft 4 (2026-12-10): no longer waits for a wazero fix of #2522; SP-7 is now an own check (SPEC-thirdparty TP-8a, TP-8b). Draft 3 (2026-12-09): implemented behind `-experimental` (section 2a); spike tests with real files (SP-1 to SP-3) and SP-7 still open. Draft 2: engine part of the spike done (SP-4, SP-6). Draft 1 (2026-12-08). |
-| Builds on | [SPEC-webui.md](SPEC-webui.md): shell, security, dialogs, API. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for Ghostscript. Section 9 lists what changes in SPEC-webui. |
+| Builds on | [SPEC-gui.md](SPEC-gui.md): shell, security, dialogs. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for Ghostscript. |
 
 ## 0. How to use this document
 
-Same rules as SPEC-webui section 0: requirement IDs (`PA-1`, `AN-1`, `CK-1`, …) are testable, text wins over wireframes, security (SPEC-webui section 4) is not weakened by anything here. Numbers marked *(spike)* are proposals that the spike confirms or replaces.
+Same rules as SPEC-gui section 0: requirement IDs (`PA-1`, `AN-1`, `CK-1`, …) are testable, text wins over wireframes, security (SPEC-gui section 4) is not weakened by anything here. Numbers marked *(spike)* are proposals that the spike confirms or replaces.
 
 ## 1. Purpose and scope
 
@@ -36,15 +36,14 @@ Whole folders are converted in folder mode ([SPEC-folders.md](SPEC-folders.md));
 
 ## 2a. Experimental until released
 
-- **PX-1** The tool is shown, and the job `pdfa` accepted, only when DeskSafe runs with `-experimental` or with the environment variable `DESKSAFE_EXPERIMENTAL=1`. Otherwise the registry entry is filtered out and `POST /api/jobs` answers "Unknown tool." for `pdfa`.
-- **PX-2** The page learns the setting from `/js/features.js`, which the server answers itself (`export const experimental = true|false;`); the embedded file of the same name says `false` for tests and plain file servers. No inline script, so the CSP (SEC-5) stays as it is.
+- **PX-1** The tool is shown only when DeskSafe runs with `-experimental` or with the environment variable `DESKSAFE_EXPERIMENTAL=1`. Otherwise it is missing from the registry the pages are made from (UI-2a).
 - **PX-3** With `-experimental`, Ghostscript is compiled in the background right after start, so the first conversion doesn't wait for it.
-- **PX-4** Removing the flag from the tool (`experimental: true` in `web/js/tools.js`, the check in `prepareJob`) releases it, once SP-1 to SP-3 and SP-7 are done.
+- **PX-4** Removing the flag from the tool (`experimental: true` in `internal/app/tools.go`) releases it, once SP-1 to SP-3 and SP-7 are done.
 
 ## 3. Engine
 
 - **PA-1** Ghostscript runs as WASM built with wasi-sdk from DeskSafe's own fork `phsc84/wazero-ghostscript` (SPEC-thirdparty), embedded from `third_party/ghostscript/` and run through `internal/wasmrt`: no CGo, no DLLs, no executable unpacked to disk. The Go code that calls Ghostscript is DeskSafe's own (`internal/pdfa`).
-- **PA-1a** File system: for each conversion a private work folder is created in the instance's temp folder (`%TEMP%\desksafe-<random>`, SEC-7) and mounted as `/work`; it holds the definition file, the input (read in place and read-only, not copied since 2026-12-14), Ghostscript's temporary files and the output, and is removed when the conversion ends, also on error or cancel. Ghostscript can't reach anything else on the host (TP-9). This replaces the in-memory file system of Draft 2: wazero offers writable file systems only as host directories, and an own in-memory implementation isn't worth it here.
+- **PA-1a** File system: for each conversion a private work folder is created in the instance's temp folder (`%TEMP%\desksafe-<random>`, AR-6a) and mounted as `/work`; it holds the definition file, the input (read in place and read-only, not copied since 2026-12-14), Ghostscript's temporary files and the output, and is removed when the conversion ends, also on error or cancel. Ghostscript can't reach anything else on the host (TP-9). This replaces the in-memory file system of Draft 2: wazero offers writable file systems only as host directories, and an own in-memory implementation isn't worth it here.
 - **PA-2** Updates follow SPEC-thirdparty section 5 (TP-10 to TP-13). The WASM sandbox keeps memory errors inside its own memory, which reduces the risk of crafted files but doesn't replace updating.
 - **PA-3** Arguments: `-dSAFER -dBATCH -dNOPAUSE -dQUIET -sDEVICE=pdfwrite -dPDFA=2 -dPDFACompatibilityPolicy=1 -sColorConversionStrategy=RGB -dWriteObjStms=false -dWriteXRefStm=false`, plus the PDF/A definition file (PA-4), with `--permit-file-read=/work/` and `TMPDIR=/work`. Policy 1 means: what PDF/A forbids is dropped from the output and the conversion goes on, instead of failing. `-dWriteObjStms=false -dWriteXRefStm=false` are required: with pdfwrite's default object and xref streams, veraPDF rejects the output under PDF/A-2 rule 6.1.7.1-1 (stream `Length`); without them it passes. The fork's CI keeps checking the default variant, so a change upstream or in veraPDF shows up.
 - **PA-4** The PDF/A definition file is upstream's `lib/PDFA_def.ps` with the ICC profile taken from the module itself: `/ICCProfile (%rom%iccprofiles/srgb.icc)` (`internal/pdfa/PDFA_def.ps`, embedded). No separate ICC file is needed.
@@ -53,7 +52,7 @@ Whole folders are converted in folder mode ([SPEC-folders.md](SPEC-folders.md));
 
 ## 4. Analysis
 
-Runs with pdfcpu when a file is opened, before anything is converted (`POST /api/pdf/analyze`).
+Runs with pdfcpu when a file is opened, before anything is converted.
 
 - **AN-1** Shown: PDF version, page count, size, and whether the file already claims PDF/A (`pdfaid` in the XMP metadata, with part and level).
 - **AN-2** Blocking: a user password (the file can't be opened without it) → "This PDF needs a password to open. Remove the password first."; a file over the size limit (PA-7). A file pdfcpu can't read gets the warning "The file structure couldn't be read completely; Ghostscript will try to repair it." and conversion stays possible; if Ghostscript fails too, the result line shows the error.
@@ -81,7 +80,7 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 ## 6. Limits and robustness
 
 - **PA-7** Input limit 200 MB *(spike)*: Ghostscript's working memory and the copies in the work folder grow with the input. Larger files are refused before conversion: "Too large: N MB, limit 200 MB."
-- **PA-8** Cancel: the job runs with a context; `POST /api/jobs/{id}/cancel` ends it, and Ghostscript stops at its next file access, within about 40 ms (TP-8). The job ends as failed with "Cancelled."; nothing is written.
+- **PA-8** Cancel: the job runs with a context; **Cancel** ends it, and Ghostscript stops at its next file access, within about 40 ms (TP-8). The job ends as failed with "Cancelled."; nothing is written.
 - **PA-9** Timeout: a conversion that runs longer than 10 minutes is stopped as in PA-8, and the error says "stopped after 10 minutes". *(spike)*
 - **PA-10** A non-zero exit code or a trap inside the WASM module ends as a failed job with "conversion failed (Ghostscript error)" plus Ghostscript's last error line, never as a crash of the exe.
 - **PA-11** Originals are never modified (as in SPEC-pdf); only folder mode may delete them (SPEC-folders FR-9), and the output then takes their name (FP-3). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
@@ -109,8 +108,8 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 
 - **PU-1** Open PDF… (or a drop) loads one file and shows the file line as CP-1, plus the line from AN-1. Without a file: "No file open."
 - **PU-2** Warnings (AN-3) are shown in a list below the file card. A blocking finding (AN-2) is shown instead, in the error colour, and disables **Convert…**.
-- **PU-3** Convert… opens the Save dialog with `<name>-pdfa.pdf` next to the original (Documents for a dropped file).
-- **PU-4** While it runs: the progress bar with "Converting…" (Ghostscript reports no reliable progress) and **Cancel**, which is visible only then (PA-8). The rest of the page is disabled (UI-6).
+- **PU-3** Convert… opens the Save dialog with `<name>-pdfa.pdf` next to the original.
+- **PU-4** While it runs, the result line shows a progress bar with "Converting…" (Ghostscript reports no reliable progress) and **Cancel** (PA-8). The rest of the page is disabled (UI-6).
 - **PU-5** Result line: `before → after · pages · duration · PDF/A-2b` and the outcome from CK-2. On failure: the error (PA-10, PA-9); after Cancel: "Cancelled. Nothing was written."
 - **PU-6** A short note under the description, dismissible with **Hide** for the rest of the session: "A newer PDF version alone doesn't make files more durable. PDF/A does, by embedding everything needed to display the file."
 - **PU-7** Shortcuts as UI-3: `Ctrl+O` open, `Ctrl+S` convert, `Esc` cancel a run.
@@ -122,17 +121,6 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 - **PPERF-2** Peak memory per conversion: noted here after SP-1. With PA-5, PA-7 and one job at a time (API-1), it is bounded.
 - **PPERF-3** Duration, `examples/annots.pdf` (6 pages), on a GitHub runner: about 3.4–4.0 s in wazero, 0.5 s in Node (V8). On the reference PC (2026-12-14, Ghostscript uninterruptible, TP-8): 1 page 0.35 s, 20 pages 8 s, 100 pages 39 s; with cancel checks 1.4 s, 38 s and 3 min 22 s. For the SP-1 set: noted here after the spike.
 
-## 9. Changes to SPEC-webui
-
-| Where | Change |
-|---|---|
-| Section 1 | Tool Archive (PDF/A) in the PDF category (experimental, section 2a). |
-| UI-2a | Registry entry `pdfa` in category PDF, after Compress, marked `experimental`. |
-| UI-3 | With `-experimental`, Archive (PDF/A) takes `Alt+4` and Rename moves to `Alt+5` (sidebar order). |
-| Section 3 | New `POST /api/pdf/analyze` with `{handle}` → `{version, pages, size, pdfa: {part, conformance} or null, blocking: [msg], warnings: [msg]}`; `422` when the file can't be analysed at all. New `POST /api/jobs/{id}/cancel` → `204` (`404` for an unknown job); for every job, a cancelled one ends as failed with "Cancelled.". `POST /api/jobs` accepts tool `pdfa` with one input (only with `-experimental`). New static `/js/features.js` (PX-2). |
-| Section 2 | Flag `-experimental` / `DESKSAFE_EXPERIMENTAL=1`. |
-| PERF-1 | Exe size grows by PPERF-1. |
-
 ## 10. Packages
 
 | Package | Role |
@@ -141,9 +129,9 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 | `internal/pdfa` | Conversion (PA-3, PA-4, PA-8 to PA-10), embedded definition file, analysis (section 4), checks (section 5) |
 | `internal/wasmrt` | Shared wazero runtime (SPEC-thirdparty section 4) |
 | `third_party/ghostscript/` | Embedded `ghostscript.wasm`, `VERSION`, `SHA256SUMS`, licence (SPEC-thirdparty TP-5) |
-| `internal/server` | Analyze endpoint, job `pdfa`, cancel for all jobs, `/js/features.js` |
+| `internal/core` (`jobs.go`) | Analysis and conversion for the page |
 | `cmd/desksafe` | Flag `-experimental`, background compile (PX-3) |
-| `web/` | Registry entry, page `pages/archive.js`, `features.js` |
+| `internal/app` (`folder.go`) | The page Archive |
 
 ## 11. Decisions
 
@@ -168,8 +156,7 @@ Runs with pdfcpu when a file is opened, before anything is converted (`POST /api
 - The fork's CI covers: reproducible build, conversion in Node and wazero, veraPDF PDF/A-2b, cancel, refusal without exception handling, benchmark, `exnref` pattern check (TP-8b).
 - Go tests (`internal/pdfa`, in CI on Linux and Windows): claim parsing, analysis of a normal and an unreadable file, conversion of `five-pages.pdf` with every CK-1 check passing and a PDF/A-2b claim, cancel mid-conversion (work folder removed, nothing written), a file that isn't a PDF ends as an error, the size message. To add with SP-1 files: every AN-3 warning, AN-2 blocking, timeout with a shortened limit.
 - Go tests (`internal/wasmrt`): reactor instantiation (libde265), broken module, stderr tail, a module with exception handling isn't run on the interpreter (TP-8a). (`third_party/...`): checksums.
-- Server tests: tool off without `-experimental`, `features.js`, analyze (known and unknown handle), job, cancel, unknown job.
-- End-to-end (Playwright, during development): open, warnings, convert, cancel, drop.
+- Page tests (`internal/app`): open, warnings, convert, cancel, drop, closing while it runs.
 - Manual check on Windows 11: converted files open in Edge, Acrobat Reader and SumatraPDF, look like the originals, and Acrobat shows the PDF/A bar.
 
 ## 13. README notes

@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | 2026-12-22: phases 0, 2, 3 and 5 done. Next: phase 1, the tests with real files, in one go: [TEST-CHECKLIST.md](TEST-CHECKLIST.md). |
-| Covers | [SPEC-audio](SPEC-audio.md) (phase 4, specified 2026-12-20), [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-webui v1 and SPEC-pdf are implemented. |
+| Status | 2026-12-24: phases 0, 2, 3, 5 and 6 done. Next: phase 1, the tests with real files, in one go: [TEST-CHECKLIST.md](TEST-CHECKLIST.md). |
+| Covers | [SPEC-audio](SPEC-audio.md) (phase 4, specified 2026-12-20), [SPEC-pdfa](SPEC-pdfa.md), [SPEC-images](SPEC-images.md), [SPEC-thirdparty](SPEC-thirdparty.md), [SPEC-folders](SPEC-folders.md), [SPEC-preview](SPEC-preview.md). SPEC-gui and SPEC-pdf are implemented. |
 
 ## State of the specs (2026-12-10)
 
@@ -75,8 +75,8 @@ in the specs below. Comments and tests still name its IDs.
 
 | IDs | What | Now in |
 |---|---|---|
-| PE-1 to PE-8 | Edit pages keeps the document and leaves nothing of deleted pages; rotate, save selection | SPEC-pdf "Page editing", SPEC-webui 6.2 |
-| UX-1, UX-2 | Undo and redo; no changes lost | SPEC-webui UI-10a, UI-10b |
+| PE-1 to PE-8 | Edit pages keeps the document and leaves nothing of deleted pages; rotate, save selection | SPEC-pdf "Page editing", SPEC-gui 6.2 |
+| UX-1, UX-2 | Undo and redo; no changes lost | SPEC-gui UI-10a, UI-10b |
 | UX-3 | Drop on the start page | DB-4 |
 | UX-4 | Open, Use in… | UI-5a |
 | UX-5 | Options remembered | AR-9 |
@@ -91,14 +91,27 @@ in the specs below. Comments and tests still name its IDs.
 | AC-6 | `govulncheck`, fuzzing, browser tests in CI | section 9 |
 | AC-7 | Licence texts of the Go modules in a release | THIRD_PARTY_LICENSES |
 
+(API, UP and section 9 of SPEC-gui ended with phase 6.)
+
 Decided: remove the structure tree when pages are deleted instead of pruning it
 (SPEC-pdf PE-2); no faster drawing of very long lists, as 1.6 s for 20,000 rows
 is enough.
 
 Open:
 
-- **AC-5** The Windows code shared with TidySafe and RestoreSafe (`internal/launch`,
-  the COM dialogs, the palette) is copied. A drift check that compares the copies
-  belongs in the repository repo-tools. New since the last copy: `launch.Window`,
-  `pickWindow` skipping branded windows, the dialogs' owner.
+- **AC-5** The Windows code shared with TidySafe and RestoreSafe (`internal/gui/win32`,
+  `internal/gui/widget`, the COM dialogs, the palette) is copied. A drift check that
+  compares the copies belongs in the repository repo-tools.
 - **AC-8** The repository is the source of the specs; the Claude project gets copies.
+
+## Phase 6: native window (SPEC-gui) – done 2026-12-24
+
+A Win32 window replaces the web interface in Chrome (SPEC-gui decision 14), before
+the tests with real files, so that they are done once. Phases 0 to 5 above describe
+what was built then; where they name `internal/launch`, `internal/server`, `web/`,
+an API or Playwright, those parts are gone.
+
+1. ✅ `internal/gui`: window, layout, controls, tiles, pictures; from TidySafe's `internal/pcgui`.
+2. ✅ `internal/core`: the tools' logic without HTTP. `internal/rename/regex`: Rename's expressions in Go.
+3. ✅ `internal/app`: all pages as a model, tested without a window; layout tests of the real pages.
+4. ✅ Server, launcher, web pages, WebAssembly viewer and npm removed.
