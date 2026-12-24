@@ -26,6 +26,7 @@ type editTags struct {
 	name   string                // of a new field
 	nameOK bool
 
+	reads     int  // counts how often tags were read, so that only the last reading of a file counts
 	numbering bool // Number tracks is open (ED-5)
 	first     string
 	total     bool
@@ -55,10 +56,13 @@ func newEditTags(c common) page {
 func (p *editTags) load() {
 	p.arrange()
 	p.close()
+	p.reads++
+	mine := p.reads
 	var files []*track
 	var paths []string
 	for _, f := range p.files {
 		if f.Error == "" && f.tags == nil {
+			f.asked = mine
 			files, paths = append(files, f), append(paths, f.Path)
 		}
 	}
@@ -79,6 +83,9 @@ func (p *editTags) load() {
 			p.fail("The tags couldn't be read.", err)
 		}
 		for i, f := range files {
+			if f.asked != mine { // read again since then, after a save or with other options
+				continue
+			}
 			if f.tags = tags[i]; f.tags != nil && f.tags.Error != "" {
 				f.row = &core.AudioRow{Error: f.tags.Error}
 			}
@@ -110,8 +117,6 @@ func (p *editTags) unsaved() string {
 		return count(n) + " files in Edit tags have unsaved changes."
 	}
 }
-
-// --- values ------------------------------------------------------------------------------------------
 
 // --- the list ---------------------------------------------------------------------------------------------
 

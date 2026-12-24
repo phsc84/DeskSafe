@@ -17,10 +17,11 @@ import (
 // track is a file on an audio page.
 type track struct {
 	*core.Audio
-	pos  int            // in the list
-	row  *core.AudioRow // of the last preview or run
-	tags *core.Tags     // on Edit tags, nil until they are read
-	edit *tagEdit       // on Edit tags, what isn't saved yet
+	pos   int            // in the list
+	row   *core.AudioRow // of the last preview or run
+	tags  *core.Tags     // on Edit tags, nil until they are read
+	edit  *tagEdit       // on Edit tags, what isn't saved yet
+	asked int            // on Edit tags, the last reading of its tags
 }
 
 // audioPage is what the audio pages share (SPEC-audio 5.0): the list, Only problems, the Tag options, runs
@@ -319,7 +320,3 @@ func (f *track) tagsCell() view.Cell {
 	}
 	return view.Cell{Text: t}
 }
-
-// --- Clean up tags (5.1) --------------------------------------------------------------------------
-
-// --- ReplayGain (5.2) --------------------------------------------------------------------------------

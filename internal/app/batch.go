@@ -119,9 +119,13 @@ func (p *batchPage) forgetResults() {
 }
 
 func (p *batchPage) remove(files []*entry) {
+	stay := map[*entry]bool{}
+	for _, f := range files {
+		stay[f] = true
+	}
 	var ids []string
 	for _, f := range p.files {
-		if !slices.Contains(files, f) {
+		if !stay[f] {
 			ids = append(ids, f.file().ID)
 		}
 	}
@@ -354,7 +358,3 @@ func cancelledText(kept int, unit string) string {
 	}
 	return "Cancelled. " + count(kept) + " finished " + unit + "s were kept."
 }
-
-// --- Compress for PDFs (6.3) -----------------------------------------------------------------------
-
-// --- the pages for pictures (SPEC-images section 5) ------------------------------------------------

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phsc84/desksafe/internal/audio"
 	"github.com/phsc84/desksafe/internal/core"
 	"github.com/phsc84/desksafe/internal/rename"
 )
@@ -59,8 +60,12 @@ func TestLargeLists(t *testing.T) {
 			p = &x.audioPage
 		}
 		for i := range n {
+			var tags core.Tags
+			for _, name := range []string{"TITLE", "ARTIST", "ALBUM", "TRACKNUMBER", "ENCODER", "MOOD"} {
+				tags.Fields = append(tags.Fields, audio.FieldEdit{Name: name, Values: []string{fmt.Sprint(name, i)}})
+			}
 			p.files = append(p.files, &track{Audio: &core.Audio{File: core.File{Path: filepath.Join(dir, fmt.Sprintf("%d.mp3", i)), Size: 5 << 20}, Format: "MP3"},
-				tags: &core.Tags{}, row: &core.AudioRow{Done: true}})
+				tags: &tags, row: &core.AudioRow{Done: true}})
 		}
 		w.a.open(id)
 		p.arrange()
@@ -69,6 +74,36 @@ func TestLargeLists(t *testing.T) {
 		for i := range all {
 			all[i] = i
 		}
-		within(t, id+" with all selected", time.Second, func() { p.sel = all; w.screen(); p.arrange() })
+		within(t, id+" with all selected", time.Second, func() {
+			if x, ok := w.a.pages[id].(*editTags); ok {
+				x.close() // so that every run opens the panel
+			}
+			p.sel = all
+			w.screen()
+			p.arrange()
+		})
+	}
+}
+
+// TestLateTags: a slow reading of the tags doesn't replace a later one (ED-7).
+func TestLateTags(t *testing.T) {
+	w := start(t)
+	path := w.put("a.mp3", messy())
+	w.a.open("tags")
+	w.drop(path)
+	p := w.a.pages["tags"].(*editTags)
+	w.until("the tags", func() bool { return len(p.files) == 1 && p.files[0].tags != nil })
+	w.settle()
+	f := p.files[0]
+	f.tags = nil
+	p.load()
+	late := <-w.posts
+	f.tags = nil // as after a save
+	p.load()
+	(<-w.posts)()
+	now := f.tags
+	late()
+	if now == nil || f.tags != now {
+		t.Error("the older reading has replaced the newer one")
 	}
 }
