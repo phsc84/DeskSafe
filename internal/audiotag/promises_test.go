@@ -167,3 +167,16 @@ func TestTextsOfKeptFrames(t *testing.T) {
 		}
 	}
 }
+
+// TestTagSaysTooLarge: a tag whose size reaches into the music isn't written: the music in it would go (SF-44).
+func TestTagSaysTooLarge(t *testing.T) {
+	title := at.ID3Frame(3, "TIT2", 0, at.Text(0, "Title"))
+	for name, front := range map[string][]byte{"behind the frames": nil, "behind padding": make([]byte, 100)} {
+		tag := at.ID3Tag(3, 0, 0, title, front)
+		copy(tag[6:], appendSyncsafe(nil, len(tag)-10+2000))
+		_, err := Read(bytes.NewReader(cat(tag, at.MP3Audio(20))), int64(len(tag)+len(at.MP3Audio(20))))
+		if !errors.Is(err, ErrDamaged) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

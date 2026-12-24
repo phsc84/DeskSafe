@@ -39,8 +39,12 @@ func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []st
 		return nil, err
 	}
 	n := pc.PageCount
+	layers, unknown := layersOf(pc)
 	if err = write(ctx, pc, out, pages); err == nil || ctx.Err() != nil {
 		return nil, err
+	}
+	if layers != nil || unknown != nil { // a copy has no list of them and would show the hidden ones (SF-43)
+		return nil, fmt.Errorf("the pages of this document can't be changed (%w), and a copy would show its hidden layers", err)
 	}
 	log.Printf("pages are copied, the document can't be changed: %v", err)
 	return copyPages(ctx, in, out, n, pages)

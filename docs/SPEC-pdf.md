@@ -28,7 +28,13 @@ asks for it (`optimize`).
 
 - `Merge(inputs, out, optimize)` – ≥ 2 inputs, order preserved; with
   `optimize` also the lossless optimizing of Compress step 3 (SPEC-gui MG-7).
-  Destinations with the number of a page are handled as in PE-1 (SF-40).
+  Each file is listed in the bookmarks with its name, its own bookmarks below.
+  Everything keeps leading to the pages of its own file: numbers of pages are
+  handled as in PE-1 (SF-40), and named destinations of the old kind (`Dests` in
+  the catalog) are replaced by the place they stand for, as two files can have the
+  same name (SF-42). Attachments with the same name all stay (SF-48). The lists of
+  layers (`OCProperties`) are joined so that each layer is shown or hidden as in
+  its own file (SF-43).
 - `Rearrange(in, out, pages)` – exactly the given pages (`{page, rotate}`) in
   the given order; each at most once, at least one. Covers sorting, deleting,
   turning and extracting. Section "Page editing".
@@ -77,7 +83,8 @@ asks for it (`optimize`).
 - **PE-4** When a document can't be changed this way, all its pages are copied
   into a new one (`pdfcpu` Collect), which is changed then, so that PE-2 holds
   there, too; the result names what the file lacks. If that fails as well, there
-  is no new file but an error.
+  is no new file but an error; nor when the document has layers, as the copy would
+  show the hidden ones (SF-43).
 - **PE-5** `PageLabels` go when the order or number of pages changes. pdfcpu writes
   no metadata stream (XMP) in any case.
 

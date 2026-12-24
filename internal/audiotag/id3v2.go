@@ -189,6 +189,9 @@ func parseFrames(t *Tag, body []byte, off int, tagUnsync bool) (int, error) {
 		id := body[off : off+idLen]
 		if !validFrameID(id) {
 			if !onlyZeros(body[off:]) { // no padding
+				if hasMPEG(body[off:]) { // and what goes then would be music (SF-44)
+					return 0, damaged("the ID3v2 tag says it is larger than it is")
+				}
 				t.warnf("damaged ID3v2 frame after %d bytes; the rest was ignored and goes when the file is written", off)
 			}
 			break

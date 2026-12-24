@@ -17,14 +17,15 @@
 | RF-40 | Third full review, after the fixes | Developer | done 2026-12-24: 4 serious, SF-14 to SF-17 |
 | RF-41 | Fourth full review, after the fixes | Developer | done 2026-12-24: 9 serious, SF-18 to SF-30 |
 | RF-42 | Fifth full review, after the fixes | Developer | done 2026-12-24: 8 serious, SF-31 to SF-41 |
-| RF-43 | Sixth full review. Questions: are the fixes of SF-31 to SF-41 right themselves; what does a file say about itself that the code believes without looking (sizes, numbers, flags, types); and what does a write or a deletion take away that no row names? | Developer | open |
+| RF-43 | Sixth full review. Questions: are the fixes of SF-31 to SF-41 right themselves; what does a file say about itself that the code believes without looking (sizes, numbers, flags, types); and what does a write or a deletion take away that no row names? | Developer | done 2026-12-24: 7 serious, SF-42 to SF-49 |
+| RF-44 | Seventh full review. Questions: are the fixes of SF-42 to SF-49 right themselves; what do the libraries (pdfcpu, Ghostscript, the picture decoders) leave out or change without an error; and what happens when two inputs have the same name, number or key? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-42, RF-44.
+Next free IDs: SF-50, RF-45.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -71,6 +72,14 @@ Next free IDs: SF-42, RF-44.
 | SF-39 | Serious, very rare | *Remove location* left a location that the EXIF data lists elsewhere than in its first IFD, and some names for it in XMP. | It goes, too (IM-7d). | Done |
 | SF-40 | Serious, rare | Links and bookmarks that name their page by its number instead of a reference led to another page after sorting, deleting or merging, and the bookmarks of deleted pages stayed. | The numbers become references first (PE-1). | Done |
 | SF-41 | Low | Entries of websites, passkeys and extra fields of a Proton Pass export in a form that DeskSafe doesn't know were left out (as SF-7). | They are shown (PC-1). | Done |
+| SF-42 | Serious, rare | Merging files whose bookmarks or links lead to named places of the old kind (PDF 1.1, as Ghostscript writes them): when two files have the same name, those of the first led to a page of the other. | The names become places before merging (SPEC-pdf, Merge). | Done |
+| SF-43 | Serious, rare | Merging kept only the list of layers of the first file, and copying the pages of a PDF that can't be changed kept none. What was hidden in another file was visible in the new one. | The lists are joined, and each layer keeps its state; where that isn't possible, there is no new file (PE-4). | Done |
+| SF-44 | Serious, very rare | An ID3v2 tag that says it is larger than it is reaches into the music; a write removed that part of it. | The file counts as damaged and stays (AT-5). | Done |
+| SF-45 | Serious, rare | ReplayGain and Edit tags wrote an ID3v2.2 tag as v2.4, which lacks some of its frames (volume, time), without naming them. | It becomes v2.3, which has them (RG-6a). | Done |
+| SF-46 | Serious, rare | A folder run deleted originals with data that the output lacks: temperatures of thermal photos, the proof of where a picture comes from (C2PA), paths of Photoshop, unknown parts of a WebP, data behind the end of a picture. | The original stays, and the rows of the picture tools name it (FC-5). | Done |
+| SF-47 | Serious | Converting to PDF/A leaves out notes and links that aren't marked for printing, as those of LaTeX, films, and links that start programs; nothing named them, and a folder run deleted the original. The tags for screen readers go, too. | The analysis names them; the original stays, except for the tags (AN-3, FP-5). | Done |
+| SF-48 | Serious | When files that are merged have attachments of the same name, only the first stayed, as with two electronic invoices (`factur-x.xml`). | All stay (SPEC-pdf, Merge). | Done |
+| SF-49 | Low | Since SF-40, a merged file with numbers of pages in its links stood in the bookmarks as "2.pdf" instead of by its name. The row of a FLAC with a comment without a name didn't say that a write removes it. | Its own name; the row says it. | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -84,7 +93,7 @@ Next free IDs: SF-42, RF-44.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41) and 8 (RF-42), all fixed; RF-43 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42) and 7 (RF-43), all fixed; RF-44 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.

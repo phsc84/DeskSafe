@@ -4,9 +4,7 @@ package pdf
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/filter"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
@@ -77,25 +75,4 @@ func pageSizes(ctx context.Context, pc *model.Context) ([]Size, error) {
 		}
 	}
 	return sizes, nil
-}
-
-// Merge concatenates inputs (in the given order) into out. With optimize,
-// the result is also optimized losslessly, as Compress does at Lossless.
-func Merge(ctx context.Context, inputs []string, out string, optimize bool) error {
-	if len(inputs) < 2 {
-		return fmt.Errorf("merge needs at least two input files")
-	}
-	conf := plainConf()
-	if optimize {
-		conf = Config()
-	}
-	dir, remove, err := mergeDir()
-	if err != nil {
-		return err
-	}
-	defer remove()
-	if inputs, err = withPageRefs(ctx, inputs, dir); err != nil {
-		return err
-	}
-	return api.MergeCreateFile(ctx, inputs, out, false, conf)
 }

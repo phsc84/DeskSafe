@@ -17,6 +17,9 @@ func losses(format string, b []byte) []string {
 	if hasVideo(b) {
 		lost = append(lost, "the video in the picture is not kept")
 	}
+	if len(lost) == 0 && hasMore(format, b) { // else what is there has been named
+		lost = append(lost, noOther)
+	}
 	switch format {
 	case BMP:
 		// The kind of colour space in a header of version 5: a profile in the file, or the name of one.
@@ -24,7 +27,7 @@ func losses(format string, b []byte) []string {
 			lost = append(lost, noProfile)
 		}
 	case GIF:
-		frames, texts := gifContent(b)
+		frames, texts, _ := gifContent(b)
 		if frames > 1 {
 			lost = append(lost, "only the first frame of the animation is converted")
 		}
@@ -129,10 +132,11 @@ func tiffHasMore(b []byte) bool {
 	return ok && second != 0
 }
 
-// gifContent counts a GIF's pictures without decoding them, and tells whether it has a comment or XMP.
-func gifContent(b []byte) (frames int, texts bool) {
+// gifContent counts a GIF's pictures without decoding them, and tells whether it has a comment or XMP, and where
+// it ends (0 if damaged).
+func gifContent(b []byte) (frames int, texts bool, end int) {
 	if len(b) < 13 {
-		return 0, false
+		return 0, false, 0
 	}
 	table := func(flags byte) int { // size of a colour table
 		if flags&0x80 == 0 {
@@ -155,16 +159,18 @@ func gifContent(b []byte) (frames int, texts bool) {
 			blocks()
 		case 0x2C: // picture
 			if pos+10 > len(b) || binary.LittleEndian.Uint16(b[pos+5:]) == 0 {
-				return frames, texts
+				return frames, texts, 0
 			}
 			frames++
 			pos += 10 + table(b[pos+9]) + 1 // descriptor, colour table, LZW code size
 			blocks()
-		default: // trailer or damaged
-			return frames, texts
+		case 0x3B:
+			return frames, texts, pos + 1
+		default: // damaged
+			return frames, texts, 0
 		}
 	}
-	return frames, texts
+	return frames, texts, 0
 }
 
 // pngKnown are the chunks that a new file has itself, that say how to show the picture, or that others name.
@@ -179,19 +185,9 @@ var pngKnown = map[string]bool{
 // jpegOthers reports whether data, a segment with the list of all pictures in a JPEG (CIPA DC-007, "MPF"), names
 // others than the first and smaller versions of it: for the other eye, another angle, a panorama, an HDR map.
 func jpegOthers(data []byte) bool {
-	list, ok := bytes.CutPrefix(data, []byte("MPF\x00"))
-	t, err := parseTIFF(list)
-	if !ok || err != nil {
-		return false
-	}
-	const tagEntries = 0xB002
-	es, _, _ := t.ifd(t.ifd0())
-	e, _ := find(es, tagEntries)
-	at, _ := t.u32(e.at + 8)
-	for i := range min(int64(e.count)/16, 256) { // of 16 bytes: attributes, size, position, others that belong to it
-		attributes, there := t.u32(int(int64(at) + 16*i))
-		const primary, smaller = 0x030000, 0x01
-		if kind := attributes & 0xFFFFFF; there && i > 0 && kind != primary && kind>>16 != smaller {
+	const primary = 0x030000
+	for i, p := range listedPictures(data) {
+		if i > 0 && p.attributes&0xFFFFFF != primary && !p.smaller() {
 			return true
 		}
 	}
@@ -246,6 +242,8 @@ func unkeptSegment(marker byte, data []byte) string {
 		return "JPEG comment not kept"
 	case marker == 0xED && bytes.Contains(data, []byte("8BIM\x04\x04")):
 		return "IPTC data not kept"
+	case marker == 0xED && hasPath(data):
+		return "path of Photoshop not kept"
 	case marker == 0xE1 && bytes.HasPrefix(data, []byte("http://ns.adobe.com/xmp/extension/\x00")):
 		return "extended XMP not kept"
 	case marker == 0xE2 && jpegOthers(data):

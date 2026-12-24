@@ -66,6 +66,8 @@ Runs with pdfcpu when a file is opened, before anything is converted.
   | Form fields | "Form fields keep their current content but may no longer be editable." |
   | Digital signatures | "Digital signatures are lost: the converted file is a new, unsigned document." |
   | Fonts not embedded | "k fonts are not embedded; similar fonts are substituted, so text may look different." |
+  | Annotations without the mark for printing (also links), sounds, films and other media; links and bookmarks that start programs or the like (SF-47) | "Notes, links and media that aren't printed, and links that start programs, are removed (PDF/A doesn't allow them)." |
+  | Structure tree | "The structure for screen readers is removed." |
   | CMYK or spot colours (`DeviceCMYK`, `Separation`, `DeviceN` in any object) | "Print colours are converted to RGB." |
   | Already PDF/A | "Already marked as PDF/A-xx. Converting again is possible but usually not needed." |
 

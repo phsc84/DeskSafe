@@ -3,10 +3,7 @@ package pdf
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
@@ -97,58 +94,18 @@ func numbersToPages(found []types.Array, pages []types.IndirectRef) {
 	}
 }
 
-// withPageRefs returns inputs for merging: in place of each but the first that has destinations with numbers of
-// pages, a copy in dir with references.
-func withPageRefs(ctx context.Context, inputs []string, dir string) ([]string, error) {
-	out := append([]string(nil), inputs...)
-	for i, in := range inputs {
-		if i == 0 { // its pages keep their numbers
-			continue
-		}
-		pc, err := api.ReadContextFile(ctx, in)
-		if err != nil {
-			return nil, err
-		}
-		if found, err := findPageNumbers(ctx, pc); err != nil {
-			return nil, err
-		} else if len(found) == 0 {
-			continue
-		}
-		out[i] = filepath.Join(dir, fmt.Sprintf("%d.pdf", i))
-		if err := writePageRefs(ctx, pc, out[i]); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-// writePageRefs writes the document pc to out, with references in place of numbers of pages.
-func writePageRefs(ctx context.Context, pc *model.Context, out string) error {
-	pc.Configuration = plainConf()
-	if err := api.ValidateContext(ctx, pc); err != nil { // also loads what WriteContext needs
-		return err
-	}
-	found, err := findPageNumbers(ctx, pc)
-	if err != nil {
-		return err
-	}
-	var pages []types.IndirectRef
+// pageRefs are the references to the pages of the document.
+func pageRefs(ctx context.Context, pc *model.Context) ([]types.IndirectRef, error) {
+	refs := make([]types.IndirectRef, 0, pc.PageCount)
 	for nr := 1; nr <= pc.PageCount; nr++ {
 		_, ref, _, err := pc.PageDict(ctx, nr, false)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if ref == nil {
-			return fmt.Errorf("page %d is missing", nr)
+			return nil, fmt.Errorf("page %d is missing", nr)
 		}
-		pages = append(pages, *ref)
+		refs = append(refs, *ref)
 	}
-	numbersToPages(found, pages)
-	return api.WriteContextFile(ctx, pc, out)
-}
-
-// mergeDir is a folder for withPageRefs; its name makes core remove it if DeskSafe crashes.
-func mergeDir() (dir string, remove func(), err error) {
-	dir, err = os.MkdirTemp("", "desksafe-merge-")
-	return dir, func() { os.RemoveAll(dir) }, err
+	return refs, nil
 }

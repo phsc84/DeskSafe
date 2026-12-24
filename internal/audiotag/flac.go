@@ -117,7 +117,7 @@ func parseVorbis(f *File, all *Metadata, b []byte) error {
 		}
 		name, value, ok := bytes.Cut(e, []byte("="))
 		if !ok || len(name) == 0 {
-			f.warn("Vorbis comment without a name was ignored")
+			f.warn("Vorbis comment without a name was ignored and goes when the file is written")
 			continue
 		}
 		if !utf8.Valid(value) {

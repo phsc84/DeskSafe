@@ -150,7 +150,7 @@ func TestLosses(t *testing.T) {
 			t.Errorf("%s: %q", name, got)
 		}
 	}
-	count := func(b []byte) int { n, _ := gifContent(b); return n }
+	count := func(b []byte) int { n, _, _ := gifContent(b); return n }
 	if count(one[:12]) != 0 || count(one[:len(one)-20]) > 1 {
 		t.Error("frames of a GIF that ends early")
 	}

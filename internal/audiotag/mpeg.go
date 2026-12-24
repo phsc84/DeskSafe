@@ -55,6 +55,25 @@ func frameLen(h []byte) int {
 	}
 }
 
+// hasMPEG reports whether b holds MPEG audio: a valid header with two more, each where the one before says.
+func hasMPEG(b []byte) bool {
+	for i := range b {
+		next := i
+		for range 2 {
+			n := frameLen(b[next:])
+			if n == 0 || next+n > len(b) {
+				next = len(b)
+				break
+			}
+			next += n
+		}
+		if frameLen(b[next:]) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // findMPEG reports whether an MPEG audio stream starts within the first
 // 128 KB of [start, end): a valid header whose next frame also has a valid
 // header (or that ends exactly at end).

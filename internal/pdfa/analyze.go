@@ -51,6 +51,9 @@ type facts struct {
 	form          bool
 	signed        bool
 	unembedded    int
+	unprinted     int  // notes and links that PDF/A doesn't allow, as they aren't printed, and media
+	actions       bool // such as starting a program
+	tagged        bool
 	printColours  bool
 	objectStreams bool
 	outputIntent  bool
@@ -108,6 +111,13 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 		*w = append(*w, fmt.Sprintf("%d %s not embedded; similar fonts are substituted, so text may look different.", f.unembedded, font))
 		a.Losses = append(a.Losses, "fonts are not embedded")
 	}
+	if f.unprinted > 0 || f.actions { // Ghostscript leaves them out without a word (SF-47)
+		*w = append(*w, "Notes, links and media that aren't printed, and links that start programs, are removed (PDF/A doesn't allow them).")
+		a.Losses = append(a.Losses, "notes, links or media are removed")
+	}
+	if f.tagged {
+		*w = append(*w, "The structure for screen readers is removed.")
+	}
 	if f.printColours {
 		*w = append(*w, "Print colours are converted to RGB.")
 	}
@@ -160,21 +170,28 @@ func read(ctx context.Context, path string) (*facts, error) {
 	}
 	if root := pc.XRefTable.RootDict; root != nil {
 		_, f.outputIntent = root["OutputIntents"]
+		if d, err := pc.DereferenceDict(root["StructTreeRoot"]); err == nil && d["K"] != nil {
+			f.tagged = true
+		}
 	}
 	for _, e := range pc.XRefTable.Table {
 		if e == nil || e.Free || e.Object == nil {
 			continue
 		}
 		walk(e.Object, f, 0)
-		if sd, ok := e.Object.(types.StreamDict); ok {
-			if t := sd.Dict.Type(); t != nil && *t == "Metadata" && f.claim == nil {
-				if err := sd.DecodeWithLimit(maxMetadata); err == nil {
-					f.claim = parseClaim(sd.Content)
-				}
-			}
+		if sd, ok := e.Object.(types.StreamDict); ok && f.claim == nil {
+			f.claim = claimIn(&sd)
 		}
 	}
 	return f, nil
+}
+
+// claimIn returns what a stream says about PDF/A, nil when it isn't metadata.
+func claimIn(sd *types.StreamDict) *Claim {
+	if t := sd.Dict.Type(); t == nil || *t != "Metadata" || sd.DecodeWithLimit(maxMetadata) != nil {
+		return nil
+	}
+	return parseClaim(sd.Content)
 }
 
 // walk looks through one object for scripts, embedded files and print
@@ -216,9 +233,39 @@ func walkDict(d types.Dict, f *facts, depth int) {
 	if _, ok := d["EF"]; ok {
 		f.attachments = true
 	}
+	if s, ok := d["S"].(types.Name); ok && forbiddenActions[s] {
+		f.actions = true
+	}
+	if unprinted(d) {
+		f.unprinted++
+	}
 	for _, x := range d {
 		walk(x, f, depth+1)
 	}
+}
+
+// forbiddenActions are those that PDF/A-2 doesn't allow, except scripts. Ghostscript drops the whole link or
+// bookmark that has one.
+var forbiddenActions = map[types.Name]bool{"Launch": true, "Sound": true, "Movie": true, "ResetForm": true, "ImportData": true,
+	"Hide": true, "SetOCGState": true, "Rendition": true, "Trans": true, "GoTo3DView": true}
+
+// unprinted reports whether d is an annotation that Ghostscript leaves out, as PDF/A-2 doesn't allow it: a sound
+// or a film, or one that isn't to be printed, as the links of some programs. Its window (Popup) says what it says
+// itself, and form fields are named anyway.
+func unprinted(d types.Dict) bool {
+	kind := d.Subtype()
+	if kind == nil || d["Rect"] == nil {
+		return false
+	}
+	switch *kind {
+	case "Popup", "Widget", "PrinterMark", "TrapNet":
+		return false
+	case "Sound", "Movie", "Screen", "3D", "RichMedia":
+		return true
+	}
+	const printed = 4
+	flags := d.IntEntry("F")
+	return flags == nil || *flags&printed == 0
 }
 
 var (
