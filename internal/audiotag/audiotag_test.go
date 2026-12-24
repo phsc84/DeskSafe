@@ -477,3 +477,45 @@ func TestMatches(t *testing.T) {
 		t.Error("changed title matches")
 	}
 }
+
+// flaky fails once, at its nth read.
+type flaky struct {
+	*bytes.Reader
+	n int
+}
+
+var errRead = errors.New("the network is gone")
+
+func (f *flaky) ReadAt(b []byte, off int64) (int, error) {
+	if f.n--; f.n == 0 {
+		return min(5, len(b)/2), errRead
+	}
+	return f.Reader.ReadAt(b, off)
+}
+
+// TestReadError: a read that fails is an error, never a file without that tag (AT-5).
+func TestReadError(t *testing.T) {
+	id3 := at.ID3Tag(3, 0, 64, at.ID3Frame(3, "TIT2", 0, at.Text(0, "Title")))
+	mp3 := cat(id3, at.MP3Audio(10), []byte("LYRICSBEGINabcLYRICSEND"), encodeAPE(sample()), at.ID3v1("T", "", "", "", "", 0, 255))
+	flac := at.FLAC(at.FLACAudio(300), at.Block{Type: BlockVorbis, Data: at.Vorbis("x", "TITLE=T")})
+	for name, b := range map[string][]byte{"mp3": mp3, "flac": flac} {
+		n := 1
+		for ; ; n++ {
+			f := &flaky{bytes.NewReader(b), n}
+			if _, err := Read(f, int64(len(b))); f.n > 0 {
+				if err != nil {
+					t.Errorf("%s: %v", name, err)
+				}
+				break
+			} else if !errors.Is(err, errRead) {
+				t.Errorf("%s: the failed read %d gives %v", name, n, err)
+			}
+		}
+		if n < 5 {
+			t.Errorf("%s: only %d reads", name, n)
+		}
+	}
+	if _, err := Read(bytes.NewReader(mp3[:len(mp3)-50]), int64(len(mp3))); !errors.Is(err, ErrDamaged) {
+		t.Errorf("a file that has become shorter: %v", err)
+	}
+}

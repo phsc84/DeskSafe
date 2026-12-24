@@ -316,6 +316,7 @@ type reader struct {
 	r    io.ReaderAt
 	size int64
 	used int64 // metadata bytes read so far, against maxMeta
+	err  error // the first failure to read; what was parsed after it is worthless
 }
 
 func (rd *reader) read(off, n int64) ([]byte, error) {
@@ -327,27 +328,45 @@ func (rd *reader) read(off, n int64) ([]byte, error) {
 		return nil, ErrTooLarge
 	}
 	b := make([]byte, n)
-	if _, err := rd.r.ReadAt(b, off); err != nil && !(errors.Is(err, io.EOF) && n > 0) {
-		return nil, err
+	if rd.fill(b, off) < len(b) {
+		return nil, rd.err
 	}
 	return b, nil
 }
 
 // peek reads up to n bytes at off without counting them as metadata; it
-// returns fewer bytes near the end of the file and nil outside it.
+// returns fewer bytes near the end of the file and nil outside it, or when
+// reading fails: then Read ends with that error.
 func (rd *reader) peek(off, n int64) []byte {
 	if off < 0 || off >= rd.size {
 		return nil
 	}
 	n = min(n, rd.size-off)
 	b := make([]byte, n)
-	k, _ := rd.r.ReadAt(b, off)
-	return b[:k]
+	if rd.fill(b, off) < len(b) {
+		return nil
+	}
+	return b
+}
+
+// fill reads all of b, which lies within the file, and keeps an error.
+func (rd *reader) fill(b []byte, off int64) int {
+	n, err := rd.r.ReadAt(b, off)
+	if n < len(b) && rd.err == nil {
+		if rd.err = err; err == nil || errors.Is(err, io.EOF) {
+			rd.err = damaged("the file has become shorter")
+		}
+	}
+	return n
 }
 
 // Read parses the tags of the file r of the given size.
 func Read(r io.ReaderAt, size int64) (*File, error) {
-	f, err := read(r, size)
+	rd := &reader{r: r, size: size}
+	f, err := read(rd)
+	if rd.err != nil { // no tag found where none could be read says nothing
+		return nil, rd.err
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -359,9 +378,8 @@ func Read(r io.ReaderAt, size int64) (*File, error) {
 	return f, nil
 }
 
-func read(r io.ReaderAt, size int64) (*File, error) {
-	rd := &reader{r: r, size: size}
-	f := &File{Size: size}
+func read(rd *reader) (*File, error) {
+	f := &File{Size: rd.size}
 
 	// Leading ID3v2 tags (AT-1), also before fLaC (AT-3).
 	pos := int64(0)
