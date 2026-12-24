@@ -27,7 +27,7 @@
     {"name": "internal/heif/parse.go file.image", "measure": "lines", "value": 136, "reason": "One list or sequence (SPEC-refactoring section 6)"},
     {"name": "internal/gui/widget/tiles.go TileView.message", "measure": "complexity", "value": 61, "reason": "One list or sequence (SPEC-refactoring section 6)"},
     {"name": "internal/gui/widget/tiles.go TileView.message", "measure": "lines", "value": 141, "reason": "One list or sequence (SPEC-refactoring section 6)"},
-    {"name": "internal/gui/widget/tiles.go TileView.paintTile", "measure": "complexity", "value": 27, "reason": "One list or sequence (SPEC-refactoring section 6)"},
+    {"name": "internal/gui/widget/tiles_paint.go TileView.paintTile", "measure": "complexity", "value": 27, "reason": "One list or sequence (SPEC-refactoring section 6)"},
     {"name": "internal/rename/names.go Plan", "measure": "complexity", "value": 35, "reason": "One list or sequence (SPEC-refactoring section 6)"}
   ]
 }
