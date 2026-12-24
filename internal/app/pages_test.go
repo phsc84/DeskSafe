@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -500,9 +501,9 @@ func TestFolderRun(t *testing.T) { // SPEC-folders
 	w.png("in/a.png", 8, 6)
 	w.png("in/sub/b.png", 8, 6)
 	w.put("in/bad.png", []byte("no"))
-	recycled := 0
+	var recycled atomic.Int32 // the files are converted side by side
 	w.a.core.Originals = func() (folderrun.Originals, func()) {
-		return folderrun.Originals{Recycle: func(p string) error { recycled++; return os.Remove(p) }, NoBin: func(string) (string, bool) { return "", false }}, func() {}
+		return folderrun.Originals{Recycle: func(p string) error { recycled.Add(1); return os.Remove(p) }, NoBin: func(string) (string, bool) { return "", false }}, func() {}
 	}
 	w.a.open("convert")
 	w.drop(in) // DND-1: a folder switches to folder mode
@@ -535,8 +536,8 @@ func TestFolderRun(t *testing.T) { // SPEC-folders
 		t.Error(s.Busy, s.Title, s.Caption)
 	}
 	w.settle()
-	if s := w.screen(); s.Title != "Done with problems" || recycled != 2 {
-		t.Error(s.Title, recycled)
+	if s := w.screen(); s.Title != "Done with problems" || recycled.Load() != 2 {
+		t.Error(s.Title, recycled.Load())
 	}
 	l := w.table("problems")
 	if l.Count != 1 || l.Row(0).Cells[0].Text != "Failed" || l.Row(0).Cells[1].Text != "bad.png" {
