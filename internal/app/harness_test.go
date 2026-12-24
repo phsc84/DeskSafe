@@ -151,7 +151,7 @@ func (w *window) settle() {
 	w.t.Helper()
 	w.until("the end of the work", func() bool {
 		f := w.a.page().shared().foot
-		return w.a.job == nil && !w.a.modal && (f == nil || !f.Running) && len(w.posts) == 0
+		return w.a.job == nil && w.a.besides == 0 && !w.a.modal && (f == nil || !f.Running) && len(w.posts) == 0
 	})
 }
 
@@ -193,7 +193,6 @@ func (w *window) press(key string) {
 func (w *window) drop(paths ...string) {
 	w.t.Helper()
 	w.screen().Drop(paths)
-	w.step()
 	w.settle()
 }
 
