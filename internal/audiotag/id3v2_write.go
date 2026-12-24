@@ -7,20 +7,35 @@ import (
 	"strings"
 )
 
-// id3Target is one frame group a write produces: the key used to find an
-// unchanged group in the source tag, and the frame bodies to write if it
-// changed.
+// id3Target is what a write makes of some fields: the frames called id with these bodies.
 type id3Target struct {
 	key, id string
-	values  []string
+	fields  []string
 	bodies  func() [][]byte
 }
 
 // encodeID3v2 writes an ID3v2.3 or 2.4 tag with m and padding bytes. prev
-// is the parsed source tag; groups whose values didn't change are copied
-// from it byte for byte when it has the same version (AT-11).
-func encodeID3v2(m *Metadata, ver int, prev *id3Source, padding int) ([]byte, error) {
-	w := &id3Writer{ver: ver, targets: id3Targets(m, ver)}
+// is the parsed source tag (nil: none); when it has the same version, the
+// frames of fields that didn't change are copied from it byte for byte (AT-11).
+func encodeID3v2(m *Metadata, ver int, prev *Tag, padding int) ([]byte, error) {
+	frames := encodeFrames(m, ver, prev)
+	if frames.Len() == 0 && padding == 0 {
+		return nil, nil
+	}
+	size := frames.Len() + padding
+	if size > maxID3v2 {
+		return nil, ErrTooLarge
+	}
+	out := make([]byte, 6, 10+size)
+	copy(out, "ID3")
+	out[3] = byte(ver)
+	out = append(appendSyncsafe(out, size), frames.Bytes()...)
+	return append(out, make([]byte, padding)...), nil
+}
+
+// encodeFrames is what encodeID3v2 writes between the header and the padding.
+func encodeFrames(m *Metadata, ver int, prev *Tag) *bytes.Buffer {
+	w := &id3Writer{ver: ver, targets: id3Targets(m, ver), done: map[string]bool{}}
 	for i := range m.Pictures {
 		w.pics = append(w.pics, &m.Pictures[i])
 	}
@@ -32,14 +47,15 @@ func encodeID3v2(m *Metadata, ver int, prev *id3Source, padding int) ([]byte, er
 	}
 	// First in the order of the source tag, so that an unchanged tag stays
 	// the same as a whole; then whatever is new.
-	if prev != nil && prev.version == ver {
-		w.prev = prev
-		for _, it := range prev.order {
-			w.inPlaceOf(it)
+	if prev != nil && prev.Version == ver {
+		for _, it := range prev.frames {
+			w.inPlaceOf(it, m, prev.Meta)
 		}
 	}
 	for _, t := range w.targets {
-		w.target(t)
+		if slices.ContainsFunc(t.fields, func(n string) bool { return !w.done[n] }) {
+			w.target(t)
+		}
 	}
 	for _, p := range w.pics {
 		w.picture(p)
@@ -47,33 +63,21 @@ func encodeID3v2(m *Metadata, ver int, prev *id3Source, padding int) ([]byte, er
 	for _, fr := range w.kept {
 		w.keptFrame(fr)
 	}
-
-	if w.frames.Len() == 0 && padding == 0 {
-		return nil, nil
-	}
-	size := w.frames.Len() + padding
-	if size > maxID3v2 {
-		return nil, ErrTooLarge
-	}
-	out := make([]byte, 6, 10+size)
-	copy(out, "ID3")
-	out[3] = byte(ver)
-	out = append(appendSyncsafe(out, size), w.frames.Bytes()...)
-	return append(out, make([]byte, padding)...), nil
+	return &w.frames
 }
 
 // id3Writer writes the frames of one tag. targets, pics and kept are what is still to be written.
 type id3Writer struct {
 	ver     int
-	prev    *id3Source // nil: nothing can be copied
+	done    map[string]bool // fields whose frames were copied, in upper case
 	frames  bytes.Buffer
 	targets []id3Target
 	pics    []*Picture
 	kept    []Frame
 }
 
-// inPlaceOf writes what is now in the place of a frame of the source tag, if there still is something.
-func (w *id3Writer) inPlaceOf(it id3Item) {
+// inPlaceOf writes what is now, with m, in the place of a frame of the source tag, whose metadata is old.
+func (w *id3Writer) inPlaceOf(it id3Item, m, old *Metadata) {
 	switch {
 	case it.frame != nil:
 		if i := slices.IndexFunc(w.kept, func(fr Frame) bool {
@@ -82,52 +86,41 @@ func (w *id3Writer) inPlaceOf(it id3Item) {
 			w.keptFrame(w.kept[i])
 			w.kept = slices.Delete(w.kept, i, i+1)
 		}
-	case it.pic >= 0:
-		if i := slices.IndexFunc(w.pics, func(p *Picture) bool { return samePicture(&w.prev.pics[it.pic].pic, p) }); i >= 0 {
-			w.picture(w.pics[i])
+	case it.pic != nil:
+		if i := slices.IndexFunc(w.pics, func(p *Picture) bool { return samePicture(it.pic, p) }); i >= 0 {
+			w.frame(it.id, 0, it.body)
 			w.pics = slices.Delete(w.pics, i, i+1)
 		}
+	case slices.ContainsFunc(it.fields, func(n string) bool { return !slices.Equal(m.Get(n), old.Get(n)) }):
+		w.targets = slices.DeleteFunc(w.targets, func(t id3Target) bool {
+			here := slices.ContainsFunc(it.fields, func(n string) bool { return slices.Contains(t.fields, upperASCII(n)) })
+			if here {
+				w.target(t)
+			}
+			return here
+		})
 	default:
-		if i := slices.IndexFunc(w.targets, func(t id3Target) bool { return t.key == it.key }); i >= 0 {
-			w.target(w.targets[i])
-			w.targets = slices.Delete(w.targets, i, i+1)
+		w.frame(it.id, 0, it.body)
+		for _, n := range it.fields {
+			w.done[upperASCII(n)] = true
 		}
 	}
 }
 
 func (w *id3Writer) target(t id3Target) {
-	var bodies [][]byte
-	if w.prev != nil {
-		if e := w.prev.entries[t.key]; e != nil && slices.Equal(e.values, t.values) {
-			bodies = e.bodies
-		}
-	}
-	if bodies == nil {
-		bodies = t.bodies()
-	}
-	for _, b := range bodies {
+	for _, b := range t.bodies() {
 		w.frame(t.id, 0, b)
 	}
 }
 
-func (w *id3Writer) picture(p *Picture) {
-	if w.prev != nil {
-		for _, q := range w.prev.pics {
-			if samePicture(&q.pic, p) {
-				w.frame("APIC", 0, q.body)
-				return
-			}
-		}
-	}
-	w.frame("APIC", 0, encodeAPIC(p, w.ver))
-}
+func (w *id3Writer) picture(p *Picture) { w.frame("APIC", 0, encodeAPIC(p, w.ver)) }
 
 func (w *id3Writer) keptFrame(fr Frame) {
 	var flags uint16
 	if fr.Encrypted {
 		flags = fr.Flags
 	}
-	w.frame(fr.ID, flags, fr.Data)
+	w.frame(fr.ID, flags, fr.in(w.ver))
 }
 
 func (w *id3Writer) frame(id string, flags uint16, body []byte) {
@@ -158,10 +151,14 @@ func id3Targets(m *Metadata, ver int) []id3Target {
 		if len(f.Values) == 0 {
 			continue
 		}
-		switch up := upperASCII(f.Name); up {
+		up := upperASCII(f.Name)
+		l.fields = []string{up}
+		switch up {
 		case FieldTrack, FieldTotalTracks:
+			l.fields = []string{FieldTrack, FieldTotalTracks}
 			l.pair("TRCK", m.First(FieldTrack), m.First(FieldTotalTracks))
 		case FieldDisc, FieldTotalDiscs:
+			l.fields = []string{FieldDisc, FieldTotalDiscs}
 			l.pair("TPOS", m.First(FieldDisc), m.First(FieldTotalDiscs))
 		case FieldDate:
 			l.date(f.Values)
@@ -186,14 +183,16 @@ func id3Targets(m *Metadata, ver int) []id3Target {
 
 // targetList collects the frame groups of one tag; of two for the same key the first counts.
 type targetList struct {
-	ver  int
-	out  []id3Target
-	done map[string]bool
+	ver    int
+	fields []string // the ones being added, in upper case
+	out    []id3Target
+	done   map[string]bool
 }
 
 func (l *targetList) add(t id3Target) {
 	if !l.done[t.key] {
 		l.done[t.key] = true
+		t.fields = l.fields
 		l.out = append(l.out, t)
 	}
 }
@@ -207,7 +206,7 @@ func (l *targetList) join(values []string) []string {
 }
 
 func (l *targetList) text(id string, values []string) {
-	l.add(id3Target{key: id, id: id, values: values, bodies: func() [][]byte {
+	l.add(id3Target{key: id, id: id, bodies: func() [][]byte {
 		return [][]byte{encodeTextFrame(l.ver, values)}
 	}})
 }
@@ -250,7 +249,7 @@ func yearOf(date string) string {
 
 // withLanguage is a comment or lyrics, one frame for each value.
 func (l *targetList) withLanguage(id string, values []string) {
-	l.add(id3Target{key: id, id: id, values: values, bodies: func() [][]byte {
+	l.add(id3Target{key: id, id: id, bodies: func() [][]byte {
 		var bs [][]byte
 		for _, v := range values {
 			bs = append(bs, encodeLangFrame(l.ver, v))
@@ -261,7 +260,7 @@ func (l *targetList) withLanguage(id string, values []string) {
 
 // custom is a field without a frame of its own.
 func (l *targetList) custom(key, name string, values []string) {
-	l.add(id3Target{key: key, id: "TXXX", values: values, bodies: func() [][]byte {
+	l.add(id3Target{key: key, id: "TXXX", bodies: func() [][]byte {
 		enc := pickEncoding(l.ver, append([]string{name}, values...)...)
 		b := append([]byte{enc}, encodeText(name, enc)...)
 		b = append(b, terminator(enc)...)

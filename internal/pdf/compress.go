@@ -97,7 +97,7 @@ func recompressJPEGs(ctx context.Context, pc *model.Context, quality, maxDim int
 		if e == nil || e.Free || e.Object == nil {
 			continue
 		}
-		if sd, ok := e.Object.(types.StreamDict); ok && eligible(sd) && !hasMatte(pc, sd) {
+		if sd, ok := e.Object.(types.StreamDict); ok && eligible(sd) && !hasMatte(pc, sd) && !indexed(pc, sd) {
 			entries = append(entries, e)
 		}
 	}
@@ -146,6 +146,9 @@ func eligible(sd types.StreamDict) bool {
 			return false
 		}
 	}
+	if o := fp[len(fp)-1].DecodeParms["ColorTransform"]; o != nil && o != types.Integer(1) {
+		return false // the colours aren't stored as our decoder reads them (or a reference, which isn't worth following)
+	}
 	if len(sd.Raw) == 0 {
 		return false
 	}
@@ -172,6 +175,20 @@ func hasMatte(pc *model.Context, sd types.StreamDict) bool {
 	}
 	mask, _, err := pc.DereferenceStreamDict(sd.Dict["SMask"])
 	return err != nil || mask != nil && mask.Dict["Matte"] != nil
+}
+
+// indexed: the picture's values are numbers of a colour table. Between two of them there is no colour in between.
+func indexed(pc *model.Context, sd types.StreamDict) bool {
+	o, err := pc.Dereference(sd.Dict["ColorSpace"])
+	if err != nil {
+		return true
+	}
+	space, ok := o.(types.Array)
+	if !ok || len(space) == 0 {
+		return false
+	}
+	kind, err := pc.Dereference(space[0])
+	return err != nil || kind == types.Name("Indexed")
 }
 
 // recompressOne decodes, optionally downsamples and re-encodes one image.

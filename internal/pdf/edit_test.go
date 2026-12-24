@@ -259,7 +259,7 @@ func must[T any](v T, err error) T {
 // PE-4: a page tree that can't be changed is copied, and the page says so.
 func TestCopyPages(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.pdf")
-	lost, err := copyPages(t.Context(), fivePages, out, []PageEdit{{Page: 5, Rotate: 90}, {Page: 1}})
+	lost, err := copyPages(t.Context(), fivePages, out, 5, []PageEdit{{Page: 5, Rotate: 90}, {Page: 1}})
 	if err != nil || !slices.Contains(lost, "bookmarks") {
 		t.Fatal(lost, err)
 	}
@@ -293,16 +293,18 @@ func TestRearrangeCancel(t *testing.T) {
 	}
 }
 
-func TestMentions(t *testing.T) {
+func TestNames(t *testing.T) {
 	for _, c := range []struct {
 		content, name string
 		want          bool
 	}{
 		{"/X1 Do", "X1", true}, {"/X12 Do", "X1", false}, {"/X1", "X1", true}, {"q/X1 Do Q", "X1", true},
-		{"X1 Do", "X1", false}, {"/A#20B Do", "X1", true}, {"", "a b", true}, {"[/a/X1]", "X1", true},
+		{"X1 Do", "X1", false}, {"/A#20B Do", "X1", false}, {"/X#31 Do", "X1", true}, {"/X1 Do", "X#31", true},
+		{"/X# /X#z1 Do", "X#z1", true}, {"", "a b", true}, {"[/a/X1]", "X1", true},
 	} {
-		if got := mentions([]byte(c.content), c.name); got != c.want {
-			t.Errorf("%q in %q: %v", c.name, c.content, got)
+		n := names{}
+		if n.add([]byte(c.content)); n.has(c.name) != c.want {
+			t.Errorf("%q in %q: %v", c.name, c.content, !c.want)
 		}
 	}
 }

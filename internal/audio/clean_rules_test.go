@@ -103,6 +103,15 @@ func TestSplit(t *testing.T) {
 	}
 }
 
+// TestSplitSeveral: a field with more values isn't one number, and none of them may go without a word (SF-12).
+func TestSplitSeveral(t *testing.T) {
+	m := &audiotag.Metadata{Fields: []audiotag.Field{{Name: "TRACKNUMBER", Values: []string{"3/12", "4"}}}}
+	c := &cleaner{m: m}
+	if c.split("TRACKNUMBER", "TOTALTRACKS"); !slices.Equal(m.Get("TRACKNUMBER"), []string{"3/12", "4"}) || m.Get("TOTALTRACKS") != nil || len(c.changes) > 0 {
+		t.Errorf("%+v, %q", m.Fields, c.changes)
+	}
+}
+
 func TestSize(t *testing.T) {
 	for n, want := range map[int64]string{0: "0 bytes", 1023: "1023 bytes", 1024: "1 KB", 1<<20 - 1: "1023 KB", 3 << 19: "1.5 MB"} {
 		if got := Size(n); got != want {

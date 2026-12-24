@@ -209,6 +209,7 @@ func Load(ctx context.Context, path string) (*Picture, error) {
 		p.Image = &image.NRGBA{Pix: rgba.Pix, Stride: rgba.Stride, Rect: rgba.Rect} // opaque: same bytes
 		p.Opaque = true
 		p.Meta = Meta{ICC: im.ICC, Exif: im.Exif, XMP: im.XMP}
+		p.Losses = lossesOfHEIC(b, im)
 		return p, nil
 	}
 

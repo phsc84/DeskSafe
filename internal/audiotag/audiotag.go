@@ -90,9 +90,9 @@ type Tag struct {
 	Padding int64 // ID3v2: padding bytes inside Size
 	Meta    *Metadata
 
-	id3      *id3Source // ID3v2: for byte-identical rewrites (AT-11)
-	items    []apeItem  // APEv2: the same
-	raw      []byte     // ID3v1: the same
+	frames   []id3Item // ID3v2: in file order, for byte-identical rewrites (AT-11)
+	items    []apeItem // APEv2: the same
+	raw      []byte    // ID3v1: the same
 	warnings []string
 }
 

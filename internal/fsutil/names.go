@@ -24,8 +24,13 @@ type Names struct {
 // Place renames the finished temporary file tmp to name in dir, or to the
 // first free "name (n).ext", and returns the path. tmp must be on the same drive. The
 // rename never replaces a file: if the name was taken in the meantime, the
-// next one is tried. On error tmp is removed.
+// next one is tried. The content is on the drive before the file gets its name, so that a power cut can't leave
+// a damaged file under it. On error tmp is removed.
 func (n *Names) Place(tmp, dir, name string) (string, error) {
+	if err := flush(tmp); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
 	for range 1000 {
 		dst, err := n.reserve(dir, name)
 		if err != nil {

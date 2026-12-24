@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/pdfcpu/pdfcpu/pkg/filter"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
@@ -70,11 +71,17 @@ func TestEligible(t *testing.T) { // CP-2
 		"no filter":        {func(sd *types.StreamDict) { sd.FilterPipeline = nil }, false},
 		"no JPEG":          {func(sd *types.StreamDict) { sd.FilterPipeline = []types.PDFFilter{{Name: "FlateDecode"}} }, false},
 		"JPEG in JPEG":     {func(sd *types.StreamDict) { sd.FilterPipeline = []types.PDFFilter{dct, dct} }, false},
-		"empty":            {func(sd *types.StreamDict) { sd.Raw = nil }, false},
-		"1 bit":            {func(sd *types.StreamDict) { sd.Dict["BitsPerComponent"] = types.Integer(1) }, false},
-		"decode array":     {func(sd *types.StreamDict) { sd.Dict["Decode"] = types.Array{types.Integer(1), types.Integer(0)} }, false},
-		"image mask":       {func(sd *types.StreamDict) { sd.Dict["ImageMask"] = types.Boolean(true) }, false},
-		"colour-key mask":  {func(sd *types.StreamDict) { sd.Dict["Mask"] = types.Array{types.Integer(0), types.Integer(5)} }, false},
+		"stored as YCbCr": {func(sd *types.StreamDict) {
+			sd.FilterPipeline[0].DecodeParms = types.Dict{"ColorTransform": types.Integer(1)}
+		}, true},
+		"stored as RGB": {func(sd *types.StreamDict) {
+			sd.FilterPipeline[0].DecodeParms = types.Dict{"ColorTransform": types.Integer(0)}
+		}, false},
+		"empty":           {func(sd *types.StreamDict) { sd.Raw = nil }, false},
+		"1 bit":           {func(sd *types.StreamDict) { sd.Dict["BitsPerComponent"] = types.Integer(1) }, false},
+		"decode array":    {func(sd *types.StreamDict) { sd.Dict["Decode"] = types.Array{types.Integer(1), types.Integer(0)} }, false},
+		"image mask":      {func(sd *types.StreamDict) { sd.Dict["ImageMask"] = types.Boolean(true) }, false},
+		"colour-key mask": {func(sd *types.StreamDict) { sd.Dict["Mask"] = types.Array{types.Integer(0), types.Integer(5)} }, false},
 	} {
 		sd := picture(t, 8, 8, true)
 		if c.change(&sd); eligible(sd) != c.want {
@@ -180,5 +187,31 @@ func TestCompressProgress(t *testing.T) {
 	defer cancel()
 	if _, err := Compress(ctx, "testdata/photo.pdf", out, Medium, func(int, int) { cancel() }); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled: %v", err)
+	}
+}
+
+// TestPicturesWithColourTable: the values of a JPEG can be numbers of a colour table, and averaging or
+// approximating them gives other colours (CP-2, SF-15).
+func TestPicturesWithColourTable(t *testing.T) {
+	table := types.Array{types.Name("Indexed"), types.Name("DeviceRGB"), types.Integer(255), types.StringLiteral("...")}
+	for name, c := range map[string]struct {
+		space types.Object
+		want  int
+	}{
+		"a colour table":           {table, 0},
+		"a table elsewhere":        {*types.NewIndirectRef(1, 0), 0},
+		"grey":                     {types.Name("DeviceGray"), 1},
+		"grey with a profile":      {types.Array{types.Name("ICCBased"), *types.NewIndirectRef(3, 0)}, 1},
+		"no colour space":          {nil, 1},
+		"a reference into nothing": {*types.NewIndirectRef(9, 0), 1},
+	} {
+		sd := picture(t, 300, 200, true)
+		if c.space != nil {
+			sd.Dict["ColorSpace"] = c.space
+		}
+		pc := &model.Context{XRefTable: &model.XRefTable{Table: map[int]*model.XRefTableEntry{1: model.NewXRefTableEntryGen0(table), 2: model.NewXRefTableEntryGen0(sd)}}}
+		if st := recompressJPEGs(t.Context(), pc, 55, 100, nil); st.ImagesRewritten != c.want {
+			t.Errorf("%s: %d changed, want %d", name, st.ImagesRewritten, c.want)
+		}
 	}
 }

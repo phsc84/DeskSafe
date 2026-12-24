@@ -99,7 +99,8 @@ func Clean(f *audiotag.File, o CleanOptions) Cleanup {
 	c.remove()
 
 	// CL-3, CL-4: tag types.
-	p := audiotag.Plan{Meta: m, Padding: o.Tags.Padding}
+	p := f.PlanFor(m)
+	p.Padding = o.Tags.Padding
 	if f.Format == audiotag.MP3 {
 		p.ID3v2Version = targetVersion(f, o)
 		p.APE = o.APE == APEWrite || o.APE == APEKeep && f.Has(audiotag.APE)
@@ -337,11 +338,12 @@ func standardName(format audiotag.Format, name string) string {
 	return name
 }
 
-// split turns "3/12" in a Vorbis number field into number and total (CL-1).
+// split turns "3/12" in a Vorbis number field into number and total (CL-1). A field with more values than that
+// stays as it is.
 func (c *cleaner) split(nf, tf string) {
 	v := c.m.First(nf)
 	n, tot, ok := strings.Cut(v, "/")
-	if !ok {
+	if !ok || len(c.m.Get(nf)) > 1 {
 		return
 	}
 	n, tot = strings.TrimSpace(n), strings.TrimSpace(tot)

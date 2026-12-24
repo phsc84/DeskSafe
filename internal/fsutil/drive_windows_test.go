@@ -50,6 +50,20 @@ func TestReplaceDriveGone(t *testing.T) {
 	holds(t, filepath.Join(dir, "tmp"), "new")
 }
 
+// TestPlaceNotFlushed: content that isn't on the drive for certain doesn't get the name of a finished file (SF-13).
+func TestPlaceNotFlushed(t *testing.T) {
+	defer func() { flush = Sync }()
+	dir := t.TempDir()
+	tmp := filepath.Join(dir, "x.tmp")
+	write(t, tmp, "new")
+	failed := errors.New("no")
+	flush = func(p string) error { holds(t, p, "new"); return failed }
+	if got, err := (&Names{}).Place(tmp, dir, "a.pdf"); got != "" || err != failed {
+		t.Errorf("%q, %v", got, err)
+	}
+	files(t, dir, 0)
+}
+
 // TestNotFlushed: content that isn't on the drive for certain doesn't replace a file (SF-1).
 func TestNotFlushed(t *testing.T) {
 	defer func() { flush = Sync }()

@@ -3,36 +3,23 @@ package audiotag
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 )
 
-// id3Entry records what one key of a parsed ID3v2 tag decoded to and the
-// frame bodies it came from, so that a write can carry unchanged frames
-// over byte for byte (AT-11).
-type id3Entry struct {
-	values []string
-	bodies [][]byte
-}
-
-// id3Pic is a parsed picture with its frame body.
-type id3Pic struct {
-	pic  Picture
-	body []byte
-}
-
-// id3Item is one frame of the source tag in file order: a field group by key,
-// a picture by index, or a kept frame.
+// id3Item is one frame of a parsed ID3v2 tag, so that a write can carry it
+// over byte for byte, in its place, when nothing of it has changed (AT-11):
+// one that gave values to fields, a picture, or a kept frame.
 type id3Item struct {
-	key   string
-	pic   int
-	frame *Frame
+	id     string
+	body   []byte
+	fields []string
+	pic    *Picture
+	frame  *Frame
 }
 
-// id3Source is the parse state of an ID3v2 tag that a writer can reuse.
-type id3Source struct {
-	version int
-	entries map[string]*id3Entry
-	pics    []id3Pic
-	order   []id3Item // the frames in file order, so that a rewrite keeps it
+// gave reports whether a frame called id is among items and gave a value to the field name.
+func gave(items []id3Item, id, name string) bool {
+	return slices.ContainsFunc(items, func(it id3Item) bool { return it.id == id && slices.Contains(it.fields, name) })
 }
 
 func syncsafe(b []byte) int64 {
@@ -99,13 +86,11 @@ func readID3v2At(rd *reader, pos int64) (*Tag, error) {
 	if err != nil {
 		return nil, err
 	}
-	src := &id3Source{version: ver, entries: map[string]*id3Entry{}}
-	end, err := parseFrames(t, src, body, off, flags&0x80 != 0)
+	end, err := parseFrames(t, body, off, flags&0x80 != 0)
 	if err != nil {
 		return nil, err
 	}
 	t.Padding = int64(len(body) - end)
-	t.id3 = src
 	return t, nil
 }
 
@@ -149,8 +134,9 @@ func id3v2FooterEndingAt(rd *reader, start, end int64) (*Tag, error) {
 
 // parseFrames decodes the frames of body from off and returns where they
 // end (the rest is padding).
-func parseFrames(t *Tag, src *id3Source, body []byte, off int, tagUnsync bool) (int, error) {
+func parseFrames(t *Tag, body []byte, off int, tagUnsync bool) (int, error) {
 	ver := t.Version
+	d := &frameDecoder{t: t}
 	hlen := 10
 	if ver == 2 {
 		hlen = 6
@@ -203,7 +189,7 @@ func parseFrames(t *Tag, src *id3Source, body []byte, off int, tagUnsync bool) (
 		}
 		data := body[off+hlen : off+hlen+n]
 		off += hlen + n
-		if err := decodeFrame(t, src, string(id), fl, data, tagUnsync); err != nil {
+		if err := d.decodeFrame(string(id), fl, data, tagUnsync); err != nil {
 			return 0, err
 		}
 	}

@@ -2,7 +2,7 @@
 
 Written by `go run ./tools/quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 2 (Maintainable).** The goal is level 3. Measured 2026-12-24 at `2c9d53c`.
+**Level 2 (Maintainable).** The goal is level 3. Measured 2026-12-24 at `4e7070e`.
 
 ## Conditions
 
@@ -15,14 +15,14 @@ Written by `go run ./tools/quality` from the files beside it; do not edit it. [S
 | 1 | Findings of deadcode | 0 | 0 | met |
 | 1 | Findings of tests | 0 | 0 | met |
 | 1 | Checks run before every merge | yes | CI on every pull request into `main` | met |
-| 2 | Functions with a complexity over 20 | 0 without a reason | 0, and 5 with a reason | met |
-| 2 | Functions over 100 lines | 0 without a reason | 0, and 3 with a reason | met |
+| 2 | Functions with a complexity over 20 | 0 without a reason | 0, and 4 with a reason | met |
+| 2 | Functions over 100 lines | 0 without a reason | 0, and 2 with a reason | met |
 | 2 | Files over 500 lines | 0 without a reason | 0 | met |
-| 2 | Test coverage of the program | 75 % | 81.4 % | met |
+| 2 | Test coverage of the program | 75 % | 81.6 % | met |
 | 2 | Critical packages with 90 % coverage | all | 10 of 10 | met |
-| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 83.9 % | met |
+| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 82.6 % | met |
 | 3 | Failures with a test, for each operation that changes files | all | 16 of 16 | met |
-| 3 | Serious defects in the last full review | 0 | 5 (2026-12-24) | **open** |
+| 3 | Serious defects in the last full review | 0 | 4 (2026-12-24) | **open** |
 | 4 | Full reviews in a row without a serious defect | 2 | 0 | **open** |
 | 4 | Manual checklist passed | yes | no | **open** |
 | 4 | Days of real use without a serious defect | 90 | not in use | **open** |
@@ -33,20 +33,20 @@ Only a package's own tests count. A mutant is a deliberate bug.
 
 | Package | Coverage | Mutants noticed | Tried |
 |---|---|---|---|
-| `internal/audio` | 97.5 % | 85 % | 150 of 461 |
-| `internal/audiotag` | 99.1 % | 90 % | 150 of 1150 |
+| `internal/audio` | 97.5 % | 84 % | 150 of 464 |
+| `internal/audiotag` | 99.1 % | 87 % | 150 of 1145 |
 | `internal/core` | 96.0 % | 83 % | 150 of 294 |
 | `internal/folderrun` | 93.8 % | 86 % | 150 of 225 |
-| `internal/fsutil` | 97.5 % | 86 % | 128 of 128 |
-| `internal/img` | 97.6 % | 81 % | 150 of 598 |
-| `internal/pdf` | 94.0 % | 71 % | 150 of 493 |
+| `internal/fsutil` | 96.0 % | 84 % | 131 of 131 |
+| `internal/img` | 97.7 % | 81 % | 150 of 664 |
+| `internal/pdf` | 92.9 % | 73 % | 150 of 588 |
 | `internal/protonpass` | 95.7 % | 83 % | 150 of 228 |
 | `internal/recycle` | 97.7 % | 85 % | 54 of 54 |
 | `internal/rename` | 96.0 % | 84 % | 150 of 271 |
 
 ## Above a size limit, without a reason
 
-Measured: 194 files, 1676 functions.
+Measured: 197 files, 1704 functions.
 
 None.
 
@@ -66,55 +66,64 @@ None.
 | 2026-12-24 | Refactoring round 1 | 2 | RF-1, RF-11 |
 | 2026-12-24 | Refactoring round 2 | 2 | RF-20, RF-23 |
 | 2026-12-24 | Full review of the critical packages (RF-38) | 5 | SF-1, SF-2, SF-3, SF-4, SF-6 |
+| 2026-12-24 | Second full review of the critical packages (RF-39) | 5 | SF-8, SF-9, SF-10, SF-11, SF-12 |
+| 2026-12-24 | Third full review of the critical packages (RF-40) | 4 | SF-14, SF-15, SF-16, SF-17 |
 
 ## Mutants no test noticed
 
 After each of these changes all tests of the package still passed. Some change nothing that matters; the others show what a test is missing.
 
-<details><summary>internal/audio: 22</summary>
+<details><summary>internal/audio: 24</summary>
 
-- `apply.go:182 ctxWriter.Write: return nil for the error err`
-- `apply.go:99 Apply: without undo.drop(path)`
-- `clean.go:200 cleaner.remove: without name = strings.TrimSpace(name)`
-- `clean.go:260 cleaner.tagTypes: without removed[t.Kind] = true`
-- `clean.go:280 cleaner.added: len(p.Meta.Fields) > 0 with >=`
-- `clean.go:360 binaryFrame: f.ID[0] == 'T' || f.ID[0] == 'W' with &&`
-- `clean.go:97 Clean: without c.split(audiotag.FieldDisc, audiotag.FieldTotalDiscs)`
-- `edit.go:51 FieldName: r <= '9' with <`
-- `edit.go:51 FieldName: r <= 'Z' with <`
+- `apply.go:116 writeTemp: return nil for the error err`
+- `apply.go:126 writeTemp: without err = out.Sync()`
+- `apply.go:151 check: n != size || string(h.Sum(nil)) != string(sum[:]) with &&`
+- `apply.go:164 sameAsBefore: now.Size() != before.Size() || !now.ModTime().Equal(before.ModTime()) with &&`
+- `apply.go:192 describe: return nil for the error gone (no test gets there)`
+- `clean.go:117 Clean: padding > 0 with >=`
+- `clean.go:202 cleaner.remove: name != "" && m.Get(name) != nil with ||`
+- `clean.go:261 cleaner.tagTypes: without removed[t.Kind] = true`
+- `clean.go:386 Size: n >= 1<<20 with >`
+- `edit.go:112 Edit.pictures: without c.Type = audiotag.PictureFront`
+- `edit.go:47 FieldName: len(n) > 64 with >=`
+- `edit.go:51 FieldName: r >= '0' with >`
+- `edit.go:71 LoadCover: without p.Depth = 32`
 - `list.go:48 List: return nil for the error err (no test gets there)`
-- `list.go:65 List: err != nil || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 with &&`
-- `replaygain.go:120 keepPlan: without p.Padding = t.Padding`
 - `replaygain.go:143 GainPlan: without m.Delete(FieldTrackPeak)`
 - `replaygain.go:69 Measure: return nil for the error fmt.Errorf("%w: %d channels at %d Hz", audiodec.ErrDecode, info.Cha...`
-- `undo.go:110 Undo.drop: not (e.after == nil)`
-- `undo.go:142 Undo.Restore: e != nil && e.after != nil with ||`
-- `undo.go:193 restore: return nil for the error err (no test gets there)`
-- `undo.go:205 restore: without os.Remove(tmp)`
-- `undo.go:223 restore: without err = out.Sync()`
+- `undo.go:168 Undo.forget: without os.Remove(e.data)`
+- `undo.go:170 Undo.forget: without u.order = slices.DeleteFunc(u.order, func(p string) bool { return p...`
+- `undo.go:226 restore: without err = cerr`
+- `undo.go:238 restore: without os.Remove(tmp)`
 - `undo.go:73 Undo.save: u.n-- for u.n++`
 - `undo.go:86 Undo.save: without err = w.Flush()`
 - `undo.go:88 Undo.save: not (err == nil)`
+- `undo.go:89 Undo.save: without err = cerr`
 
 </details>
 
-<details><summary>internal/audiotag: 15</summary>
+<details><summary>internal/audiotag: 20</summary>
 
-- `ape.go:211 apeWriter.inPlaceOf: without w.done[upperASCII(it.Key)] = true`
-- `ape.go:295 lyrics3EndingAt: string(tail[6:]) == "LYRICS200" && isDigits(string(tail[:6])) with ||`
-- `audiotag.go:334 reader.read: return nil for the error rd.err`
-- `audiotag.go:458 trailingAt: end-start >= 128 with >`
-- `flac.go:157 parseFLACPicture: ok1 && ok2 && ok3 with ||`
-- `flac.go:157 parseFLACPicture: typ > 255 with >=`
-- `flac.go:257 encodeFLACHead: len(b.data) > maxBlock with >=`
-- `id3v2_frames.go:239 dateWithDay: len(year) == 4 && isDigits(year) && len(ddmm) == 4 with ||`
-- `id3v2_write.go:151 samePicture: a.Type == b.Type && a.MIME == b.MIME with ||`
-- `id3v2_write.go:296 encodeLangFrame: without b = append(b, 0xFF, 0xFE)`
-- `id3v2_write.go:305 encodeAPIC: not (mime == "")`
-- `id3v2_write.go:311 encodeAPIC: without b = append(b, encodeText(p.Description, enc)...)`
-- `mpeg.go:64 findMPEG: i+4 <= len(buf) with <`
+- `ape.go:239 apeWriter.field: without w.done[upper] = true`
+- `ape.go:35 readAPEEndingAt: size < 32 with <=`
+- `ape.go:68 parseAPEItems: len(b) < 9 with <=`
+- `audiotag.go:329 reader.read: rd.used > maxMeta with >=`
+- `chapters.go:34 chapterHeadLen: len(data) < n+2 with <=`
+- `flac.go:103 parseVorbis: len(b) < 4 with <=`
+- `flac.go:157 parseFLACPicture: ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 with ||`
+- `flac.go:157 parseFLACPicture: ok1 && ok2 && ok3 && ok4 with ||`
+- `id3v1.go:47 encodeID3v1: without put(b[97:125], m.First(FieldComment))`
+- `id3v1.go:48 encodeID3v1: n < 256 with <=`
+- `id3v1.go:48 encodeID3v1: n > 0 with >=`
+- `id3v2.go:166 parseFrames: q+hlen <= len(body) with <`
+- `id3v2.go:168 parseFrames: !fits(ss) && fits(plain) with ||`
+- `id3v2_frames.go:251 splitGenres: without out = append(out, v) (no test gets there)`
+- `id3v2_frames.go:32 frameDecoder.from: k >= 0 with >`
+- `id3v2_frames.go:99 frameDecoder.decodeFrame: len(data) < 4 with <=`
+- `id3v2_write.go:144 samePicture: a.Type == b.Type && a.MIME == b.MIME && a.Description == b.Descript... with ||`
+- `id3v2_write.go:202 targetList.join: len(values) > 1 with >=`
+- `mpeg.go:76 findMPEG: next+4 <= end with <`
 - `text.go:72 decodeUTF16: b[0] == 0xFE && b[1] == 0xFF with ||`
-- `verify.go:99 expected: err != nil || t == nil with &&`
 
 </details>
 
@@ -175,7 +184,7 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
-<details><summary>internal/fsutil: 18</summary>
+<details><summary>internal/fsutil: 21</summary>
 
 - `atomic.go:17 Sync: without err = f.Sync()`
 - `atomic.go:18 Sync: not (err == nil)`
@@ -187,10 +196,13 @@ After each of these changes all tests of the package still passed. Some change n
 - `atomic.go:78 SameFile: err1 == nil && err2 == nil with ||`
 - `info_windows.go:17 Hidden: ok && d.FileAttributes&(windows.FILE_ATTRIBUTE_HIDDEN|windows.FILE_... with ||`
 - `info_windows.go:38 CopyTimes: return nil for the error &os.PathError{Op: "settime", Path: path, Err: err} (no test gets there)`
-- `names.go:40 Names.Place: without os.Remove(tmp)`
-- `names.go:44 Names.Place: without os.Remove(tmp) (no test gets there)`
-- `names.go:45 Names.Place: return nil for the error fmt.Errorf("no free name for %s", name) (no test gets there)`
-- `names.go:72 Names.reserve: return nil for the error err`
+- `names.go:40 Names.Place: without err = RenameNoReplace(tmp, dst)`
+- `names.go:44 Names.Place: not (!errors.Is(err, fs.ErrExist)) (no test gets there)`
+- `names.go:45 Names.Place: without os.Remove(tmp) (no test gets there)`
+- `names.go:46 Names.Place: return nil for the error err (no test gets there)`
+- `names.go:49 Names.Place: without os.Remove(tmp) (no test gets there)`
+- `names.go:50 Names.Place: return nil for the error fmt.Errorf("no free name for %s", name) (no test gets there)`
+- `names.go:77 Names.reserve: return nil for the error err`
 - `replace_windows.go:101 rescue: without time.Sleep(50 * time.Millisecond)`
 - `replace_windows.go:77 replace: not (statErr == nil)`
 - `replace_windows.go:78 replace: without keepCreation(before, dst)`
@@ -200,82 +212,80 @@ After each of these changes all tests of the package still passed. Some change n
 
 <details><summary>internal/img: 28</summary>
 
-- `batch.go:114 processOne: o.Tool == Compress && r.Note == "" with ||`
-- `batch.go:114 processOne: r.After >= r.Before with >`
-- `batch.go:154 writeNew: not (err == nil)`
-- `exif.go:182 tiffHdr.empty: without t.bo.PutUint32(t.b[next:], 0)`
-- `exif.go:195 tiffHdr.zeroValue: size <= 4 with <`
-- `exif.go:29 parseTIFF: len(b) < 8 with <=`
-- `file.go:135 losses: i < bytes.Index(b, []byte("IDAT")) with <=`
-- `file.go:45 ConvertFile: return nil for the error err (no test gets there)`
-- `file.go:63 ConvertFile: without res = nil`
-- `file.go:82 formatOf: return nil for the error err (no test gets there)`
-- `img.go:86 readFile: return nil for the error err`
-- `meta.go:121 pngText: len(b) < 2 with <=`
-- `meta.go:200 webpMeta: pos+8 <= len(b) with <`
-- `meta.go:203 webpMeta: pos+8+n > len(b) with >=`
-- `meta.go:245 jpegWithMeta: len(m.Exif) > 0 with >=`
-- `meta.go:252 jpegWithMeta: len(m.XMP) > 0 with >=`
-- `meta.go:284 pngWithMeta: len(m.ICC) > 0 with >=`
-- `meta.go:29 jpegMeta: len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 with &&`
-- `meta.go:291 pngWithMeta: len(m.Exif) > 0 with >=`
-- `meta.go:43 jpegMeta: len(seg) > len(iccHeader)+2 with >=`
-- `meta.go:69 jpegSegment: n < 2 with <=`
-- `meta.go:83 pngChunks: pos+12 <= len(b) with <`
-- `ops.go:109 Process: return nil for the error err (no test gets there)`
-- `ops.go:80 Process: without asPNG = p.Format == PNG`
-- `thumb.go:53 Thumbnail: int64(cfg.Width)*int64(cfg.Height) > MaxPixels with >=`
-- `thumb.go:54 Thumbnail: return nil for the error tooLarge(cfg.Width, cfg.Height) (no test gets there)`
-- `thumb.go:77 shrink: long > side with >=`
+- `batch.go:116 processOne: r.After >= r.Before with >`
+- `batch.go:85 processOne: not (err == nil)`
+- `file.go:51 ConvertFile: without p = nil`
+- `file.go:53 ConvertFile: return nil for the error err (no test gets there)`
+- `file.go:75 formatOf: return nil for the error err`
+- `img.go:212 Load: without p.Losses = lossesOfHEIC(b, im)`
+- `img.go:221 Load: int64(cfg.Width)*int64(cfg.Height) > MaxPixels with >=`
+- `img.go:234 Load: return nil for the error err (no test gets there)`
+- `img.go:302 flatten: without draw.Draw(dst, dst.Rect, src, image.Point{}, draw.Over)`
+- `img.go:88 readFile: fi.Size() > maxFile with >=`
+- `losses.go:113 tiffHasMore: ok && second != 0 with ||`
+- `losses.go:94 about: d < -1000 with <=`
+- `meta.go:101 pngMeta: i >= 0 && i+2 <= len(data) with ||`
+- `meta.go:101 pngMeta: i+2 <= len(data) with <`
+- `meta.go:120 pngText: len(b) < 2 with <=`
+- `meta.go:202 jpegWithMeta: len(m.Exif) > 0 with >=`
+- `meta.go:241 pngWithMeta: len(m.ICC) > 0 with >=`
+- `meta.go:28 jpegMeta: len(b) < 4 with <=`
+- `meta.go:28 jpegMeta: len(b) < 4 || b[0] != 0xFF with &&`
+- `meta.go:42 jpegMeta: len(seg) > len(iccHeader)+2 with >=`
+- `meta.go:57 jpegSegment: pos+4 <= len(b) with <`
+- `meta.go:62 jpegSegment: marker <= 0xD7 with <`
+- `ops.go:137 fitsRGB: len(icc) < 128 with <=`
+- `ops.go:41 Options.Check: o.Percent < 1 with <=`
+- `ops.go:74 Process: without quality = o.Quality`
+- `thumb.go:34 Thumbnail: max(im.Thumb.Width, im.Thumb.Height) >= minThumb with >`
 - `thumb.go:82 shrink: w == b.Dx() && h == b.Dy() with ||`
+- `thumb.go:89 shrink: k > 1 with >=`
 
 </details>
 
-<details><summary>internal/pdf: 43</summary>
+<details><summary>internal/pdf: 41</summary>
 
 - `compress.go:126 recompressJPEGs: without entries[i].Object = *sd`
-- `compress.go:158 eligible: ok && m != nil with ||`
-- `compress.go:205 recompressOne: buf.Len() >= len(sd.Raw) with >`
-- `compress.go:213 recompressOne: without sd.Content = nil`
-- `compress.go:79 Compress: q > 0 with >=`
-- `edit.go:128 rearrange: return nil for the error fmt.Errorf("page %d is missing", i) (no test gets there)`
-- `edit.go:163 rearrange: return nil for the error err (no test gets there)`
-- `edit.go:171 rearrange: without pc.PageCount = len(edits)`
-- `edit.go:177 own: d["Resources"] == nil && inh.Resources != nil with ||`
-- `edit.go:195 editor.removeRest: return nil for the error err (no test gets there)`
-- `edit.go:198 editor.removeRest: return nil for the error err (no test gets there)`
-- `edit.go:201 editor.removeRest: return nil for the error err (no test gets there)`
-- `edit.go:207 editor.removeRest: return nil for the error err (no test gets there)`
-- `edit.go:225 editor.removeRest: without delete(p.d, "PieceInfo")`
-- `edit.go:228 editor.removeRest: without clear(p.d)`
-- `edit.go:282 editor.parts: without add(d["Thumb"])`
-- `edit.go:300 editor.trimResources: err != nil || o == nil with &&`
-- `edit.go:355 editor.usedObjects: sd == nil || sd.Subtype() == nil with &&`
-- `edit.go:355 editor.usedObjects: sd == nil || sd.Subtype() == nil || *sd.Subtype() != "Form" with &&`
-- `edit.go:371 mentions: r <= ' ' || r > '~' || strings.ContainsRune("#()<>[]{}/%", r) with &&`
-- `edit.go:84 copyPages: not (p.Rotate == deg)`
-- `editbookmarks.go:104 editor.dropTree: not (d != nil)`
-- `editbookmarks.go:104 editor.dropTree: not (err == nil)`
+- `compress.go:230 recompressOne: without sd.Content = nil`
+- `compress.go:237 recompressOne: without sd.Dict.Delete("DecodeParms")`
+- `compress.go:87 Compress: return nil for the error err (no test gets there)`
+- `edit.go:139 rearrange: d == nil || ref == nil with &&`
+- `edit.go:140 rearrange: return nil for the error fmt.Errorf("page %d is missing", i) (no test gets there)`
+- `edit.go:162 rearrange: return nil for the error err (no test gets there)`
+- `edit.go:184 rearrange: return nil for the error ctx.Err()`
+- `edit.go:213 editor.removeRest: return nil for the error err (no test gets there)`
+- `edit.go:219 editor.removeRest: return nil for the error err (no test gets there)`
+- `edit.go:239 editor.removeRest: without delete(p.d, "DPart")`
+- `edit.go:242 editor.removeRest: without clear(p.d)`
+- `edit.go:259 editor.findGone: return nil for the error err (no test gets there)`
+- `edit.go:296 editor.parts: without add(d["Thumb"])`
+- `editbookmarks.go:129 editor.toGone: err == nil && e.dests[s] != nil with ||`
 - `editbookmarks.go:139 editor.annotations: err != nil || a == nil with &&`
-- `editbookmarks.go:142 editor.annotations: without delete(a, "StructParent")`
-- `editbookmarks.go:168 editor.bookmarks: without e.Outlines = nil`
-- `editbookmarks.go:177 editor.outline: depth > 100 with >=`
-- `editbookmarks.go:210 editor.outline: not (*c > 0)`
-- `editbookmarks.go:211 editor.outline: without visible += open`
-- `editbookmarks.go:218 editor.outline: without delete(d, "Count")`
-- `editbookmarks.go:219 editor.outline: *c < 0 with <=`
-- `editbookmarks.go:219 editor.outline: c != nil && *c < 0 with ||`
-- `editbookmarks.go:221 editor.outline: not (depth == 0) (no test gets there)`
-- `editbookmarks.go:238 chain: without link(it, "Prev", i-1)`
-- `editbookmarks.go:241 chain: without link(d, "First", 0)`
-- `editbookmarks.go:264 editor.form: without form["Fields"] = left`
-- `editbookmarks.go:270 editor.form: not (order != nil)`
-- `editbookmarks.go:271 editor.form: without form["CO"] = slices.DeleteFunc(slices.Clone(order), e.isGone)`
-- `editbookmarks.go:277 editor.fields: depth > 50 with >=`
+- `editbookmarks.go:146 editor.annotations: not (a["A"] != nil)`
+- `editbookmarks.go:259 editor.form: len(fields) > 0 with >=`
+- `editbookmarks.go:265 editor.form: without delete(form, "XFA")`
+- `editbookmarks.go:274 editor.form: without form["CO"] = slices.DeleteFunc(slices.Clone(order), e.isGone)`
+- `editbookmarks.go:306 editor.fields: without e.gone[int(r.ObjectNumber)] = true (no test gets there)`
+- `editbookmarks.go:310 editor.fields: without d["Kids"] = some`
+- `editbookmarks.go:58 editor.prune: len(n.Kids) > 0 with >=`
+- `editbookmarks.go:70 editor.prune: without n.Kmin, n.Kmax = kids[0].Kmin, kids[len(kids)-1].Kmax`
 - `editbookmarks.go:79 editor.prune: without keys = append(keys, k)`
-- `ops.go:37 plainConf: without conf.Optimize = false`
-- `ops.go:69 pageSizes: without box = b.MediaBox() (no test gets there)`
-- `resize.go:43 downscale: without acc[2] += uint32(bl)`
+- `editbookmarks.go:95 only: without out = append(out, v)`
+- `editresources.go:145 editor.trim: without left.addAll(more)`
+- `editresources.go:211 editor.trimForm: err != nil || sd == nil with &&`
+- `editresources.go:211 editor.trimForm: err != nil || sd == nil || sd.Dict["PatternType"] == nil && (sd.Sub... with &&`
+- `editresources.go:230 editor.trimFont: err != nil || d == nil with &&`
+- `editresources.go:246 editor.trimFont: return nil for the error err (no test gets there)`
+- `editresources.go:261 editor.trimFont: not (ok)`
+- `editresources.go:285 editor.fieldResources: return nil for the error err`
+- `editresources.go:292 editor.hasMask: not (err != nil) (no test gets there)`
+- `editresources.go:72 editor.trimResources: err != nil || a == nil with &&`
+- `editresources.go:87 editor.appearance: without forms = append(forms, mk["I"], mk["RI"], mk["IX"])`
+- `editresources.go:91 editor.appearance: return nil for the error err (no test gets there)`
+- `ops.go:39 plainConf: without conf.OptimizeResourceDicts = false`
+- `ops.go:42 plainConf: without conf.WriteXRefStream = false`
+- `ops.go:61 pageSizes: return nil for the error ctx.Err() (no test gets there)`
+- `resize.go:15 downscale: h <= maxDim with <`
 
 </details>
 

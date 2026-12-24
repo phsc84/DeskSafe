@@ -66,7 +66,7 @@ type wantTag struct {
 }
 
 // expected is what reading the tags of plan p gives: each tag encoded
-// afresh and parsed again.
+// and parsed again.
 func expected(p Plan, format Format) ([]wantTag, error) {
 	m := p.Meta
 	if format == FLAC {
@@ -76,11 +76,7 @@ func expected(p Plan, format Format) ([]wantTag, error) {
 		return []wantTag{{Vorbis, &Metadata{Fields: m.Fields, Pictures: m.Pictures, Vendor: m.Vendor}}}, nil
 	}
 	var out []wantTag
-	ver := p.ID3v2Version
-	if ver != 3 {
-		ver = 4
-	}
-	head, err := encodeID3v2(m, ver, nil, 0)
+	head, err := encodeID3v2(m, p.version(), p.id3v2, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -178,13 +174,9 @@ func (f *File) Matches(p Plan) bool {
 			return false // duplicate blocks are merged by a write
 		}
 	}
-	ver := p.ID3v2Version
-	if ver != 3 {
-		ver = 4
-	}
 	for i, w := range want {
 		t := f.Tags[i]
-		if t.Kind != w.kind || t.Kind == ID3v2 && t.Version != ver || !sameContent(t.Meta, w.meta) {
+		if t.Kind != w.kind || t.Kind == ID3v2 && t.Version != p.version() || !sameContent(t.Meta, w.meta) {
 			return false
 		}
 	}

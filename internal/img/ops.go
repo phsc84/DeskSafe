@@ -90,7 +90,7 @@ func Process(p *Picture, o Options) (*Output, error) {
 	if !fitsRGB(meta.ICC) {
 		meta.ICC = nil
 		if note == "" {
-			note = "colour profile not kept"
+			note = noProfile
 		}
 	}
 	if len(p.Meta.Exif) > 0 {
@@ -100,6 +100,9 @@ func Process(p *Picture, o Options) (*Output, error) {
 		}
 	}
 	meta.XMP = patchXMP(p.Meta.XMP, o.StripGPS)
+	if o.StripGPS && bytes.IndexByte(bytes.TrimRight(meta.XMP, "\x00"), 0) >= 0 { // UTF-16 or damaged: a location isn't found in it
+		meta.XMP, note = nil, "XMP that may have the location not kept"
+	}
 
 	out := &Output{Width: src.Rect.Dx(), Height: src.Rect.Dy(), Note: note}
 	var buf bytes.Buffer

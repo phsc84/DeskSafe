@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/binary"
+	"hash/crc32"
 	"slices"
 	"testing"
 )
 
 func pngChunk(typ, data string) []byte {
 	b := binary.BigEndian.AppendUint32(nil, uint32(len(data)))
-	return append(append(append(b, typ...), data...), 0, 0, 0, 0) // the checksum isn't looked at
+	b = append(append(b, typ...), data...)
+	return binary.BigEndian.AppendUint32(b, crc32.ChecksumIEEE(b[4:]))
 }
 
 func deflate(s string) string {

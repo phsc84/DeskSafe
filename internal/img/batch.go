@@ -90,9 +90,11 @@ func processOne(ctx context.Context, it Item, o Options, names *fsutil.Names) (r
 		return r, ctx.Err() == nil
 	}
 	var out *Output // the decoded picture is gone before writing (IPERF-2)
+	var lost []string
 	err := guard.Call(func() error {
 		p, err := Load(ctx, it.Path)
 		if err == nil {
+			lost = p.Losses
 			out, err = Process(p, o)
 		}
 		return err
@@ -113,6 +115,13 @@ func processOne(ctx context.Context, it Item, o Options, names *fsutil.Names) (r
 	r.Width, r.Height, r.Note = out.Width, out.Height, out.Note
 	if o.Tool == Compress && r.Note == "" && r.After >= r.Before { // IC-3
 		r.Note = "already well optimized"
+	}
+	for _, l := range lost { // IU-3
+		if r.Note == "" {
+			r.Note = l
+		} else if r.Note != l {
+			r.Note += " · " + l
+		}
 	}
 	return r, true
 }
