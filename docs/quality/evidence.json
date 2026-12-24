@@ -5,7 +5,7 @@
   ],
   "realUseSince": "",
   "defects": [],
-  "checklist": {"file": "docs/TEST-CHECKLIST.md", "passed": ""},
+  "checklist": {"file": "docs/GUIDE-test.md", "passed": ""},
   "operations": [
     {"name": "Write a new file", "tests": {
       "crash": "internal/fsutil TestSweepTemp",

@@ -223,7 +223,7 @@ Removed with version 2: `internal/server`, `internal/launch`, `web/`, `cmd/passv
 - The built exe starts, shows its window, answers, ends when it is closed and leaves no temp folder: `scripts/check-start.ps1` (CI, Windows).
 - `cmd/desksafe`: the layers of section 7 (`TestLayers`: pages know no window, the window knows no page, what works on files knows neither, no package starts programs) and the direct dependencies (`TestModules`).
 - `staticcheck` (CI); [SPEC-refactoring.md](SPEC-refactoring.md) says what else is measured in a refactoring round.
-- What needs real files or a person: [TEST-CHECKLIST.md](TEST-CHECKLIST.md).
+- What needs real files or a person: [GUIDE-test.md](GUIDE-test.md).
 
 ## 10. Decisions
 

@@ -1,8 +1,8 @@
 # DeskSafe — Specification: refactoring rounds
 
-Status: living document; the current round is [PLAN-refactoring.md](PLAN-refactoring.md).
+Status: living document; the current round is the refactoring part of [PLAN.md](PLAN.md).
 Applies to: structure, dead and old code, performance, security, tests, tools, build and docs.
-Not for: new tools and changes to what DeskSafe does for the user. They go into the specification of the tool and into [PLAN.md](PLAN.md).
+Not for: new tools and changes to what DeskSafe does for the user. They go into the specification of the tool and into the plan as `SF-n`.
 
 Adapted from the `SPEC-refactoring.md` of RestoreSafe and TidySafe. The method is the same; constraints, checklist and baseline are DeskSafe's: a program for one person at a time that reads files from anywhere, writes new ones beside them, and changes originals in three places only.
 
@@ -17,7 +17,7 @@ Start a round
 - before 1.0, and then after each minor or major release;
 - earlier if a signal says so: `build.ps1` got noticeably slower, a file passed the limit of 4.1, a click takes longer than PERF-3 allows, or a new tool took much longer because of the code around it.
 
-At most one round is open. A new round replaces the content of `PLAN-refactoring.md`; git keeps the earlier ones. Item IDs (`RF-n`) count on across rounds and are never reused.
+At most one round is open. A new round replaces the refactoring part of `PLAN.md`; git keeps the earlier ones. Item IDs (`RF-n`) count on across rounds and are never reused.
 
 ## 2. Standing constraints
 
@@ -40,7 +40,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 
 1. **Baseline** (section 5) on a clean checkout.
 2. **Review** with the checklist (section 4). A finding needs evidence: a file and function, a tool's output or a number. "Could be nicer" without a cost is no finding. What section 6 decided against is not raised again unless the change named there has happened.
-3. **Plan** in `PLAN-refactoring.md`: items (section 7), questions for the user, what is left out.
+3. **Plan** in `PLAN.md`: items (section 7), questions for the user, what is left out.
 4. **Decide:** the user answers the questions, if there are any.
 5. **Work** on a branch, one commit per item or small group. The commit that finishes an item marks it in the plan.
 6. **Close** (section 9).
@@ -92,7 +92,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 
 - Coverage per package; first of all those that write, replace, rename and delete.
 - Slow tests, flaky tests, tests that depend on the screen, its scale, the language of Windows or the speed of the PC.
-- TEST-CHECKLIST has no item that a test could cover.
+- GUIDE-test has no item that a test could cover.
 
 ### 4.7 Documentation
 

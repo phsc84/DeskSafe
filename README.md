@@ -203,10 +203,7 @@ internal/recycle/    Recycle Bin, drives without one, sleep prevention (Windows)
 internal/wasmrt/     wazero runtime shared by the WebAssembly modules
 third_party/         embedded WebAssembly modules (Ghostscript, libde265)
 winres/              manifest, icon, version info
-docs/                SPEC-gui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-images.md, SPEC-folders.md,
-                     SPEC-preview.md, SPEC-audio.md, SPEC-passwords.md, SPEC-thirdparty.md, PLAN.md,
-                     SPEC-refactoring.md, PLAN-refactoring.md (refactoring rounds),
-                     SPEC-quality.md, quality/ (levels of quality, report)
+docs/                specifications, plan, guides; docs/README.md is the index
 ```
 
 ## License

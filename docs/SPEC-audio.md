@@ -267,7 +267,7 @@ DeskSafe is GPL-3.0. libFLAC is BSD-3-Clause (Xiph.Org; only the library is buil
 | B0 ✅ | Spike AS-1 to AS-7: forks `wazero-libflac` and `wazero-mpg123` with CI, releases, embedding | Go/no-go AS-3: go (2026-12-20) |
 | B ✅ | `internal/loudness` with EBU Tech 3341 tests, `internal/audiodec`, ReplayGain page (done 2026-12-20) | B0 go |
 | C ✅ | Edit tags with pictures and Number tracks (done 2026-12-20) | A done |
-| Test | Real-file tests by the user, once, at the end (section 12, added to TEST-CHECKLIST.md) | A, B, C done |
+| Test | Real-file tests by the user, once, at the end (section 12, added to GUIDE-test.md) | A, B, C done |
 
 ## 12. Test plan
 
