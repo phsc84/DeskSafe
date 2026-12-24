@@ -2,7 +2,7 @@
 # Replaces a module with a release of its fork and checks the checksum
 # (docs/SPEC-thirdparty.md TP-6). Then run the tests.
 #
-#   third_party/update.sh ghostscript v0.2.0
+#   third_party/update.sh ghostscript v0.3.0
 #   third_party/update.sh libde265 v0.2.0
 #   third_party/update.sh libflac v0.1.0
 #   third_party/update.sh mpg123 v0.1.0
