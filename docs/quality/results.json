@@ -1,5 +1,5 @@
 {
-  "commit": "2c9d53c",
+  "commit": "3555879",
   "date": "2026-12-24",
   "checks": {
     "deadcode": [],
@@ -11,18 +11,8 @@
   },
   "size": {
     "files": 194,
-    "functions": 1676,
+    "functions": 1685,
     "over": [
-      {
-        "name": "internal/audiotag/id3v2_frames.go decodeFrame",
-        "measure": "complexity",
-        "value": 34
-      },
-      {
-        "name": "internal/audiotag/id3v2_frames.go decodeFrame",
-        "measure": "lines",
-        "value": 143
-      },
       {
         "name": "internal/gui/widget/tiles.go TileView.message",
         "measure": "complexity",
@@ -69,16 +59,16 @@
       "reached": 2303
     },
     "internal/audio": {
-      "statements": 551,
-      "reached": 537
+      "statements": 552,
+      "reached": 538
     },
     "internal/audiodec": {
       "statements": 120,
       "reached": 94
     },
     "internal/audiotag": {
-      "statements": 1383,
-      "reached": 1370
+      "statements": 1374,
+      "reached": 1361
     },
     "internal/audiotag/audiotest": {
       "statements": 234,
@@ -105,7 +95,7 @@
       "reached": 286
     },
     "internal/fsutil": {
-      "statements": 197,
+      "statements": 200,
       "reached": 192
     },
     "internal/ghostscript": {
@@ -153,8 +143,8 @@
       "reached": 89
     },
     "internal/pdf": {
-      "statements": 583,
-      "reached": 548
+      "statements": 595,
+      "reached": 557
     },
     "internal/pdfa": {
       "statements": 165,
@@ -204,56 +194,53 @@
   "profiles": null,
   "mutation": {
     "internal/audio": {
-      "source": "b0aa326cc0f396ac",
-      "total": 461,
+      "source": "299e0f4eca0ac311",
+      "total": 464,
       "tried": 150,
-      "killed": 128,
+      "killed": 126,
       "survived": [
-        "apply.go:182 ctxWriter.Write: return nil for the error err",
-        "apply.go:99 Apply: without undo.drop(path)",
-        "clean.go:200 cleaner.remove: without name = strings.TrimSpace(name)",
-        "clean.go:260 cleaner.tagTypes: without removed[t.Kind] = true",
-        "clean.go:280 cleaner.added: len(p.Meta.Fields) > 0 with >=",
-        "clean.go:360 binaryFrame: f.ID[0] == 'T' || f.ID[0] == 'W' with &&",
-        "clean.go:97 Clean: without c.split(audiotag.FieldDisc, audiotag.FieldTotalDiscs)",
-        "edit.go:51 FieldName: r <= '9' with <",
-        "edit.go:51 FieldName: r <= 'Z' with <",
+        "apply.go:116 writeTemp: return nil for the error err",
+        "apply.go:126 writeTemp: without err = out.Sync()",
+        "apply.go:151 check: n != size || string(h.Sum(nil)) != string(sum[:]) with &&",
+        "apply.go:164 sameAsBefore: now.Size() != before.Size() || !now.ModTime().Equal(before.ModTime()) with &&",
+        "apply.go:192 describe: return nil for the error gone (no test gets there)",
+        "clean.go:117 Clean: padding > 0 with >=",
+        "clean.go:202 cleaner.remove: name != \"\" && m.Get(name) != nil with ||",
+        "clean.go:261 cleaner.tagTypes: without removed[t.Kind] = true",
+        "clean.go:386 Size: n >= 1<<20 with >",
+        "edit.go:112 Edit.pictures: without c.Type = audiotag.PictureFront",
+        "edit.go:47 FieldName: len(n) > 64 with >=",
+        "edit.go:51 FieldName: r >= '0' with >",
+        "edit.go:71 LoadCover: without p.Depth = 32",
         "list.go:48 List: return nil for the error err (no test gets there)",
-        "list.go:65 List: err != nil || fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 with &&",
-        "replaygain.go:120 keepPlan: without p.Padding = t.Padding",
         "replaygain.go:143 GainPlan: without m.Delete(FieldTrackPeak)",
         "replaygain.go:69 Measure: return nil for the error fmt.Errorf(\"%w: %d channels at %d Hz\", audiodec.ErrDecode, info.Cha...",
-        "undo.go:110 Undo.drop: not (e.after == nil)",
-        "undo.go:142 Undo.Restore: e != nil && e.after != nil with ||",
-        "undo.go:193 restore: return nil for the error err (no test gets there)",
-        "undo.go:205 restore: without os.Remove(tmp)",
-        "undo.go:223 restore: without err = out.Sync()",
+        "undo.go:168 Undo.forget: without os.Remove(e.data)",
+        "undo.go:170 Undo.forget: without u.order = slices.DeleteFunc(u.order, func(p string) bool { return p...",
+        "undo.go:226 restore: without err = cerr",
+        "undo.go:238 restore: without os.Remove(tmp)",
         "undo.go:73 Undo.save: u.n-- for u.n++",
         "undo.go:86 Undo.save: without err = w.Flush()",
-        "undo.go:88 Undo.save: not (err == nil)"
+        "undo.go:88 Undo.save: not (err == nil)",
+        "undo.go:89 Undo.save: without err = cerr"
       ]
     },
     "internal/audiotag": {
-      "source": "be9781bb01d5cac2",
-      "total": 1150,
+      "source": "fd2761b18a4c8375",
+      "total": 1131,
       "tried": 150,
-      "killed": 135,
+      "killed": 140,
       "survived": [
-        "ape.go:211 apeWriter.inPlaceOf: without w.done[upperASCII(it.Key)] = true",
-        "ape.go:295 lyrics3EndingAt: string(tail[6:]) == \"LYRICS200\" && isDigits(string(tail[:6])) with ||",
-        "audiotag.go:334 reader.read: return nil for the error rd.err",
-        "audiotag.go:458 trailingAt: end-start >= 128 with >",
+        "ape.go:239 apeWriter.field: without w.done[upper] = true",
+        "ape.go:301 lyrics3EndingAt: pos >= start with >",
+        "audiotag.go:325 reader.read: n < 0 with <=",
+        "audiotag.go:449 readTrailing: n > 1 with >=",
         "flac.go:157 parseFLACPicture: ok1 && ok2 && ok3 with ||",
-        "flac.go:157 parseFLACPicture: typ > 255 with >=",
-        "flac.go:257 encodeFLACHead: len(b.data) > maxBlock with >=",
-        "id3v2_frames.go:239 dateWithDay: len(year) == 4 && isDigits(year) && len(ddmm) == 4 with ||",
-        "id3v2_write.go:151 samePicture: a.Type == b.Type && a.MIME == b.MIME with ||",
-        "id3v2_write.go:296 encodeLangFrame: without b = append(b, 0xFF, 0xFE)",
-        "id3v2_write.go:305 encodeAPIC: not (mime == \"\")",
-        "id3v2_write.go:311 encodeAPIC: without b = append(b, encodeText(p.Description, enc)...)",
-        "mpeg.go:64 findMPEG: i+4 <= len(buf) with <",
-        "text.go:72 decodeUTF16: b[0] == 0xFE && b[1] == 0xFF with ||",
-        "verify.go:99 expected: err != nil || t == nil with &&"
+        "flac.go:86 parseVorbis: return nil for the error damaged(\"Vorbis comment\")",
+        "id3v1.go:48 encodeID3v1: n < 256 with <=",
+        "id3v2.go:52 validFrameID: len(id) > 0 with >=",
+        "verify.go:87 expected: return nil for the error checkFailed(\"ID3v2 encoding\") (no test gets there)",
+        "write.go:94 AudioHash: without h.Write(b.Data)"
       ]
     },
     "internal/core": {
@@ -320,9 +307,9 @@
       ]
     },
     "internal/fsutil": {
-      "source": "e945be68c743ddb5",
-      "total": 128,
-      "tried": 128,
+      "source": "0be516426542fb8d",
+      "total": 131,
+      "tried": 131,
       "killed": 110,
       "survived": [
         "atomic.go:17 Sync: without err = f.Sync()",
@@ -335,10 +322,13 @@
         "atomic.go:78 SameFile: err1 == nil && err2 == nil with ||",
         "info_windows.go:17 Hidden: ok && d.FileAttributes&(windows.FILE_ATTRIBUTE_HIDDEN|windows.FILE_... with ||",
         "info_windows.go:38 CopyTimes: return nil for the error &os.PathError{Op: \"settime\", Path: path, Err: err} (no test gets there)",
-        "names.go:40 Names.Place: without os.Remove(tmp)",
-        "names.go:44 Names.Place: without os.Remove(tmp) (no test gets there)",
-        "names.go:45 Names.Place: return nil for the error fmt.Errorf(\"no free name for %s\", name) (no test gets there)",
-        "names.go:72 Names.reserve: return nil for the error err",
+        "names.go:40 Names.Place: without err = RenameNoReplace(tmp, dst)",
+        "names.go:44 Names.Place: not (!errors.Is(err, fs.ErrExist)) (no test gets there)",
+        "names.go:45 Names.Place: without os.Remove(tmp) (no test gets there)",
+        "names.go:46 Names.Place: return nil for the error err (no test gets there)",
+        "names.go:49 Names.Place: without os.Remove(tmp) (no test gets there)",
+        "names.go:50 Names.Place: return nil for the error fmt.Errorf(\"no free name for %s\", name) (no test gets there)",
+        "names.go:77 Names.reserve: return nil for the error err",
         "replace_windows.go:101 rescue: without time.Sleep(50 * time.Millisecond)",
         "replace_windows.go:77 replace: not (statErr == nil)",
         "replace_windows.go:78 replace: without keepCreation(before, dst)",
@@ -382,54 +372,46 @@
       ]
     },
     "internal/pdf": {
-      "source": "31633d17c5c012b1",
-      "total": 493,
+      "source": "48bef64c3ef1b64f",
+      "total": 510,
       "tried": 150,
-      "killed": 107,
+      "killed": 115,
       "survived": [
-        "compress.go:126 recompressJPEGs: without entries[i].Object = *sd",
-        "compress.go:158 eligible: ok && m != nil with ||",
-        "compress.go:205 recompressOne: buf.Len() >= len(sd.Raw) with >",
-        "compress.go:213 recompressOne: without sd.Content = nil",
-        "compress.go:79 Compress: q > 0 with >=",
-        "edit.go:128 rearrange: return nil for the error fmt.Errorf(\"page %d is missing\", i) (no test gets there)",
-        "edit.go:163 rearrange: return nil for the error err (no test gets there)",
-        "edit.go:171 rearrange: without pc.PageCount = len(edits)",
-        "edit.go:177 own: d[\"Resources\"] == nil && inh.Resources != nil with ||",
-        "edit.go:195 editor.removeRest: return nil for the error err (no test gets there)",
-        "edit.go:198 editor.removeRest: return nil for the error err (no test gets there)",
-        "edit.go:201 editor.removeRest: return nil for the error err (no test gets there)",
-        "edit.go:207 editor.removeRest: return nil for the error err (no test gets there)",
-        "edit.go:225 editor.removeRest: without delete(p.d, \"PieceInfo\")",
-        "edit.go:228 editor.removeRest: without clear(p.d)",
-        "edit.go:282 editor.parts: without add(d[\"Thumb\"])",
-        "edit.go:300 editor.trimResources: err != nil || o == nil with &&",
-        "edit.go:355 editor.usedObjects: sd == nil || sd.Subtype() == nil with &&",
-        "edit.go:355 editor.usedObjects: sd == nil || sd.Subtype() == nil || *sd.Subtype() != \"Form\" with &&",
-        "edit.go:371 mentions: r <= ' ' || r > '~' || strings.ContainsRune(\"#()<>[]{}/%\", r) with &&",
-        "edit.go:84 copyPages: not (p.Rotate == deg)",
-        "editbookmarks.go:104 editor.dropTree: not (d != nil)",
+        "compress.go:189 recompressOne: int64(c.Width)*int64(c.Height) > maxPixels with >=",
+        "compress.go:222 recompressOne: without sd.Dict[\"Filter\"] = types.Name(\"DCTDecode\")",
+        "edit.go:129 rearrange: return nil for the error err (no test gets there)",
+        "edit.go:151 rearrange: return nil for the error err (no test gets there)",
+        "edit.go:161 rearrange: return nil for the error err (no test gets there)",
+        "edit.go:197 own: d[\"Rotate\"] == nil && inh.Rotate != 0 with ||",
+        "edit.go:215 editor.removeRest: return nil for the error err (no test gets there)",
+        "edit.go:218 editor.removeRest: return nil for the error err (no test gets there)",
+        "edit.go:234 editor.removeRest: without delete(p.d, \"B\")",
+        "edit.go:235 editor.removeRest: without delete(p.d, \"StructParents\")",
+        "edit.go:236 editor.removeRest: without delete(p.d, \"PieceInfo\")",
+        "edit.go:311 editor.trimResources: err != nil || o == nil with &&",
+        "edit.go:318 editor.trimResources: return nil for the error err (no test gets there)",
+        "edit.go:354 editor.hasMask: err != nil || d == nil with &&",
+        "edit.go:392 mentions: r <= ' ' || r > '~' || strings.ContainsRune(\"#()<>[]{}/%\", r) with &&",
+        "edit.go:44 Rearrange: return nil for the error err",
+        "edit.go:85 copyPages: return nil for the error err (no test gets there)",
+        "edit.go:94 copyPages: return nil for the error err (no test gets there)",
         "editbookmarks.go:104 editor.dropTree: not (err == nil)",
-        "editbookmarks.go:139 editor.annotations: err != nil || a == nil with &&",
-        "editbookmarks.go:142 editor.annotations: without delete(a, \"StructParent\")",
-        "editbookmarks.go:168 editor.bookmarks: without e.Outlines = nil",
-        "editbookmarks.go:177 editor.outline: depth > 100 with >=",
-        "editbookmarks.go:210 editor.outline: not (*c > 0)",
+        "editbookmarks.go:143 editor.annotations: a[\"Dest\"] != nil && e.toGone(a[\"Dest\"], true) with ||",
+        "editbookmarks.go:206 editor.outline: without delete(it, \"Dest\")",
+        "editbookmarks.go:207 editor.outline: without delete(it, \"A\")",
         "editbookmarks.go:211 editor.outline: without visible += open",
         "editbookmarks.go:218 editor.outline: without delete(d, \"Count\")",
         "editbookmarks.go:219 editor.outline: *c < 0 with <=",
-        "editbookmarks.go:219 editor.outline: c != nil && *c < 0 with ||",
         "editbookmarks.go:221 editor.outline: not (depth == 0) (no test gets there)",
         "editbookmarks.go:238 chain: without link(it, \"Prev\", i-1)",
         "editbookmarks.go:241 chain: without link(d, \"First\", 0)",
         "editbookmarks.go:264 editor.form: without form[\"Fields\"] = left",
-        "editbookmarks.go:270 editor.form: not (order != nil)",
-        "editbookmarks.go:271 editor.form: without form[\"CO\"] = slices.DeleteFunc(slices.Clone(order), e.isGone)",
-        "editbookmarks.go:277 editor.fields: depth > 50 with >=",
+        "editbookmarks.go:302 editor.fields: not (ok) (no test gets there)",
+        "editbookmarks.go:58 editor.prune: len(n.Kids) > 0 with >=",
         "editbookmarks.go:79 editor.prune: without keys = append(keys, k)",
         "ops.go:37 plainConf: without conf.Optimize = false",
-        "ops.go:69 pageSizes: without box = b.MediaBox() (no test gets there)",
-        "resize.go:43 downscale: without acc[2] += uint32(bl)"
+        "ops.go:40 plainConf: without conf.OptimizeDuplicateContentStreams = false",
+        "resize.go:19 downscale: h > w with >="
       ]
     },
     "internal/protonpass": {
@@ -470,7 +452,7 @@
       "source": "4c1690d478a70451",
       "total": 54,
       "tried": 54,
-      "killed": 46,
+      "killed": 45,
       "survived": [
         "recycle_windows.go:140 New: int32(hr) >= 0 with >",
         "recycle_windows.go:140 New: not (int32(hr) >= 0)",
@@ -479,7 +461,8 @@
         "recycle_windows.go:205 recycleFile: without pin.Pin(s.vtbl)",
         "recycle_windows.go:282 finalPath: err != nil || n == 0 with &&",
         "recycle_windows.go:282 finalPath: err != nil || n == 0 || int(n) > len(buf) with &&",
-        "recycle_windows.go:282 finalPath: int(n) > len(buf) with >="
+        "recycle_windows.go:282 finalPath: int(n) > len(buf) with >=",
+        "recycle_windows.go:308 KeepAwake: without runtime.LockOSThread()"
       ]
     },
     "internal/rename": {
@@ -516,13 +499,13 @@
     }
   },
   "sources": {
-    "internal/audio": "b0aa326cc0f396ac",
-    "internal/audiotag": "be9781bb01d5cac2",
+    "internal/audio": "299e0f4eca0ac311",
+    "internal/audiotag": "fd2761b18a4c8375",
     "internal/core": "77f895b0ee11e186",
     "internal/folderrun": "ac878310bd0c2472",
-    "internal/fsutil": "e945be68c743ddb5",
+    "internal/fsutil": "0be516426542fb8d",
     "internal/img": "aea0a6262fe26a7b",
-    "internal/pdf": "31633d17c5c012b1",
+    "internal/pdf": "48bef64c3ef1b64f",
     "internal/protonpass": "5afd84594e6cb7b5",
     "internal/recycle": "4c1690d478a70451",
     "internal/rename": "84f9ef51a93041bc"

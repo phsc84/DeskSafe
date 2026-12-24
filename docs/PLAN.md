@@ -10,7 +10,7 @@
 
 | ID | What | Who | State |
 |---|---|---|---|
-| RF-36 | Tests that notice 80 % of the deliberate bugs | Developer | done 2026-12-24: 83.9 % |
+| RF-36 | Tests that notice 80 % of the deliberate bugs | Developer | done 2026-12-24: 85.3 % |
 | RF-37 | A test for each failure of an operation that changes files | Developer | done 2026-12-24 |
 | RF-38 | Full review of all critical packages | Developer | done 2026-12-24: 5 serious, SF-1 to SF-7 |
 | RF-39 | Second full review, after the fixes | Developer | done 2026-12-24: 5 serious, SF-8 to SF-13 |
@@ -51,7 +51,7 @@ Next free IDs: SF-14, RF-41.
 
 | Measure | Start | Result |
 |---|---|---|
-| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 83.9 %, with a new choice of 150 for each package |
+| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
 | Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), all fixed; RF-40 decides |
 
