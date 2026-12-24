@@ -3,6 +3,7 @@
 package widget
 
 import (
+	"runtime"
 	"testing"
 	"unsafe"
 
@@ -372,6 +373,24 @@ func TestPanelTips(t *testing.T) {
 	if got := p.tipOf(name); got != `C:\Users\anna\Documents` {
 		t.Fatalf("a label that fits shows only its own tip: %q", got)
 	}
+
+	// What Windows sends when a tip is about to show. Pinned, as the address
+	// goes through Windows and back.
+	info := &win32.NMTTDispInfo{Hdr: win32.NMHdr{HwndFrom: p.tip, IDFrom: uintptr(name), Code: win32.TTN_GETDISPINFOW}}
+	var pin runtime.Pinner
+	pin.Pin(info)
+	defer pin.Unpin()
+	passed := 0
+	p.OnNotify = func(*win32.NMHdr) uintptr { passed++; return 7 }
+	win32.SendMessage(p.HWND(), win32.WM_NOTIFY, 0, uintptr(unsafe.Pointer(info)))
+	if got := windows.UTF16PtrToString(info.Text); got != `C:\Users\anna\Documents` || passed != 0 {
+		t.Fatalf("the tip shows %q, passed on %d times", got, passed)
+	}
+	info.Hdr.HwndFrom = name
+	if r := win32.SendMessage(p.HWND(), win32.WM_NOTIFY, 0, uintptr(unsafe.Pointer(info))); r != 7 || passed != 1 {
+		t.Fatalf("other controls are for the owner: result %d, passed on %d times", r, passed)
+	}
+
 	win32.SetWindowPos(path, win32.Rect{Right: 2000, Bottom: 20})
 	if got := p.tipOf(path); got != "" {
 		t.Fatalf("a path that fits has no tip: %q", got)
