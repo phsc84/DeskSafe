@@ -124,5 +124,5 @@ Some tests cannot pass inside a sandbox. For them, `sandbox` in `project.json` n
   ```
 
 - **Not measured:** `third_party`, which holds the WebAssembly modules from their own repositories.
-- **Manual checklist:** [TEST-CHECKLIST.md](TEST-CHECKLIST.md).
+- **Manual checklist:** [GUIDE-test.md](GUIDE-test.md).
 - **Exceptions** come from what SPEC-refactoring section 6 decided against.
