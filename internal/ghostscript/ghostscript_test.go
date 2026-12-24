@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"slices"
 	"testing"
 	"time"
@@ -111,6 +113,13 @@ func TestRunaway(t *testing.T) {
 	if err := os.WriteFile(ps, []byte("0 1 400000000 { pop } for quit"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// Go can't interrupt compiled WebAssembly. A garbage collection that starts now would wait for the loop, and
+	// everything else for it (SPEC-thirdparty TP-8).
+	if err := Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	runtime.GC()
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	start := time.Now()
