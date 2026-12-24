@@ -48,13 +48,14 @@ const (
 	classIcon     = "DeskSafeIcon"
 	classSidebar  = "DeskSafeSidebar"
 	classExpander = "DeskSafeExpander"
-	classPages    = "DeskSafePages"
+	classTiles    = "DeskSafeTiles"
+	classPicture  = "DeskSafePicture"
 )
 
 func registerClasses() error {
 	classesOnce.Do(func() {
 		wndProcPtr = windows.NewCallback(wndProc)
-		for _, name := range []string{classPanel, classIcon, classSidebar, classExpander, classPages} {
+		for _, name := range []string{classPanel, classIcon, classSidebar, classExpander, classTiles, classPicture} {
 			// The widgets draw relative to their size (the sidebar's bottom
 			// group, a centered glyph, the bar's fill), so a resize repaints
 			// all of them; without it Windows repaints only the uncovered
@@ -63,6 +64,9 @@ func registerClasses() error {
 			var style uint32 = win32.CS_HREDRAW | win32.CS_VREDRAW
 			if name == classPanel {
 				style = 0
+			}
+			if name == classTiles {
+				style |= win32.CS_DBLCLKS
 			}
 			wc := win32.WndClassEx{
 				Style:     style,
@@ -174,3 +178,8 @@ func text(hdc uintptr, t *Theme, s string, r win32.Rect, style TextStyle, color 
 
 // FillRect fills r of hdc with color: for cells that other controls draw.
 func FillRect(hdc uintptr, r win32.Rect, color Color) { fill(hdc, r, color) }
+
+// DrawText draws s in r of hdc in style and color: for cells that other controls draw.
+func DrawText(hdc uintptr, t *Theme, s string, r win32.Rect, style TextStyle, color Color, flags uint32) {
+	text(hdc, t, s, r, style, color, flags)
+}

@@ -55,7 +55,7 @@ const (
 	WindowWidth, WindowHeight       = 1000, 700
 	WindowMinWidth, WindowMinHeight = 820, 600
 	SidebarWidth                    = 160
-	SidebarRowHeight                = 34
+	SidebarRowHeight                = 26
 	StatusBarHeight                 = 24
 	ContentPaddingX                 = 18
 	ContentPaddingY                 = 16

@@ -36,15 +36,14 @@ func TestCurrentPaletteFollowsTheSystem(t *testing.T) {
 	}
 }
 
-func TestDrawBadgeAndFillRectInACell(t *testing.T) {
+func TestDrawTextAndFillRectInACell(t *testing.T) {
 	th, _ := testTheme(t)
 	hdc, px := canvas(t, 120, 24)
 	cell := win32.Rect{Right: 120, Bottom: 24}
 	FillRect(hdc, cell, Light.Surface)
-	DrawBadge(hdc, th, cell, "DIFF 3", Light.Warning, Light.WarningBack)
-	expect(t, "left of the badge", px(2, 12), Light.Surface)
-	expect(t, "badge fill", px(9, 12), Light.WarningBack)
-	expect(t, "right of the badge", px(118, 12), Light.Surface)
+	DrawText(hdc, th, "███", cell, TextBody, Light.Warning, win32.DT_LEFT|win32.DT_VCENTER|win32.DT_SINGLELINE)
+	expect(t, "text", px(9, 12), Light.Warning)
+	expect(t, "beside the text", px(118, 12), Light.Surface)
 }
 
 func TestListHeaderIsDrawnInTheTheme(t *testing.T) {

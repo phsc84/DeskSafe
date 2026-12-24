@@ -21,7 +21,7 @@ type PanelStyle struct {
 
 // Panel is a container: pages and cards. It paints its background (and a
 // card's border), gives its text controls their colors, draws its primary
-// buttons, and passes commands and link clicks to OnCommand. All text is in
+// buttons, and passes commands to OnCommand. All text is in
 // standard controls, so screen readers and UI Automation see names, roles
 // and control IDs.
 type Panel struct {
@@ -53,7 +53,6 @@ type child struct {
 	color   Color
 	primary bool
 	button  bool // painted by StyleButton
-	link    bool
 	styled  bool // false for widgets that draw their own text
 	// cuts is set for one-line text that may be shortened with "…".
 	cuts bool
@@ -99,12 +98,6 @@ func (p *Panel) PrimaryButton(text string, id uintptr) win32.HWND {
 // Checkbox creates a standard checkbox; its clicks reach OnCommand.
 func (p *Panel) Checkbox(text string, id uintptr) win32.HWND {
 	return p.add(child{style: TextBody, styled: true}, "BUTTON", text, win32.WS_TABSTOP|win32.BS_AUTOCHECKBOX, id)
-}
-
-// Link creates a link; its click reaches OnCommand with code 0.
-func (p *Panel) Link(text string, id uintptr) win32.HWND {
-	markup := "<a>" + strings.ReplaceAll(text, "<", "") + "</a>"
-	return p.add(child{style: TextSmall, link: true, styled: true}, win32.WC_LINK, markup, win32.WS_TABSTOP|win32.LWS_TRANSPARENT, id)
 }
 
 // Adopt makes the panel destroy hwnd with its other children on Clear.
@@ -217,12 +210,6 @@ func (p *Panel) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) (ui
 		if hdr.Code == win32.TTN_GETDISPINFOW && p.tip != 0 && hdr.HwndFrom == p.tip {
 			p.tipText, _ = windows.UTF16FromString(p.tipOf(win32.HWND(hdr.IDFrom)))
 			win32.TooltipTextOf(hdr).Text = &p.tipText[0]
-			return 0, true
-		}
-		if c := p.find(hdr.HwndFrom); c != nil && c.link && (hdr.Code == win32.NM_CLICK || hdr.Code == win32.NM_RETURN) {
-			if p.OnCommand != nil {
-				p.OnCommand(uint16(hdr.IDFrom), 0)
-			}
 			return 0, true
 		}
 		if p.OnNotify != nil {
@@ -375,6 +362,9 @@ func (p *Panel) tipOf(hwnd win32.HWND) string {
 	var lines []string
 	if c.cuts {
 		text := win32.Text(hwnd)
+		if win32.Style(hwnd)&win32.SS_NOPREFIX == 0 {
+			text = shown(text)
+		}
 		w, _ := p.theme.Fonts.Measure(text, c.style)
 		if w > win32.ClientRect(hwnd).Width() {
 			lines = append(lines, text)

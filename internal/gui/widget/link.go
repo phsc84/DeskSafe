@@ -3,34 +3,18 @@
 package widget
 
 import (
+	"strings"
+
 	"github.com/phsc84/desksafe/internal/gui/win32"
 
 	"golang.org/x/sys/windows"
 )
 
 // LinkButton creates a button that looks like a link, for places in the window. In contrast to
-// SysLink it shows its text as it is, so it may come from the Mac (SPEC-gui §18.9).
+// SysLink its text has no markup; & marks its access key, so texts of files are escaped (SEC-7).
 func (p *Panel) LinkButton(label string, id uintptr) win32.HWND {
 	h := p.add(child{style: TextBody, styled: true}, "BUTTON", label, win32.WS_TABSTOP|win32.BS_PUSHBUTTON, id)
 	paintWith(h, func(hdc uintptr, r win32.Rect) { paintLink(p.theme, h, hdc, r, p.style.Back) })
-	return h
-}
-
-// BadgeButton creates a button on a filled badge; colors returns what it is drawn with.
-func (p *Panel) BadgeButton(label string, id uintptr, colors func() (fore, back Color)) win32.HWND {
-	h := p.add(child{style: TextCaption, styled: true}, "BUTTON", label, win32.WS_TABSTOP|win32.BS_PUSHBUTTON, id)
-	paintWith(h, func(hdc uintptr, r win32.Rect) {
-		fill(hdc, r, p.style.Back)
-		fore, back := colors()
-		line := back
-		if focusShown(h) || win32.IsHot(h) {
-			line = fore
-		}
-		r.Right--
-		r.Bottom--
-		roundRect(hdc, r, p.theme.Scale.Px(ControlRadius*2), back, line)
-		buttonText(h, hdc, r, fore, win32.DT_CENTER)
-	})
 	return h
 }
 
@@ -38,12 +22,15 @@ func focusShown(h win32.HWND) bool {
 	return win32.SendMessage(h, win32.BM_GETSTATE, 0, 0)&win32.BST_FOCUS != 0 && win32.SendMessage(h, win32.WM_QUERYUISTATE, 0, 0)&win32.UISF_HIDEFOCUS == 0
 }
 
-// buttonText draws the text without access keys: & is shown as such.
+// buttonText draws the text with its access key.
 func buttonText(h win32.HWND, hdc uintptr, r win32.Rect, color Color, flags uint32) {
 	old := win32.SelectFont(hdc, windows.Handle(win32.SendMessage(h, win32.WM_GETFONT, 0, 0)))
 	win32.SetBkModeTransparent(hdc)
 	win32.SetTextColor(hdc, uint32(color))
-	win32.DrawText(hdc, win32.Text(h), r, flags|win32.DT_VCENTER|win32.DT_SINGLELINE|win32.DT_NOPREFIX|win32.DT_END_ELLIPSIS)
+	if win32.SendMessage(h, win32.WM_QUERYUISTATE, 0, 0)&win32.UISF_HIDEACCEL != 0 {
+		flags |= win32.DT_HIDEPREFIX
+	}
+	win32.DrawText(hdc, win32.Text(h), r, flags|win32.DT_VCENTER|win32.DT_SINGLELINE|win32.DT_END_ELLIPSIS)
 	win32.SelectFont(hdc, old)
 }
 
@@ -63,7 +50,7 @@ func paintLink(t *Theme, h win32.HWND, hdc uintptr, r win32.Rect, back Color) {
 	inner.Left += t.Scale.Px(LinkPadding)
 	buttonText(h, hdc, inner, color, win32.DT_LEFT)
 	if win32.IsHot(h) && win32.IsEnabled(h) {
-		w, th := t.Fonts.Measure(win32.Text(h), TextBody)
+		w, th := t.Fonts.Measure(shown(win32.Text(h)), TextBody)
 		y := r.Top + (r.Height()+th)/2
 		fill(hdc, win32.Rect{Left: inner.Left, Top: y, Right: min(inner.Left+w, r.Right), Bottom: y + max(t.Scale.Px(1), 1)}, color)
 	}
@@ -138,31 +125,30 @@ func (p *Panel) PopTip() {
 	}
 }
 
-// GlyphCalendar opens the calendar of a date field.
-var GlyphCalendar = Glyph{0xE787, "▦"}
+// shown is a text without the marks of access keys, as it is drawn.
+func shown(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(s, "&&", "\x00"), "&", ""), "\x00", "&")
+}
 
-// GlyphButton creates a push button with a glyph; name is what screen readers say.
-func (p *Panel) GlyphButton(g Glyph, name string, id uintptr) win32.HWND {
-	style := TextIconSmall
-	if !p.theme.Fonts.Glyphs {
-		style = TextBody
+// AccessLabel creates a text whose access key (&) leads to the next field; it is cut off with "…" when there
+// is no room.
+func (p *Panel) AccessLabel(label string, style TextStyle, color Color) win32.HWND {
+	return p.add(child{style: style, color: color, styled: true, cuts: true}, "STATIC", label, win32.SS_ENDELLIPSIS, 0)
+}
+
+// Radio creates a radio button; one after the other they form a group, which first starts.
+func (p *Panel) Radio(label string, first bool, id uintptr) win32.HWND {
+	style := uint32(win32.BS_AUTORADIOBUTTON)
+	if first {
+		style |= win32.WS_GROUP
 	}
-	h := p.add(child{style: style, styled: true, button: true}, "BUTTON", p.theme.Fonts.GlyphText(g), win32.WS_TABSTOP|win32.BS_PUSHBUTTON, id)
+	return p.add(child{style: TextBody, styled: true}, "BUTTON", label, style, id)
+}
+
+// Progress creates a progress bar from 0 to 1000.
+func (p *Panel) Progress(name string) win32.HWND {
+	h := p.add(child{}, win32.PROGRESS_CLASS, "", 0, 0)
+	win32.SendMessage(h, win32.PBM_SETRANGE32, 0, 1000)
 	win32.SetAccessibleName(h, name)
-	return h
-}
-
-// List creates a list box: the suggestions of a field.
-func (p *Panel) List(id uintptr) win32.HWND {
-	return p.add(child{style: TextBody, styled: true}, "LISTBOX", "", win32.WS_VSCROLL|win32.LBS_NOTIFY|win32.LBS_NOINTEGRALHEIGHT, id)
-}
-
-// TextEdit creates a plain text editor: monospaced, no line wrap, at most limit characters.
-func (p *Panel) TextEdit(limit int, id uintptr) win32.HWND {
-	const style = win32.ES_MULTILINE | win32.ES_AUTOVSCROLL | win32.ES_AUTOHSCROLL | win32.ES_NOHIDESEL | win32.ES_WANTRETURN |
-		win32.WS_VSCROLL | win32.WS_HSCROLL | win32.WS_TABSTOP | win32.WS_BORDER
-	h := p.add(child{style: TextMono, styled: true}, win32.MSFTEDIT_CLASS, "", style, id)
-	win32.InitTextEdit(h, limit)
-	win32.SetTextEditColors(h, uint32(p.theme.Palette.Text), uint32(p.style.Back))
 	return h
 }

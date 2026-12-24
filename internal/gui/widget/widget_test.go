@@ -100,14 +100,13 @@ func TestPanelPassesClicksAndLinks(t *testing.T) {
 	var got [][2]uint16
 	p.OnCommand = func(id, code uint16) { got = append(got, [2]uint16{id, code}) }
 	button := p.Button("&Check again", 41)
-	link := p.Link("Show details", 42)
+	link := p.LinkButton("Show details", 42)
 	if button == 0 || link == 0 {
 		t.Fatal("controls not created")
 	}
 	win32.SendMessage(p.HWND(), win32.WM_COMMAND, uintptr(41)|uintptr(win32.BN_CLICKED)<<16, uintptr(button))
-	hdr := win32.NMHdr{HwndFrom: link, IDFrom: 42, Code: win32.NM_CLICK}
-	win32.SendMessage(p.HWND(), win32.WM_NOTIFY, 42, uintptr(unsafe.Pointer(&hdr)))
-	if len(got) != 2 || got[0] != [2]uint16{41, win32.BN_CLICKED} || got[1] != [2]uint16{42, 0} {
+	win32.SendMessage(p.HWND(), win32.WM_COMMAND, uintptr(42)|uintptr(win32.BN_CLICKED)<<16, uintptr(link))
+	if len(got) != 2 || got[0] != [2]uint16{41, win32.BN_CLICKED} || got[1] != [2]uint16{42, win32.BN_CLICKED} {
 		t.Fatalf("commands %v", got)
 	}
 

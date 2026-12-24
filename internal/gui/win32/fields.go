@@ -41,6 +41,8 @@ const (
 	WM_CHANGEUISTATE  = 0x0127
 	XBUTTON1          = 1
 	VK_ESCAPE         = 0x1B
+	VK_DELETE         = 0x2E
+	VK_LBUTTON        = 0x01
 	VK_CONTROL        = 0x11
 	VK_SHIFT          = 0x10
 	VK_MENU           = 0x12

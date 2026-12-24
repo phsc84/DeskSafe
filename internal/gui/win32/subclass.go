@@ -9,6 +9,7 @@ import "golang.org/x/sys/windows"
 // Button state and UI state constants.
 const (
 	BM_GETSTATE      = 0x00F2
+	BM_CLICK         = 0x00F5
 	BM_SETSTATE      = 0x00F3
 	BM_SETSTYLE      = 0x00F4
 	BST_PUSHED       = 0x0004

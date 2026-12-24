@@ -11,6 +11,8 @@ type SidebarItem struct {
 	// Bottom puts the item in the group at the sidebar's bottom edge,
 	// below a line.
 	Bottom bool
+	// Heading is a title above the items after it, which can't be selected.
+	Heading bool
 }
 
 // Sidebar is the navigation: one tab stop, arrow keys, Home and End move
@@ -52,8 +54,11 @@ func (s *Sidebar) SetCounts(index int, waiting, fresh, name string) {
 	win32.Invalidate(s.hwnd)
 }
 
-// Sidebar padding around the rows, in DIPs.
-const sidebarPadding = 8
+// Sidebar padding around the rows and height of a heading, in DIPs.
+const (
+	sidebarPadding = 8
+	sidebarHeading = 22
+)
 
 // NewSidebar creates the navigation on parent.
 func NewSidebar(t *Theme, parent win32.HWND, id uintptr, items []SidebarItem) (*Sidebar, error) {
@@ -75,7 +80,7 @@ func (s *Sidebar) Selected() int { return s.selected }
 
 // Select selects item index without calling OnSelect.
 func (s *Sidebar) Select(index int) {
-	if index < 0 || index >= len(s.items) || index == s.selected || s.hidden[index] {
+	if !s.selectable(index) || index == s.selected {
 		return
 	}
 	s.selected = index
@@ -109,9 +114,13 @@ func (s *Sidebar) announce() {
 	}
 }
 
+func (s *Sidebar) selectable(index int) bool {
+	return index >= 0 && index < len(s.items) && !s.hidden[index] && !s.items[index].Heading
+}
+
 // choose selects index and tells the owner.
 func (s *Sidebar) choose(index int) {
-	if index < 0 || index >= len(s.items) || s.hidden[index] {
+	if !s.selectable(index) {
 		return
 	}
 	s.Select(index)
@@ -131,7 +140,7 @@ func (s *Sidebar) move(index int) {
 // (+1 or -1), or the selected one at the end.
 func (s *Sidebar) step(dir int) int {
 	for i := s.selected + dir; i >= 0 && i < len(s.items); i += dir {
-		if !s.hidden[i] {
+		if s.selectable(i) {
 			return i
 		}
 	}
@@ -145,7 +154,7 @@ func (s *Sidebar) end(dir int) int {
 		i = len(s.items) - 1
 	}
 	for ; i >= 0 && i < len(s.items); i -= dir {
-		if !s.hidden[i] {
+		if s.selectable(i) {
 			return i
 		}
 	}
@@ -168,13 +177,19 @@ func (s *Sidebar) rowRect(i int, client win32.Rect) win32.Rect {
 		bottom := client.Bottom - pad - int32(below)*row
 		return win32.Rect{Left: client.Left + pad, Top: bottom - row, Right: client.Right - pad, Bottom: bottom}
 	}
-	above := 0
+	top := client.Top + pad
 	for j := range i {
-		if !s.items[j].Bottom && !s.hidden[j] {
-			above++
+		switch {
+		case s.items[j].Bottom || s.hidden[j]:
+		case s.items[j].Heading:
+			top += sc.Px(sidebarHeading)
+		default:
+			top += row
 		}
 	}
-	top := client.Top + pad + int32(above)*row
+	if s.items[i].Heading {
+		row = sc.Px(sidebarHeading)
+	}
 	return win32.Rect{Left: client.Left + pad, Top: top, Right: client.Right - pad, Bottom: top + row}
 }
 
@@ -208,6 +223,11 @@ func (s *Sidebar) paint(hdc uintptr, r win32.Rect) {
 		}
 		row := s.rowRect(i, r)
 		color := pal.TextSecondary
+		if item.Heading {
+			row.Left += sc.Px(8)
+			text(hdc, s.theme, item.Text, row, TextCaption, color, win32.DT_LEFT|win32.DT_BOTTOM|win32.DT_SINGLELINE|win32.DT_NOPREFIX|win32.DT_END_ELLIPSIS)
+			continue
+		}
 		if i == s.hover && i != s.selected {
 			// The row under the mouse gets the selected row's fill, without
 			// its bar.
@@ -324,7 +344,7 @@ func (s *Sidebar) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) (
 func (s *Sidebar) rowAt(y int32) int {
 	client := win32.ClientRect(s.hwnd)
 	for i := range s.items {
-		if r := s.rowRect(i, client); !s.hidden[i] && y >= r.Top && y < r.Bottom {
+		if r := s.rowRect(i, client); s.selectable(i) && y >= r.Top && y < r.Bottom {
 			return i
 		}
 	}

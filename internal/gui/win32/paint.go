@@ -43,6 +43,7 @@ const (
 	DT_CENTER       = 0x0001
 	DT_RIGHT        = 0x0002
 	DT_VCENTER      = 0x0004
+	DT_BOTTOM       = 0x0008
 	DT_SINGLELINE   = 0x0020
 	DT_WORDBREAK    = 0x0010
 	DT_NOPREFIX     = 0x0800
