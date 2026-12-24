@@ -825,8 +825,11 @@ func TestEditTags(t *testing.T) { // SPEC-audio 5.3
 	}
 	w.dlg.save = filepath.Join(w.dir, "saved.png")
 	w.click("cover-save")
-	w.until("the picture", func() bool { return there(w.dlg.save) && w.screen().Foot != nil })
+	w.settle() // not only for a result line: "2 saved" is still there
 	w.foot(view.OK, "Saved as saved.png.")
+	if !there(w.dlg.save) {
+		t.Error("the picture isn't saved")
+	}
 	w.click("cover-remove")
 	w.click("clear") // asks (ED-7), and the answer is no
 	if len(w.column(1)) != 2 {
