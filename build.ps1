@@ -1,14 +1,10 @@
 # Builds a stripped Windows binary into .\dist
-#   DeskSafe.exe  the app (local web interface, no console window)
+#   DeskSafe.exe  the app (its own window, no console)
 param([string]$Version = (git describe --tags --always --dirty 2>$null))
 if (-not $Version) { $Version = "dev" }
 
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path dist | Out-Null
-
-# The Proton Pass export viewer, embedded into the exe (docs/SPEC-passwords.md PW-5)
-go run ./cmd/passview/build
-if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 go vet ./...
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

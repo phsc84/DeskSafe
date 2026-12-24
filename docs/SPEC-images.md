@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | Draft 6 (2026-12-09): implemented behind `-experimental` (SPEC-webui decision 12); libde265 shim ABI 2; HS-4 done; HS-2, HS-3 and the Windows check open. Draft 5: HS-1 done, fork `wazero-libde265` released. Draft 2: metadata is kept (IM-7), licences settled. Draft 3: decoder updates (IM-3a), patent note (section 11). Draft 4: own HEIC decoder for iPhone photos (Go HEIF reader + own libde265 fork), HEIC spike (section 2a). |
-| Builds on | [SPEC-webui.md](SPEC-webui.md): shell, dashboard, security, dialogs, API. Section 8 lists what changes there. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libde265. |
+| Status | Draft 6 (2026-12-09): implemented behind `-experimental` (SPEC-gui decision 12); libde265 shim ABI 2; HS-4 done; HS-2, HS-3 and the Windows check open. Draft 5: HS-1 done, fork `wazero-libde265` released. Draft 2: metadata is kept (IM-7), licences settled. Draft 3: decoder updates (IM-3a), patent note (section 11). Draft 4: own HEIC decoder for iPhone photos (Go HEIF reader + own libde265 fork), HEIC spike (section 2a). |
+| Builds on | [SPEC-gui.md](SPEC-gui.md): shell, dashboard, security, dialogs. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libde265. |
 
 ## 0. How to use this document
 
-Same rules as SPEC-webui section 0: requirement IDs (`IM-1`, `CV-1`, `RS-1`, `IC-1`, …) are testable, text wins over wireframes, security (SPEC-webui section 4) is not weakened by anything here.
+Same rules as SPEC-gui section 0: requirement IDs (`IM-1`, `CV-1`, `RS-1`, `IC-1`, …) are testable, text wins over wireframes, security (SPEC-gui section 4) is not weakened by anything here.
 
 ## 1. Purpose and scope
 
@@ -23,7 +23,7 @@ Same rules as SPEC-webui section 0: requirement IDs (`IM-1`, `CV-1`, `RS-1`, `IC
 
 Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize and Compress don't (yet).
 
-The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) until HS-2, HS-3 and the manual check on Windows (section 9) are done; the server refuses their jobs otherwise.
+The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) until HS-2, HS-3 and the manual check on Windows (section 9) are done.
 
 **Not offered (yet):** HEIC from devices other than the iPhone; writing HEIC, WebP or AVIF; reading AVIF or RAW; cropping, rotating, watermarks; chaining several steps in one run.
 
@@ -89,8 +89,8 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 
 ## 4. Output location and names
 
-- **OUT-1** Output options on every image page: **Next to each original** (default) or **In this folder:** `<folder>` with **Choose…** (native folder dialog, SEC-6 handle).
-- **OUT-2** Dropped files have no known folder (DND-2). If the list contains any, *Next to each original* is disabled and the page asks for a folder; the server refuses `"beside"` for them.
+- **OUT-1** Output options on every image page: **Next to each original** (default) or **In this folder:** `<folder>` with **Choose…** (native folder dialog).
+- **OUT-2** Dropped files have their folder like chosen ones, so *Next to each original* works for them too.
 - **OUT-3** Names: Convert `<name>.jpg` / `<name>.png`; Resize `<name>-resized.<ext>`; Compress `<name>-compressed.<ext>`; then IM-11.
 
 ## 5. Interface
@@ -148,9 +148,9 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 | `internal/wasmrt` | Shared wazero runtime (SPEC-thirdparty section 4); option `Uninterruptible` (IPERF-3) |
 | `third_party/libde265/` | Embedded `libde265.wasm`, `VERSION`, `SHA256SUMS`, licence (SPEC-thirdparty TP-5) |
 | `internal/img` | Format detection, decoding (IM-1 to IM-4, HEIC via `internal/heif`), orientation, ICC, metadata (IM-7: EXIF in-place patcher, JPEG/PNG/WebP segment and chunk I/O), encoding, Convert/Resize/Compress, batch engine with context, progress and names (IM-11) |
-| `internal/server` | Picture dialogs and uploads, folder handles, image jobs with progress and per-file results (section 8) |
+| `internal/core` (`jobs.go`) | Looking at pictures, batches with progress and results per file |
 | `internal/dialog` | Picture Open dialog (IU-1) and folder picker for one folder (OUT-1) |
-| `web/` | Registry entries for the category Images; the three pages share one module (`js/pages/images.js`) and one template |
+| `internal/app` (`batch.go`) | The three pages, which share their list and output options with Compress (PDF) |
 
 A command-line version (`img convert`, …) is left for later: DeskSafe has no CLI yet.
 
@@ -160,28 +160,15 @@ A command-line version (`img convert`, …) is left for later: DeskSafe has no C
 - **IPERF-2** A decoded picture is held fully in memory (exception to PERF-3). With IM-9 and IM-13, the peak stays under about 1.6 GB (4 × 100 MP × 4 bytes). Memory limit of one libde265 instance: 64 MB; tiles are decoded one after the other into the Go image.
 - **IPERF-3** The libde265 module is compiled once per process; one instance decodes all tiles of a picture, since `ds_decode` keeps no state between calls (TP-8). It runs **uninterruptible** (wazero without close-on-context-done): the checks that let a cancel stop running code made decoding three times slower (3.8 s instead of 1.2 s for 12 MP on the build machine). `internal/heif` checks for cancel between tiles instead, so a cancel waits for at most one tile (about 10 to 25 ms).
 
-## 8. Changes to SPEC-webui
-
-Done in SPEC-webui (2026-12-09):
-
-| Where | Change |
-|---|---|
-| Section 1 | The category Images is in scope behind `-experimental`. |
-| Section 3 | `POST /api/dialog/open` takes `kind: "image"`. New `POST /api/dialog/folder` → `{folder: {handle, name, folder}}` or `{cancelled: true}`. `POST /api/upload` takes `X-File-Kind: image`. `POST /api/jobs` accepts an output folder handle or `"beside"` for image tools. `GET /api/jobs/{id}` adds `progress: {done, total, current}` and per-file `results`. |
-| `FileInfo` | Adds `kind` (`pdf` / `image`), and for pictures `format`, `width`, `height`. |
-| DLG-3, DND-1 | File types are defined per tool (PDF tools: as before; image tools: IU-1). |
-| PERF-3 | Exception for decoded pictures (IPERF-2). |
-| UI-3 | With `-experimental`: `Alt+5` to `Alt+7` for the image tools, in sidebar order (`Alt+4` is Archive (PDF/A)), Rename `Alt+8`. |
-
 ## 9. Test plan
 
 - HEIC regression set: the HS-2 photos with their HS-3 references; every release decodes them and compares within the HS-3 limits. Also run after each update of the libde265 module or of wazero (TP-6, TP-11). *(open)*
 - The fork's CI already covers: reproducible build, bit-exact decoding of 8- and 10-bit tiles against FFmpeg in wazero, malformed input, benchmark.
 - Go unit tests (`internal/heif`), **done**: single tiles (8-bit, 10-bit, full range) against FFmpeg; grid with edge cropping and `irot`, with item data in the file and in `idat`, `iloc` v0 to v2; `imir` both axes; metadata items (Exif, XMP, ICC, nclx); refused variants (brand, `clap`, unknown essential property, alpha, more than 256 tiles, grid larger than its tiles, truncated file, not HEIF); cancel; fuzz target `FuzzParse` (CI runs it for 60 s); benchmarks.
 - Go unit tests (`internal/img`), **done**: every input format (HEIC from `heiftest`), JPEG with each EXIF orientation 1 to 8, metadata kept and patched (orientation, pixel size, IFD1, maker note, GPS removal in EXIF and XMP) for JPEG and PNG output, EXIF over 64 KB (IM-7c), resize sizes and rounding, transparency (flattening, PNG kept, WebP with alpha), the 100 MP guard, names (OUT-3, IM-11), a failed file in the middle of a batch, cancel, option checks.
-- Server tests, **done**: experimental gate, picture dialog and inspection, folder handles, invalid options, batch with a failed file, progress, results, Show in Explorer, *Next to each original*, drops (picture/PDF per page, OUT-2).
+- Page tests (`internal/app`), **done**: drops, options, a batch with a failed file, results, output folder, *Use in…*, the large view.
 - Trap in the WASM module, **done (2026-12-10)**: a stand-in module (`heiftest.TrapModule`) traps in `ds_decode`; the picture fails with "HEIC decoder failed (libde265 error)" (`heif.ErrDecoder`, without wazero's stack trace) and the batch goes on.
-- Still to do: iPhone sample files (portrait, Display P3, GPS) with `exiftool -a -G1` comparisons (HS-2); end-to-end run on Windows (the Linux dev build has no native dialogs).
+- Still to do: iPhone sample files (portrait, Display P3, GPS) with `exiftool -a -G1` comparisons (HS-2); end-to-end run on Windows.
 - Manual check on Windows 11: HEIC photos from an iPhone look correct (orientation, colours) and show date, camera and location in Explorer's Properties and in the Photos app.
 
 ## 10. Decisions
@@ -197,7 +184,7 @@ Done in SPEC-webui (2026-12-09):
 | 7 | HEIC from the iPhone only, with an own HEIF reader in Go and libde265 from an own fork (`phsc84/wazero-libde265`, built with wasi-sdk) as WASM, without libheif: smaller, the untrusted container is parsed in memory-safe Go, one C library less to maintain; other devices are out of scope. | 2026-12-08 |
 | 8 | The HEIC tools don't wait for the wazero exception-handling fix (SPEC-thirdparty TP-8a): the libde265 module uses no exception handling (HS-1). | 2026-12-09 |
 | 9 | libde265 runs uninterruptible, with cancel checked between tiles (IPERF-3): three times faster, at the cost of at most one tile's delay on cancel. A tile that never finished would keep one worker busy until DeskSafe ends; libde265's loops are bounded by the tile's data, and the module's memory is limited. | 2026-12-09 |
-| 10 | The image tools are integrated behind `-experimental` before HS-2/HS-3 (SPEC-webui decision 12), so they can be tried with real photos on Windows. | 2026-12-09 |
+| 10 | The image tools are integrated behind `-experimental` before HS-2/HS-3 (SPEC-gui decision 12), so they can be tried with real photos on Windows. | 2026-12-09 |
 
 ## 11. README notes
 

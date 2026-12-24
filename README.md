@@ -1,9 +1,7 @@
 # DeskSafe
 
 Small, fast everyday tools for Windows, in the spirit of PowerToys: one
-executable, no installer, no account, no telemetry. The interface is a local
-web page served by the executable itself and shown in a Chrome app window
-(Google Chrome is required);
+executable, no installer, no account, no telemetry. It is one native window;
 nothing is loaded from the internet and your files never leave the PC.
 
 *DeskSafe is the working name.*
@@ -13,7 +11,7 @@ nothing is loaded from the internet and your files never leave the PC.
 The start page lists every tool by category, with search (`/` or
 `Ctrl+K`); click a tool to open it. The sidebar keeps every tool one click
 away, and each tool page has a breadcrumb back. All of it is generated from
-one registry, `web/js/tools.js`: a new tool is one entry there plus its page.
+one registry, `internal/app/tools.go`: a new tool is one entry there plus its page.
 
 ### PDF
 
@@ -73,7 +71,7 @@ confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
 - Native Open and Save dialogs; the PDF tools never modify originals, results are
   written atomically, *Show in Explorer* after each job. Rename changes names in
   place, after the preview.
-- Drag and drop: files dropped on the start page ask for the tool; PDFs dropped on the window go to the shown PDF page (Rename needs the dialogs: browsers don't reveal where dropped files are).
+- Drag and drop: files and folders dropped on the start page ask for the tool; dropped on a tool's page, they are added to it.
 - Keyboard: `Alt+0` all tools, `Alt+1`–`Alt+9` tools, `/` search, `Ctrl+O` open/add, `Ctrl+S` primary
   action, `Ctrl+Z`/`Ctrl+Y` undo and redo in Merge and Edit pages, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
   `Alt` + underlined letter for every button.
@@ -88,12 +86,11 @@ Details: [docs/SPEC-passwords.md](docs/SPEC-passwords.md).
 | **Proton Pass export** | Read an encrypted Proton Pass export offline, for when Proton can't be reached: search, details, reveal and copy single secrets, current 2FA codes. Read-only. |
 
 Make the export in Proton Pass's settings, encrypted with a passphrase;
-unencrypted exports are refused. The file is decrypted in the window; `DeskSafe.exe`
-never gets the passphrase or anything decrypted, and nothing decrypted is
-written to disk. A copied secret is cleared from the clipboard after 30 s, and
+unencrypted exports are refused. The file is decrypted in memory; nothing decrypted is
+written to disk. A copied secret stays out of the clipboard history (Win+V) and is
+cleared from the clipboard after 30 s, and
 the page locks itself after 5 minutes without input. What this can't protect
-against: malware on this PC, people or programs looking at the screen, and
-Windows clipboard history (Win+V), which keeps a copy if it is switched on.
+against: malware on this PC, and people or programs looking at the screen.
 Memory can't be wiped reliably, so parts may reach the page file. Keep the
 passphrase somewhere that doesn't need Proton Pass.
 
@@ -124,18 +121,17 @@ attributes. **Undo** puts the files of the last run back byte for byte.
 
 ## How it works
 
-`DeskSafe.exe` listens on `127.0.0.1` (random port), creates a session
-token, and opens an app window (`--app=…`) in Google Chrome, which is required (without
-it DeskSafe says so and ends); TidySafe uses the same rule. The token
-travels in the URL fragment and is required on every API call; the server
-also checks `Host` and `Origin` (DNS rebinding), sends a strict CSP, and
-only ever hands the page random handles for files, never paths. The
-process ends when the window closes. Details: [docs/SPEC-webui.md](docs/SPEC-webui.md).
+`DeskSafe.exe` is one process with one window, drawn with the controls of Windows
+(Win32, called from Go without cgo): no browser, no web server, no port. The pages
+(`internal/app`) describe what to show as plain values, the window (`internal/gui`)
+draws them; so the pages are tested without a window, on any platform. Files are
+read and written by Go code, and by Ghostscript, libde265, libFLAC and mpg123 as
+WebAssembly in a sandbox. Details: [docs/SPEC-gui.md](docs/SPEC-gui.md).
 
 The window opens where you last closed it: size, position and maximized
-state are kept in `%LOCALAPPDATA%\DeskSafe\settings.json`. The browser runs
-the window with its own profile in `%LOCALAPPDATA%\DeskSafe\Chrome`.
-Deleting the folder resets all of it; nothing else is stored.
+state are kept in `%LOCALAPPDATA%\DeskSafe\settings.json`. Deleting
+the folder resets all of it; nothing else is stored. (A folder `Chrome` in it is left
+over from versions before the native window and can be deleted.)
 **Settings file** at the bottom of the sidebar shows the file in Explorer.
 
 ## Build
@@ -147,20 +143,17 @@ go mod tidy
 .\build.ps1        # vet, test, build dist\DeskSafe.exe
 ```
 
-Development on any platform (native dialogs are Windows-only):
+Development (window and dialogs need Windows, everything else runs anywhere):
 
 ```
 go test -race ./...
-node --test web/test/*.test.mjs      # optional, needs Node
-cd web/e2e; npm ci; npm test         # optional, needs Node and Chrome
-go run ./cmd/passview/build           # once: the password viewer, embedded by the next build
-go run ./cmd/desksafe -no-browser    # prints the URL to open
+go run ./cmd/desksafe                # the released tools
 go run ./cmd/desksafe -experimental  # also shows tools that aren't released yet
 go run ./cmd/desksafe -experimental-delete  # and Delete originals in folder runs
 ```
 
-CI (`.github/workflows/ci.yml`) runs vet and the Go and JS tests on Linux,
-and `build.ps1` on Windows; the Windows job keeps `DeskSafe.exe` with its
+CI (`.github/workflows/ci.yml`) runs vet, the tests and short fuzzing on Linux,
+and `build.ps1` with all tests on Windows; the Windows job keeps `DeskSafe.exe` with its
 licence files as an artifact.
 
 ### Third-party WebAssembly modules
@@ -178,9 +171,6 @@ go test ./...
 
 Rules for the forks, updates and security: [docs/SPEC-thirdparty.md](docs/SPEC-thirdparty.md).
 
-The interface is plain HTML/CSS/JS in `web/`, embedded with `go:embed`; no
-npm, no build step.
-
 `cmd/desksafe/rsrc_windows_*.syso` (manifest, icon, version info) are
 generated from `winres/` and committed. To regenerate:
 
@@ -191,13 +181,16 @@ go run github.com/tc-hib/go-winres@latest make --in winres/winres.json --out cmd
 ## Layout
 
 ```
-cmd/desksafe/        entry point: server, browser, lifecycle
-internal/server/     HTTP server, security, handles, jobs (tested)
+cmd/desksafe/        entry point: options, settings
+internal/app/        the pages: state, texts, what a click does
+internal/core/       what the pages need from the engines, jobs, Undo
+internal/gui/        the window, its layout and controls (Windows)
 internal/dialog/     native Open/Save dialogs, Explorer (Windows)
-internal/launch/     Chrome app window, window placement
 internal/settings/   settings.json in %LOCALAPPDATA%\DeskSafe
 internal/pdf/        PDF operations (pdfcpu + own JPEG recompression)
 internal/rename/     bulk rename: name checks, safe execution, folder listing
+internal/audio/, internal/audiotag/, internal/audiodec/, internal/loudness/  the audio tools
+internal/protonpass/, internal/clipboard/  Proton Pass export
 internal/fsutil/     atomic writes, output naming, rename without replacing
 internal/pdfa/       Archive (PDF/A): analysis, Ghostscript conversion, checks
 internal/heif/       HEIC reader (iPhone): container in Go, tiles via libde265
@@ -208,9 +201,8 @@ internal/folderrun/  folder runs: scan, run, deleting originals, report
 internal/recycle/    Recycle Bin, drives without one, sleep prevention (Windows)
 internal/wasmrt/     wazero runtime shared by the WebAssembly modules
 third_party/         embedded WebAssembly modules (Ghostscript, libde265)
-web/                 the interface (HTML, CSS, JS modules) and its tests
 winres/              manifest, icon, version info
-docs/                SPEC-webui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-images.md, SPEC-folders.md,
+docs/                SPEC-gui.md, SPEC-pdf.md, SPEC-pdfa.md, SPEC-images.md, SPEC-folders.md,
                      SPEC-preview.md, SPEC-thirdparty.md, PLAN.md
 ```
 

@@ -2,16 +2,13 @@
 // (docs/SPEC-passwords.md): a ZIP with an OpenPGP message in it, encrypted
 // with a passphrase, that holds the vaults as JSON.
 //
-// It is compiled into cmd/passview, which runs in the browser window. The exe
-// itself uses only Extract, which never sees more than the encrypted message
-// (PW-1).
+// Only the Proton Pass page uses it, through core.ReadExport (SPEC-passwords).
 package protonpass
 
 import (
 	"archive/zip"
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -175,15 +172,4 @@ func decrypt(msg []byte, passphrase string) ([]byte, error) {
 		return nil, ErrTooLarge
 	}
 	return b, nil
-}
-
-// Recover runs f and turns a panic into an error that says nothing about the
-// data: a damaged file must not end the page's engine, or show its content.
-func Recover(f func() error) (err error) {
-	defer func() {
-		if recover() != nil {
-			err = fmt.Errorf("%w (internal error)", ErrNotExport)
-		}
-	}()
-	return f()
 }

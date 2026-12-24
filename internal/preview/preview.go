@@ -12,6 +12,7 @@ import (
 	"image/jpeg"
 	"runtime"
 	"sync"
+	"time"
 
 	"github.com/phsc84/desksafe/internal/img"
 )
@@ -40,12 +41,16 @@ type Maker struct {
 	cache cache
 	gate  gate
 	pdf   renderer
+
+	ctx  context.Context // ends with Close
+	stop context.CancelFunc
 }
 
 // New returns a Maker. busy reports whether a job runs: then only one
 // preview is made at a time, so the job keeps the CPU (PV-3).
 func New(busy func() bool) *Maker {
 	m := &Maker{cache: cache{max: maxCache}}
+	m.ctx, m.stop = context.WithCancel(context.Background())
 	m.gate.limit = func() int {
 		if busy() {
 			return 1
@@ -53,6 +58,17 @@ func New(busy func() bool) *Maker {
 		return min(runtime.NumCPU(), 4)
 	}
 	return m
+}
+
+// closeWait is how long Close waits at most: Ghostscript can't be stopped while it is being compiled.
+const closeWait = 4 * time.Second
+
+// Close ends all work and waits for it, so that TempDir can be deleted.
+func (m *Maker) Close() {
+	m.stop()
+	for end := time.Now().Add(closeWait); m.gate.used() && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // key is what the cache finds a preview by (PV-4).
@@ -210,6 +226,13 @@ func (g *gate) enter(ctx context.Context) error {
 		}
 		return ctx.Err()
 	}
+}
+
+// used: someone is in.
+func (g *gate) used() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.running > 0
 }
 
 func (g *gate) leave() {

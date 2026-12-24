@@ -72,6 +72,10 @@ func New(name string, wasm []byte, opts Options) *Module {
 	return &Module{name: name, wasm: wasm, opts: opts}
 }
 
+// wazero looks up its own version with the first runtime and keeps it without a lock (v1.12.0), so two
+// modules may not make theirs at the same time.
+var runtimeMu sync.Mutex
+
 // Compile compiles the module now, if that hasn't happened yet. Calls do it
 // on their own; calling Compile early moves the cost out of the first job.
 func (m *Module) Compile() error {
@@ -99,7 +103,9 @@ func (m *Module) Compile() error {
 		if m.opts.MemoryLimit > 0 {
 			cfg = cfg.WithMemoryLimitPages(uint32(m.opts.MemoryLimit / 65536))
 		}
+		runtimeMu.Lock()
 		m.rt = wazero.NewRuntimeWithConfig(ctx, cfg)
+		runtimeMu.Unlock()
 		if _, err := wasi_snapshot_preview1.Instantiate(ctx, m.rt); err != nil {
 			m.err = fmt.Errorf("%s: WASI: %w", m.name, err)
 			return

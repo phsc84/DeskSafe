@@ -2,10 +2,3 @@ dist/
 *.exe
 *.tmp
 /desksafe
-
-# Made by go run ./cmd/passview/build (docs/SPEC-passwords.md PW-5)
-web/passwords/passview.wasm.gz
-web/passwords/wasm_exec.js
-
-# The browser tests' packages
-web/e2e/node_modules/

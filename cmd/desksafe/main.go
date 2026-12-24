@@ -1,104 +1,109 @@
-// Command desksafe serves the DeskSafe web interface on 127.0.0.1 and
-// opens it in a Chrome app window (docs/SPEC-webui.md).
+// Command desksafe shows the DeskSafe window (docs/SPEC-gui.md).
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
+	"sync/atomic"
 
+	"github.com/phsc84/desksafe/internal/app"
 	"github.com/phsc84/desksafe/internal/clipboard"
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/ghostscript"
-	"github.com/phsc84/desksafe/internal/launch"
-	"github.com/phsc84/desksafe/internal/server"
+	"github.com/phsc84/desksafe/internal/guard"
+	"github.com/phsc84/desksafe/internal/gui"
+	"github.com/phsc84/desksafe/internal/gui/view"
 	"github.com/phsc84/desksafe/internal/settings"
-	"github.com/phsc84/desksafe/web"
 )
 
 var version = "dev" // set via -ldflags "-X main.version=..."
 
 func main() {
-	noBrowser := flag.Bool("no-browser", false, "print the URL instead of opening a browser (development)")
 	experimental := flag.Bool("experimental", os.Getenv("DESKSAFE_EXPERIMENTAL") == "1",
 		"show tools that aren't released yet: Archive (PDF/A), images, audio, Proton Pass export (also DESKSAFE_EXPERIMENTAL=1)")
 	experimentalDelete := flag.Bool("experimental-delete", os.Getenv("DESKSAFE_EXPERIMENTAL_DELETE") == "1",
 		"as -experimental, and offer Delete originals in folder runs (also DESKSAFE_EXPERIMENTAL_DELETE=1)")
 	flag.Parse()
-	if *experimentalDelete {
-		*experimental = true
+	if err := run(*experimental || *experimentalDelete, *experimentalDelete); err != nil {
+		show(err)
+		os.Exit(1)
 	}
+}
 
-	dataDir, pathErr := settings.Dir()
-	settingsPath := filepath.Join(dataDir, "settings.json")
-	var st settings.Settings
-	if pathErr == nil {
-		st = settings.Load(settingsPath)
+// show shows an error on another thread than the one the window was on: after a panic, no message may reach
+// what is left of it.
+func show(err error) {
+	runtime.LockOSThread()
+	done := make(chan struct{})
+	go func() {
+		dialog.ShowError("DeskSafe", err.Error())
+		close(done)
+	}()
+	<-done
+}
+
+func run(experimental, del bool) error {
+	var window atomic.Uintptr // the owner of the dialogs
+	env := app.Env{Version: version, Experimental: experimental, Delete: del,
+		Dialogs: dialog.New(window.Load), Clipboard: clipboard.NewGuard(clipboard.New())}
+	opt := gui.Options{Handle: window.Store}
+	if dir, err := settings.Dir(); err == nil {
+		remember(filepath.Join(dir, "settings.json"), &env, &opt)
 	}
-	opts := server.Options{Dialogs: dialog.New(launch.Window), Assets: web.Assets, Version: version, Experimental: *experimental, ExperimentalDelete: *experimentalDelete}
-	opts.Clipboard = clipboard.New()
-	opts.PasswordsEnv = func() server.PasswordsEnv {
-		return server.PasswordsEnv{AppWindow: !*noBrowser, ForcedExtensions: launch.ForcedExtensions(), ClipboardHistory: clipboard.History()}
-	}
-	if *experimental {
+	if experimental {
 		go ghostscript.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
 	}
-	if pathErr == nil {
-		opts.SettingsPath = settingsPath // AR-8
-		opts.AudioTags = st.AudioTags
-		opts.ToolOptions = st.Tools
-		opts.SaveToolOptions = func(tool string, o map[string]string) { // AR-9
-			settings.Update(settingsPath, func(st *settings.Settings) bool { //nolint:errcheck // a convenience, as the window place
-				if st.Tools == nil {
-					st.Tools = map[string]map[string]string{}
-				}
-				st.Tools[tool] = o
-				return true
-			})
-		}
-		opts.SaveAudioTags = func(t settings.AudioTags) { // SPEC-audio AU-8
-			settings.Update(settingsPath, func(st *settings.Settings) bool { //nolint:errcheck // a convenience, as the window place
-				st.AudioTags = &t
-				return true
-			})
-		}
-	}
-	// Remember the window for the next start (AR-7), saved on every change
-	// rather than on exit: the exe lingers after the window closes (AR-5).
-	// Not in development mode: there the page runs in whatever browser the
-	// URL was opened in.
-	if !*noBrowser && pathErr == nil {
-		opts.OnWindow = func(w settings.Window) {
-			settings.Update(settingsPath, func(st *settings.Settings) bool { //nolint:errcheck // a convenience; nothing useful to tell the user
-				if st.Window != nil {
-					w = st.Window.Merge(w)
-					if w == *st.Window {
-						return false
-					}
-				}
-				st.Window = &w
-				return true
-			})
-		}
-	}
-	s, err := server.New(opts)
+	a, err := app.New(env)
 	if err != nil {
-		dialog.ShowError("DeskSafe", err.Error())
-		os.Exit(1)
+		return fmt.Errorf("DeskSafe couldn't be started: %w", err)
 	}
-	if *noBrowser {
-		fmt.Println(s.URL())
-	} else if err := launch.Open(s.URL(), st.Window, dataDir); errors.Is(err, launch.ErrNoChrome) {
-		dialog.ShowError("DeskSafe", launch.NoChromeText)
-		s.Stop()
-	} else if err != nil {
-		dialog.ShowError("DeskSafe", "The browser couldn't be opened: "+err.Error())
-		s.Stop()
+	opt.Source = func(f view.Front) view.Source { return a.Connect(f) }
+	defer a.Closed() // also when there was no window, or a page panicked
+	err = guard.Call(func() error { return gui.Run(opt) })
+	if at := place(guard.Stack(err)); at != "" {
+		err = fmt.Errorf("DeskSafe has to close, sorry.\n\n%w\n%s", err, at)
 	}
-	if err := s.Serve(); err != nil {
-		dialog.ShowError("DeskSafe", err.Error())
-		os.Exit(1)
+	return err
+}
+
+// place is the line of DeskSafe where a panic happened, for a report.
+func place(stack []byte) string {
+	for line := range strings.Lines(string(stack)) {
+		if _, at, ok := strings.Cut(line, "desksafe/internal/"); ok && strings.Contains(at, ".go:") && !strings.HasPrefix(at, "guard/") {
+			at, _, _ = strings.Cut(at, " +0x")
+			return strings.TrimSpace(at)
+		}
+	}
+	return ""
+}
+
+// remember reads the settings and saves what changes (AR-7 to AR-9). They are a convenience: that they
+// can't be saved is no reason to disturb anyone.
+func remember(path string, env *app.Env, opt *gui.Options) {
+	st := settings.Load(path)
+	env.SettingsPath, env.Options, env.AudioTags = path, st.Tools, st.AudioTags
+	save := func(change func(*settings.Settings)) {
+		settings.Update(path, func(st *settings.Settings) bool { change(st); return true }) //nolint:errcheck
+	}
+	env.SaveOptions = func(tool string, o map[string]string) {
+		save(func(st *settings.Settings) {
+			if st.Tools == nil {
+				st.Tools = map[string]map[string]string{}
+			}
+			st.Tools[tool] = o
+		})
+	}
+	env.SaveAudioTags = func(t settings.AudioTags) { save(func(st *settings.Settings) { st.AudioTags = &t }) }
+	if w := st.Window; w != nil {
+		p := gui.Place(*w)
+		opt.Place = &p
+	}
+	opt.SavePlace = func(p gui.Place) {
+		w := settings.Window(p)
+		save(func(st *settings.Settings) { st.Window = &w })
 	}
 }

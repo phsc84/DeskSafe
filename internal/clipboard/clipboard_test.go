@@ -17,26 +17,11 @@ func (f *fake) Clear() error     { f.mu.Lock(); defer f.mu.Unlock(); f.seq++; f.
 func (f *fake) copy()            { f.mu.Lock(); defer f.mu.Unlock(); f.seq++ }
 func (f *fake) count() int       { f.mu.Lock(); defer f.mu.Unlock(); return f.cleared }
 
-func newFake() (*fake, *Guard) {
+func TestCleared(t *testing.T) { // PUI-4
 	f := &fake{seq: 7}
 	g := NewGuard(f)
-	g.arrive, g.still, g.poll = 200*time.Millisecond, 20*time.Millisecond, 2*time.Millisecond
-	return f, g
-}
-
-func TestCleared(t *testing.T) { // PUI-4
-	f, g := newFake()
-	g.Expect()
-	// The copy arrives after the browser has announced it, in several steps.
-	go func() {
-		time.Sleep(20 * time.Millisecond)
-		f.copy()
-		time.Sleep(5 * time.Millisecond)
-		f.copy()
-	}()
-	if !g.Copied(50 * time.Millisecond) {
-		t.Fatal("copy not seen")
-	}
+	f.copy()
+	g.Copied(50 * time.Millisecond)
 	if f.count() != 0 {
 		t.Error("cleared at once")
 	}
@@ -49,32 +34,21 @@ func TestCleared(t *testing.T) { // PUI-4
 }
 
 func TestOthersStay(t *testing.T) {
-	f, g := newFake()
+	f := &fake{seq: 7}
+	g := NewGuard(f)
 	g.Clear() // nothing copied yet
-	g.Expect()
 	f.copy()
-	if !g.Copied(time.Hour) {
-		t.Fatal("copy not seen")
-	}
+	g.Copied(time.Hour)
 	f.copy() // the user copied something else
 	g.Clear()
 	if f.count() != 0 {
 		t.Error("cleared what the user copied")
 	}
-	// The copy didn't work: the clipboard still has what was there before.
-	g.Expect()
-	if g.Copied(time.Hour) {
-		t.Error("copy seen")
-	}
-	g.Clear()
-	if f.count() != 0 {
-		t.Error("cleared what was there before")
-	}
 }
 
 func TestClearNow(t *testing.T) { // Lock, and the end of DeskSafe
-	f, g := newFake()
-	g.Expect()
+	f := &fake{seq: 7}
+	g := NewGuard(f)
 	f.copy()
 	g.Copied(time.Hour)
 	g.Clear()

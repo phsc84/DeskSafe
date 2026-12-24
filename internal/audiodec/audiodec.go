@@ -110,15 +110,6 @@ var (
 	mp3Module  = newModule("mpg123", mpg123.Wasm)
 )
 
-// Compile compiles both modules now, so that the first file of a run
-// doesn't wait for it.
-func Compile() error {
-	if err := flacModule.Compile(); err != nil {
-		return err
-	}
-	return mp3Module.Compile()
-}
-
 // Input returns what the decoder of f's format gets to read (RG-9).
 func Input(src io.ReaderAt, f *audiotag.File) (io.Reader, error) {
 	audio := io.NewSectionReader(src, f.AudioStart, f.AudioEnd-f.AudioStart)

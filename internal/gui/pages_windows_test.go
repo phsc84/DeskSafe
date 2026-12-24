@@ -1,0 +1,321 @@
+package gui
+
+import (
+	"bytes"
+	"fmt"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/phsc84/desksafe/internal/app"
+	at "github.com/phsc84/desksafe/internal/audiotag/audiotest"
+	"github.com/phsc84/desksafe/internal/gui/guitest"
+	"github.com/phsc84/desksafe/internal/gui/view"
+	"github.com/phsc84/desksafe/internal/gui/widget"
+	"github.com/phsc84/desksafe/internal/gui/win32"
+)
+
+// pageTest is DeskSafe with its real pages in a window.
+type pageTest struct {
+	*native
+	t   *testing.T
+	a   *app.App
+	dir string
+}
+
+func newPages(t *testing.T) *pageTest {
+	t.Helper()
+	guitest.Thread(t)
+	if err := initThread(); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.New(app.Env{Version: "test", Experimental: true, Delete: true, TempRoot: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := newNative(Options{Source: func(f view.Front) view.Source { return a.Connect(f) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if !n.ended {
+			n.w.destroy()
+		}
+	})
+	n.renderNow()
+	win32.ShowWindow(n.w.hwnd, win32.SW_SHOWNOACTIVATE)
+	return &pageTest{n, t, a, t.TempDir()}
+}
+
+func (p *pageTest) put(name string, b []byte) string {
+	path := filepath.Join(p.dir, name)
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		p.t.Fatal(err)
+	}
+	return path
+}
+
+func (p *pageTest) read(path string) []byte {
+	b, err := os.ReadFile(filepath.Join("..", path))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return b
+}
+
+func (p *pageTest) open(tool string) {
+	p.t.Helper()
+	p.act(func() {
+		for _, i := range p.a.Nav() {
+			if i.ID == tool {
+				i.Do()
+			}
+		}
+	})
+}
+
+// act does something the way a control does and waits until it is shown.
+func (p *pageTest) act(f func()) {
+	p.t.Helper()
+	p.do(f)
+	p.until(p.t, "the page", func() bool { return !p.dirty })
+}
+
+func (p *pageTest) click(id string) {
+	p.t.Helper()
+	b, ok := p.a.Screen().ButtonOf(id)
+	if !ok || b.Disabled {
+		p.t.Fatalf("%s: no button %q to press", p.a.Screen().Title, id)
+	}
+	p.act(b.Do)
+}
+
+func (p *pageTest) set(id, v string) {
+	p.t.Helper()
+	f, ok := p.a.Screen().FieldOf(id)
+	if !ok {
+		p.t.Fatalf("%s: no field %q", p.a.Screen().Title, id)
+	}
+	p.act(func() { f.Set(v) })
+}
+
+func (p *pageTest) wait(what string, ok func(view.Screen) bool) {
+	p.t.Helper()
+	p.until(p.t, p.a.Screen().Title+": "+what, func() bool { return !p.dirty && ok(p.a.Screen()) })
+}
+
+func (p *pageTest) drop(paths ...string) { p.t.Helper(); p.act(func() { p.a.Screen().Drop(paths) }) }
+
+func (p *pageTest) pick(rows ...int) {
+	p.t.Helper()
+	l, ok := view.BlockOf[view.Table](p.a.Screen(), "list")
+	if !ok {
+		p.t.Fatal("no list")
+	}
+	p.act(func() { l.Select(rows) })
+}
+
+func listed(n int) func(view.Screen) bool {
+	return func(s view.Screen) bool {
+		l, _ := view.BlockOf[view.Table](s, "list")
+		g, _ := view.BlockOf[view.Tiles](s, "tiles")
+		return max(l.Count, g.Count) >= n && !s.Busy
+	}
+}
+
+type size struct {
+	dpi  widget.Scale
+	w, h int32
+}
+
+var (
+	allSizes = []size{{96, 1000, 760}, {96, 820, 600}, {144, 1000, 760}, {144, 820, 600}, {192, 820, 600}}
+	fewSizes = []size{{96, 1000, 760}, {192, 820, 600}}
+)
+
+// fits checks the page at every scale and in a large and a small window.
+func (p *pageTest) fits(where string) { p.t.Helper(); p.fitsAt(where, allSizes) }
+
+func (p *pageTest) fitsAt(where string, sizes []size) {
+	p.t.Helper()
+	if g, ok := view.BlockOf[view.Tiles](p.a.Screen(), "tiles"); ok && g.Count > 0 {
+		p.until(p.t, "the first thumbnail", func() bool { return p.pics.get(g.Tile(0).Key).Shown() })
+	}
+	for _, c := range sizes {
+		p.w.setScale(c.dpi)
+		resize(p.t, p.w, c.dpi, c.w, c.h)
+		p.layout()
+		at := fmt.Sprint(where, "-", int(c.dpi)*100/96, "-", c.w)
+		checkLayout(p.t, p.native, at)
+		guitest.Shot(p.t, p.w.hwnd, "app-"+at)
+	}
+	p.w.setScale(96)
+}
+
+const long = "A very long folder name, as they come from scanners and other programs & tools"
+
+func (p *pageTest) pictures(folder string) []string {
+	var l []string
+	for i, c := range []color.RGBA{{220, 90, 60, 255}, {70, 140, 90, 255}, {60, 90, 180, 255}} {
+		var b bytes.Buffer
+		if err := png.Encode(&b, picture(300+i*100, 400-i*100, c)); err != nil {
+			p.t.Fatal(err)
+		}
+		l = append(l, p.put(filepath.Join(folder, fmt.Sprintf("Photo %d & more.png", i+1)), b.Bytes()))
+	}
+	return append(l, p.put(filepath.Join(folder, "broken.jpg"), []byte("no")))
+}
+
+func TestEmptyPagesFit(t *testing.T) {
+	p := newPages(t)
+	for _, i := range p.a.Nav() {
+		if i.ID != "" {
+			p.open(i.ID)
+			p.fitsAt(i.ID+"-empty", fewSizes) // the filled pages are looked at in every size
+		}
+	}
+}
+
+func TestPDFPagesFit(t *testing.T) {
+	p := newPages(t)
+	five := p.put(filepath.Join(long, "Five & more pages.pdf"), p.read("pdf/testdata/five-pages.pdf"))
+	photo := p.put(filepath.Join(long, "Photo with a name that is much too long for the column of a small window.pdf"), p.read("pdf/testdata/photo.pdf"))
+	bad := p.put("damaged.pdf", []byte("no"))
+
+	p.open("merge")
+	p.drop(five, photo, five, bad)
+	p.wait("the files", func(s view.Screen) bool { return listed(3)(s) && s.Foot != nil && !s.Foot.Running })
+	p.pick(1)
+	p.fits("merge")
+	p.set("view", "thumbs")
+	p.fits("merge-thumbs")
+
+	p.open("pages")
+	p.drop(p.put("signed.pdf", p.read("pdf/testdata/signed.pdf")))
+	p.wait("the pages", listed(1))
+	p.fits("pages-signed")
+	p.drop(five)
+	p.wait("the pages", listed(5))
+	p.act(func() { g, _ := view.BlockOf[view.Tiles](p.a.Screen(), "tiles"); g.Select([]int{1, 2}) })
+	p.click("right")
+	p.click("down")
+	p.fits("pages-thumbs")
+	p.set("view", "list")
+	p.fits("pages")
+
+	p.open("compress")
+	p.drop(five, photo, bad)
+	p.wait("the files", listed(3))
+	p.set("out", "folder")
+	p.fits("compress")
+	p.set("out", "beside")
+	p.click("run")
+	p.wait("the result", func(s view.Screen) bool { return !s.Busy && s.Foot != nil && s.Foot.Tone == view.OK })
+	p.fits("compress-done")
+	p.open("pdfa")
+	p.fits("pdfa")
+}
+
+func TestPicturePagesFit(t *testing.T) {
+	p := newPages(t)
+	l := p.pictures(long)
+	for _, tool := range []string{"convert", "resize", "imgcompress"} {
+		p.open(tool)
+		p.drop(l...)
+		p.wait("the files", listed(4))
+		p.fits(tool)
+	}
+	p.set("view", "thumbs")
+	p.fits("imgcompress-thumbs")
+	g, _ := view.BlockOf[view.Tiles](p.a.Screen(), "tiles")
+	p.act(func() { g.Open(1) })
+	p.fits("large")
+
+	p.open("convert")
+	p.drop(filepath.Join(p.dir, long))
+	scanned := func(s view.Screen) bool { b, ok := s.ButtonOf("run"); return ok && !b.Disabled && !s.Busy }
+	p.wait("the folder", func(s view.Screen) bool { f, _ := s.FieldOf("source"); return f.Value == "folder" })
+	p.set("filter", "all")
+	p.wait("the scan", scanned)
+	p.fits("convert-folder")
+	p.set("delete", view.On)
+	p.click("run")
+	p.fits("convert-confirm")
+	p.click("back")
+	p.set("delete", "")
+	p.click("run")
+	p.wait("the end", func(s view.Screen) bool { _, ok := s.ButtonOf("report"); return ok })
+	p.fits("convert-summary")
+}
+
+func TestFilePagesFit(t *testing.T) {
+	p := newPages(t)
+	p.pictures(long)
+	p.open("rename")
+	p.drop(filepath.Join(p.dir, long))
+	p.wait("the items", listed(5))
+	p.set("search", "photo")
+	p.set("replace", "Holiday")
+	p.click("vars")
+	p.fits("rename")
+	p.set("regex", view.On)
+	p.set("search", "(")
+	p.fits("rename-problem")
+
+	tag := func(n int) []byte {
+		title := fmt.Sprintf("Track %d & a title that is longer than most titles are", n)
+		return append(append(at.ID3Tag(3, 0, 100, at.ID3Frame(3, "TPE1", 0, at.Text(0, "Beatles ")), at.ID3Frame(3, "TIT2", 0, at.Text(0, title)), at.ID3Frame(3, "TYER", 0, at.Text(0, "1965")),
+			at.ID3Frame(3, "TXXX", 0, at.TXXX(0, "MOOD & MORE", "happy"))), at.MP3Audio(20)...), at.ID3v1("Help!", "Beatles", "", "1965", "", 0, 255)...)
+	}
+	music := []string{p.put("music/One & two.mp3", tag(1)), p.put("music/b.mp3", tag(2)), p.put("music/bad.mp3", []byte("no"))}
+	quiet := func(s view.Screen) bool { b, _ := s.ButtonOf("run"); return listed(3)(s) && !b.Disabled }
+	for _, tool := range []string{"tagclean", "replaygain"} {
+		p.open(tool)
+		p.drop(music...)
+		p.wait("the preview", quiet)
+		p.pick(0)
+		p.fits(tool)
+		f := view.Fold{}
+		view.Walk(p.a.Screen().Blocks, func(b view.Block) {
+			if x, ok := b.(view.Fold); ok {
+				f = x
+			}
+		})
+		p.act(f.Toggle)
+		p.fits(tool + "-options")
+	}
+	p.open("tags")
+	p.drop(music...)
+	p.wait("the tags", func(s view.Screen) bool {
+		l, _ := view.BlockOf[view.Table](s, "list")
+		return l.Count == 3 && l.Row(1).Cells[2].Text != "" && l.Row(0).Cells[2].Text != ""
+	})
+	p.pick(0, 1)
+	p.fits("tags")
+	p.set("tag-DATE", "65")
+	p.click("number")
+	p.fits("tags-number")
+	p.pick(0)
+	p.fits("tags-one")
+
+	p.open("passwords")
+	p.drop(p.put("Proton & Pass export.zip", p.read("protonpass/testdata/proton.zip")))
+	p.wait("the file", func(s view.Screen) bool { _, ok := s.ButtonOf("unlock"); return ok })
+	p.fits("passwords-locked")
+	p.act(func() { win32.SetText(p.native.control("passphrase"), "correct horse") })
+	p.click("unlock")
+	p.wait("the items", listed(1))
+	p.fits("passwords")
+	l, _ := view.BlockOf[view.Table](p.a.Screen(), "list")
+	for i := range l.Count {
+		p.pick(i)
+		checkLayout(t, p.native, fmt.Sprint("passwords-", i))
+		if i < 3 {
+			p.fits(fmt.Sprint("passwords-", i))
+		}
+	}
+	p.click("lock")
+}

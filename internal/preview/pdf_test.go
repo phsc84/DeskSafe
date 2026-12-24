@@ -22,6 +22,7 @@ const fivePages = "../pdf/testdata/five-pages.pdf"
 func open(t *testing.T, m *Maker, path string) PDF {
 	t.Helper()
 	m.TempDir = t.TempDir()
+	t.Cleanup(m.Close) // before the folder is deleted
 	sizes, err := pdf.Pages(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -132,6 +133,7 @@ func TestBrokenPDF(t *testing.T) { // PV-5
 	os.WriteFile(p, []byte("%PDF-1.4 nonsense"), 0o600)
 	m := New(idle)
 	m.TempDir = t.TempDir()
+	t.Cleanup(m.Close)
 	d := PDF{Handle: "x", Path: p, Pages: make([]pdf.Size, 3)}
 	for i := 1; i <= 3; i++ {
 		if _, err := m.Page(context.Background(), d, i, false); err == nil {

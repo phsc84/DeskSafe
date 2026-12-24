@@ -1,4 +1,4 @@
-# Test checklist (phase 1)
+# Test checklist
 
 What is new and what to send back: [TEST-SUMMARY.md](TEST-SUMMARY.md).
 
@@ -39,7 +39,7 @@ That shows the experimental tools **and** *Delete originals*. Work on
 
 - [ ] **Edit pages**: the pages are recognisable, dragging one page and several feels right, `Enter` shows a page large.
 - [ ] Save, and check the new order in the saved file.
-- [ ] **Merge** and the image pages: *Thumbnails* (Alt+W), sizes S, M and L.
+- [ ] **Merge** and the image pages: *Thumbnails*, sizes S, M and L.
 - [ ] A PDF of 100 pages or more: scrolling stays smooth.
 
 ## 5. Whole folders, without deleting
@@ -56,19 +56,20 @@ That shows the experimental tools **and** *Delete originals*. Work on
 - [ ] NAS folder: the second question appears. *Keep these originals* keeps them; *Delete permanently* needs the tick first.
 - [ ] Live Photo videos (`.MOV`) and other files are untouched.
 
-## 7. Windows
+## 7. The window
 
+- [ ] It feels like TidySafe: starts at once, scrolling and typing are smooth, nothing flickers.
+- [ ] Drop files and folders from Explorer: on the start page (it asks for the tool), on Rename, Merge, Convert (a folder switches to *Folder*) and the audio pages.
 - [ ] The native dialogs open in front of the window.
-- [ ] The PC doesn't go to sleep during a run that is longer than its sleep time.
-- [ ] Display scaling of 150 % and a high-contrast theme look right.
-- [ ] Everything can be reached with the keyboard alone.
-- [ ] Closing the window ends DeskSafe (Task Manager), during a folder run only once the run is finished.
-
+- [ ] Display scaling of 150 % and a high-contrast theme look right; also when you drag the window to a monitor with another scaling.
+- [ ] Everything can be reached with the keyboard alone: Tab, `Alt` + underlined letter, `Alt+0` to `Alt+9`, `Alt+←` and the mouse's back button.
+- [ ] The PC doesn't go to sleep during a run that is longer than its sleep time, nor during a long single conversion to PDF/A.
+- [ ] Closing the window during a folder run asks first, then finishes the file in work and ends (Task Manager).
 - [ ] Click *Add files…* and switch to another program at once: the dialog stands in front of DeskSafe and doesn't block the other program.
-- [ ] Start DeskSafe twice: both windows have the sharp icon, each on its own place, and dialogs belong to the window that asked.
+- [ ] Start DeskSafe twice: dialogs belong to the window that asked.
 - [ ] Put the PC to sleep for 10 minutes with files in a list, wake it and go on working: the list and *Save as…* still work.
-- [ ] Minimize the window, wait a few seconds, close it from the taskbar and start DeskSafe again: it opens at the old place in the old size.
-- [ ] The PC doesn't go to sleep during a long single conversion to PDF/A either.
+- [ ] Close the window while it is minimized and start DeskSafe again: it opens at the old place in the old size.
+- [ ] Delete the folder `%LOCALAPPDATA%\DeskSafe\Chrome` (left over from the versions in Chrome): DeskSafe works as before.
 
 ## 7a. PDFs: pages, several files, next step
 
@@ -102,7 +103,7 @@ That shows the experimental tools **and** *Delete originals*. Work on
 
 - [ ] Select an album: change album and artist, *Number tracks…*, *Replace…* the cover, *Save*. Check in Explorer and foobar2000 (and the car or phone if you use one).
 - [ ] Two artists typed as `A; B` show as two values in foobar2000 (FLAC, ID3v2.4); in ID3v2.3 they stay one value `A; B`.
-- [ ] Leaving the page and closing the window with unsaved changes ask first.
+- [ ] Unsaved changes are still there after a look at another page; closing the window and *Clear* ask first.
 - [ ] A read-only file and a file that foobar2000 is playing fail with a reason; the others are saved.
 - [ ] The same on the NAS copy (slower is fine).
 - [ ] *Keep modification date* keeps the date in Explorer; without it the date is now.
@@ -113,12 +114,10 @@ Export and passphrase stay with you: nothing of them goes to Claude or into the 
 
 - [ ] *Open export…* with your own export: it unlocks, in under 5 s, and the number of items fits Proton Pass (count the trash with *Show trash*).
 - [ ] Spot checks against Proton Pass: a login with 2FA (same code), a card, a note, an item with extra fields.
-- [ ] Chrome does **not** offer to save the passphrase, neither at Unlock nor at Lock.
 - [ ] Copy a password, paste it into Notepad and stay there: after 30 s Ctrl+V pastes nothing. Copy a password, then other text: that text is still there after 30 s.
 - [ ] Copy a password and close the window: the clipboard is empty.
-- [ ] With clipboard history (Win+V) on, the message after copying says so.
+- [ ] With clipboard history (Win+V) on: a copied password isn't in it.
 - [ ] The page locks after 5 minutes without input, after 1 minute minimized, and right after waking the PC from a longer sleep.
-- [ ] No banner about extensions or the window. (With a test entry in `HKCU\Software\Policies\Google\Chrome\ExtensionInstallForcelist` there is one; remove the entry again.)
 - [ ] It works with the network unplugged.
 
 ## Afterwards

@@ -2,6 +2,7 @@ package preview
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -117,6 +118,8 @@ func (m *Maker) Page(ctx context.Context, d PDF, page int, large bool) ([]byte, 
 	select {
 	case <-r.done:
 		return r.b, r.err
+	case <-m.ctx.Done():
+		return nil, m.ctx.Err()
 	case <-ctx.Done():
 		m.pdf.mu.Lock()
 		defer m.pdf.mu.Unlock()
@@ -164,12 +167,12 @@ func (m *Maker) finish(d PDF, doc *document, r *request, b []byte, err error) {
 // renderNext runs Ghostscript for the page that waits longest and up to
 // maxRange-1 following ones.
 func (m *Maker) renderNext(d PDF, doc *document) {
-	if m.gate.enter(context.Background()) != nil {
+	if m.gate.enter(m.ctx) != nil {
 		return
 	}
 	defer m.gate.leave()
 
-	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
+	ctx, cancel := context.WithTimeout(m.ctx, runTimeout)
 	defer cancel()
 	m.pdf.mu.Lock()
 	run := m.take(d, doc, cancel)
@@ -257,12 +260,13 @@ func (m *Maker) largePage(ctx context.Context, d PDF, page int, k key) (out []by
 	defer m.gate.leave()
 	run, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
+	defer context.AfterFunc(m.ctx, cancel)()
 	err = errPage
 	if e := render(run, d, page, 1, LargeSide, m.TempDir, func(_ int, b []byte, e error) { out, err = b, e }); errors.Is(e, context.DeadlineExceeded) {
 		err = ErrSlow
 	}
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
+	if err := cmp.Or(ctx.Err(), m.ctx.Err()); err != nil {
+		return nil, err
 	}
 	m.cache.put(k, out, err)
 	return out, err

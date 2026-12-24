@@ -1,5 +1,5 @@
 // Package rename checks and carries out batch renames of files and folders
-// in place (SPEC-webui 6.4). The page computes the new names; this package
+// in place (SPEC-gui 6.4). The page computes the new names; this package
 // decides whether they may be used and applies them safely (RN-9).
 package rename
 
@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf16"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
@@ -111,6 +112,7 @@ func Order(ops []Op) []int {
 // A failure doesn't stop the others.
 func Execute(ops []Op) []error {
 	errs := make([]error, len(ops))
+	pause := patience(time.Second)
 	order := Order(ops)
 	for start := 0; start < len(order); {
 		end := start + 1
@@ -132,7 +134,7 @@ func Execute(ops []Op) []error {
 				continue
 			}
 			tmp := filepath.Join(filepath.Dir(ops[i].From), ".desksafe-rename-"+randomHex())
-			if err := fsutil.RenameNoReplace(ops[i].From, tmp); err != nil {
+			if err := pause.rename(ops[i].From, tmp); err != nil {
 				errs[i] = describe(err)
 				continue
 			}
@@ -142,19 +144,35 @@ func Execute(ops []Op) []error {
 			if errs[i] != nil {
 				continue
 			}
-			err := fsutil.RenameNoReplace(current[i], ops[i].To)
+			err := pause.rename(current[i], ops[i].To)
 			if err == nil {
 				continue
 			}
 			errs[i] = describe(err)
 			if current[i] != ops[i].From { // put the temporary name back
-				if fsutil.RenameNoReplace(current[i], ops[i].From) != nil {
+				if pause.rename(current[i], ops[i].From) != nil {
 					errs[i] = fmt.Errorf("%v The item is now named %s.", errs[i], filepath.Base(current[i]))
 				}
 			}
 		}
 	}
 	return errs
+}
+
+// patience is how long all renames together may wait for files that are in use: often only for a moment, by a
+// virus scanner or by a page of DeskSafe that reads them.
+type patience time.Duration
+
+func (p *patience) rename(from, to string) error {
+	const step = 20 * time.Millisecond
+	for {
+		err := fsutil.RenameNoReplace(from, to)
+		if !fsutil.InUse(err) || *p <= 0 {
+			return err
+		}
+		time.Sleep(step)
+		*p -= patience(step)
+	}
 }
 
 // describe turns a rename error into one sentence for the user.

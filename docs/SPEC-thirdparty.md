@@ -7,7 +7,7 @@
 
 ## 0. How to use this document
 
-Same rules as SPEC-webui section 0. Requirement IDs `TP-1`, `TP-2`, … are testable. This document defines how DeskSafe forks, builds, embeds, runs and updates C libraries compiled to WebAssembly. The feature specs say *which* library and *what* it does; this one says *how* it is maintained.
+Same rules as SPEC-gui section 0. Requirement IDs `TP-1`, `TP-2`, … are testable. This document defines how DeskSafe forks, builds, embeds, runs and updates C libraries compiled to WebAssembly. The feature specs say *which* library and *what* it does; this one says *how* it is maintained.
 
 ## 1. Principle
 

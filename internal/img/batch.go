@@ -22,24 +22,25 @@ type Item struct {
 
 // FileResult is the outcome for one input (IU-3).
 type FileResult struct {
-	Name   string `json:"name"`   // input file name
-	Output string `json:"output"` // output file name, "" if failed
-	Before int64  `json:"before"`
-	After  int64  `json:"after"`
-	Width  int    `json:"width,omitempty"`
-	Height int    `json:"height,omitempty"`
-	Note   string `json:"note,omitempty"`
-	Error  string `json:"error,omitempty"`
+	Done   bool   // false: not reached, or discarded by a cancel
+	Name   string // input file name
+	Output string // output file name, "" if failed
+	Before int64
+	After  int64
+	Width  int
+	Height int
+	Note   string
+	Error  string
 
-	Path string `json:"-"` // full output path
+	Path string // full output path
 }
 
 // Progress is reported when a file starts and when it is finished (IU-4).
 // Calls never overlap.
 type Progress struct {
-	Done    int    `json:"done"`
-	Total   int    `json:"total"`
-	Current string `json:"current"`
+	Done    int
+	Total   int
+	Current string
 }
 
 // Workers is how many files are processed at the same time (IM-13).
@@ -48,7 +49,7 @@ func Workers() int { return min(runtime.NumCPU(), 4) }
 // Run processes the items with up to Workers() at once. A failed file
 // doesn't stop the batch (IM-12). On cancel (IM-14), finished outputs
 // stay, the files being processed are discarded, and Run returns the
-// context's error with the results so far. Results keep the input order.
+// context's error. There is one result per item, in their order.
 func Run(ctx context.Context, items []Item, o Options, progress func(Progress)) ([]FileResult, error) {
 	if err := o.Check(); err != nil {
 		return nil, err
@@ -70,17 +71,12 @@ func Run(ctx context.Context, items []Item, o Options, progress func(Progress)) 
 		Started:  report,
 		Finished: func(i int, _ FileResult) { p.Done++; report(i) },
 	})
-	if err := ctx.Err(); err != nil {
-		// Unstarted and interrupted files are no results.
-		var kept []FileResult
-		for i, r := range results {
-			if done[i] {
-				kept = append(kept, r)
-			}
+	for i := range results {
+		if results[i].Done = done[i]; !done[i] {
+			results[i] = FileResult{}
 		}
-		return kept, err
 	}
-	return results, nil
+	return results, ctx.Err()
 }
 
 // processOne makes one output; ok is false when it was cancelled.

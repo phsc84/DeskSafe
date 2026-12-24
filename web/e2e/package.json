@@ -1,8 +1,0 @@
-{
-  "name": "desksafe-e2e",
-  "description": "Tests of the web interface in Chrome (not part of DeskSafe itself)",
-  "private": true,
-  "type": "module",
-  "scripts": { "test": "node --test" },
-  "devDependencies": { "playwright-core": "1.66.1" }
-}

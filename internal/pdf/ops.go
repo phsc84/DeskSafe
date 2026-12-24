@@ -23,6 +23,7 @@ func init() {
 func newConf() *model.Configuration {
 	conf := model.NewDefaultConfiguration()
 	conf.ValidationMode = model.ValidationRelaxed // real-world PDFs are messy
+	conf.Offline = true                           // no connection for anything a PDF links to (SPEC-gui SEC-1)
 	return conf
 }
 

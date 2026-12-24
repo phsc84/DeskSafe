@@ -1,11 +1,11 @@
-// Package dialog shows the native file dialogs and Explorer for the web
-// interface (SPEC-webui section 5). The server only sees the Dialogs
+// Package dialog shows the native file dialogs and Explorer for the
+// window (SPEC-gui section 5). The pages only see the Dialogs
 // interface, so tests can replace it.
 package dialog
 
 import "errors"
 
-// Dialogs is what the server needs from the operating system.
+// Dialogs is what the pages need from the operating system.
 type Dialogs interface {
 	// Open shows the Open dialog for PDF files and returns the chosen
 	// paths; nil without error when the user cancelled.

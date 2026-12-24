@@ -4,15 +4,23 @@ A short overview of what is waiting for your test, and what to send back.
 The individual checks are in [TEST-CHECKLIST.md](TEST-CHECKLIST.md); this page
 says what is new, what to keep in mind, and the order to go in.
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-24.
 
 ## What is new since your last test
+
+**A native window**, like TidySafe's, instead of Chrome
+
+- Starts at once, needs no browser, opens no port. All tools and options are the
+  same; every page looked at so far only with made-up files.
+- Files **and folders** can now be dropped everywhere, also on Rename and the audio
+  pages; pictures dropped on a page can be written next to their originals.
+- Copied passwords stay out of the clipboard history (Win+V).
 
 **PDF previews**
 
 - *Edit pages* shows the pages as pictures. Drag them into order,
   or press `Enter` for a large view.
-- *Merge* and the image pages have a *List / Thumbnails* switch (`Alt+W`).
+- *Merge* and the image pages have a *List / Thumbnails* switch.
 - Speed: the first page appears about 0.6 s after opening a PDF; 20 pages take
   about 3 s.
 - Previews only show with the experimental start options, because they need
@@ -36,7 +44,7 @@ Last updated: 2026-12-20.
 - **Edit tags**: edits fields for one or many files at once (‹multiple values›
   stays as it is unless you type over it; `A; B` gives two values), adds or
   removes fields, replaces, removes or saves the cover, and numbers tracks
-  (*Number tracks…*). It asks before leaving with unsaved changes.
+  (*Number tracks…*). Unsaved changes stay when you go to another page; closing the window asks.
 - Both ReplayGain and Edit tags keep each file's tag types and ID3v2 version
   (RG-6a, ED-9). The tag options only apply to tags DeskSafe has to add.
 
@@ -45,8 +53,8 @@ Last updated: 2026-12-20.
 - **HEIC speed** may miss its 1 s target: an artificial 12 MP picture took
   1.1–1.7 s here. If your real photos feel slow, say so; DeskSafe can then
   decode parts of each picture in parallel.
-- **Not measured yet**: speed with real Office PDFs (tested with pages printed
-  from Chrome and an artificial scan), and audio speed with your music (tested
+- **Not measured yet**: speed with real Office PDFs (tested with printed web
+  pages and an artificial scan), and audio speed with your music (tested
   with generated files).
 - **Word** may show a recovery message the next time you open it, because two
   hung Word processes from making test PDFs were ended. Dismiss it.
@@ -67,7 +75,7 @@ Last updated: 2026-12-20.
    C:\dev\DeskSafe\dist\DeskSafe.exe -experimental-delete
    ```
 
-3. **Work through** [TEST-CHECKLIST.md](TEST-CHECKLIST.md), sections 2 to 8.
+3. **Work through** [TEST-CHECKLIST.md](TEST-CHECKLIST.md), sections 2 to 9.
    Tick what passes and note what looks wrong (a screenshot helps).
 4. **Send Claude**:
    - what looks wrong, with the section number;
@@ -84,3 +92,4 @@ Last updated: 2026-12-20.
   *experimental* mark.
 - Sections 5 and 6 pass too: *Delete originals* follows.
 - Section 8 passes: the audio tools lose theirs.
+- Section 9 passes: Proton Pass export loses it.
