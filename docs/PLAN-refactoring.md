@@ -1,85 +1,66 @@
-# DeskSafe — Plan: refactoring round 1
+# DeskSafe — Plan: refactoring round 2
 
 | | |
 |---|---|
 | Status | Done, 2026-12-24 |
 | Follows | [SPEC-refactoring.md](SPEC-refactoring.md) |
-| Baseline | the native window (PLAN phase 6), before the tests with real files |
+| Baseline | after round 1, before the tests with real files |
 | Scope | the whole repository except the WebAssembly modules, which have repositories of their own |
 
 ## 1. Summary
 
-The first round. It read all new code of the native window again, then went through the checklist. It found eleven defects, most of them in what one page knows after another one has changed a file, and one that could have lost a song in a very rare case. What the program does is otherwise unchanged.
+The second round. Round 1 followed files from page to page; this one asked at each place what happens when Windows says no: a file is open elsewhere, a drive is gone, a structure is damaged. It found eleven items, among them a window that stood still for 12 seconds when 4,000 songs were selected, and a location that could stay in a picture without a word.
 
 ## 2. Baseline and result
 
 | Measure | Start | Result |
 |---|---|---|
-| Tracked files | 286 | 317 |
-| Go lines, production / tests | 30,860 / 10,124 | 31,190 / 10,913 |
-| Files over 500 lines | 12, the longest 911 | 1 (`widget/tiles.go`, 505, a copy) |
-| `gofmt`, `go vet` (Windows, Linux) | clean | clean |
-| `staticcheck` without ST1005 | 6 findings | none, now in CI |
-| Dead code (`deadcode` with and without `-test`) | none | none |
-| `govulncheck` | none | none |
-| Coverage `fsutil` / `wasmrt` | 46 / 33 % | 85 / 58 % |
-| Coverage of the other packages | — | about the same |
-| Rename 20,000 files, then all pages follow | 975 ms | 109 ms |
-| Start until the window answers | 0.25–0.33 s, the first 0.6 s | the same |
-| Exe | 37.6 MB | 37.6 MB |
+| Tracked files | 318 | 320 |
+| Go lines, production / tests | 31,190 / 10,913 | 31,287 / 11,270 |
+| Files over 500 lines | 1 (`widget/tiles.go`, 505, a copy) | the same |
+| `gofmt`, `go vet` (Windows, Linux), `staticcheck`, `deadcode -test`, `govulncheck` | clean | clean |
+| Modules | up to date | up to date |
+| Coverage `fsutil` / `audiotag` / `img` / `rename` | 85 / 84 / 80 / 93 % | 89 / 85 / 82 / 94 % |
+| Coverage of the other packages | — | the same or up to 1 % more |
+| Edit tags, 4,000 files selected at once | 12.1 s | 17 ms |
+| 1 of 20,000 pictures removed from the list | 132 ms | 3 ms |
 
 ## 3. Items
 
-**RF-1 (P1) Wrong names after swaps and shifted numbers.** Evidence: `core.Moved` applied renames one after the other, so after a ↔ b, or 1→2, 2→3, other pages and both Undos pointed at the wrong file. Change: `core.Moves` maps every old path to its new name at once. Acceptance: `core_test.go`, `between_test.go`. **Done**
+**RF-19 (P2) *Edit tags* stood still with many files selected.** Evidence: `openPanel` worked out the fields of all selected files once per file: 0.8 s for 1,000 files, 12.1 s for 4,000, growing with the square. `TestLargeLists` didn't see it, as its files had no tags and only the fastest of three runs counted. Change: once per selection; the test opens the panel in every run. Removing files from the lists of Compress and the picture tools had the same flaw. Acceptance: `TestLargeLists`. **Done**
 
-**RF-2 (P2) A PDF that was read slowly replaced a later one,** or changes made meanwhile (Edit pages). Change: only the last request counts; changes are asked about. Spec: SPEC-gui PG-1. Acceptance: `TestLatePDF`. **Done**
+**RF-20 (P2) *Remove location* could fail silently.** Evidence: when the GPS part of a damaged EXIF block couldn't be followed, `Exif.Patch` left it as it was, and the location stayed in the new picture. `drone-dji:GpsLatitude` and the like stayed in XMP. Change: a block in which the location can't be cleared for certain is left out, and the row says so; XMP properties with a location in any namespace go. Spec: SPEC-images IM-7d. Acceptance: `TestLocationGone`, `TestPatchXMP`. **Done**
 
-**RF-3 (P2) A panic in a page or the window ended the program silently.** Change: message box, temporary folder removed (AR-6). Acceptance: `TestPanicEndsTheLoop`, tried with the real program. **Done**
+**RF-21 (P2) Errors in Windows' and Go's words, with the names of temporary files.** Evidence: saving over a PDF that is open elsewhere said "Rename C:\…\.desksafe-2906449434.tmp C:\…\out.pdf: Access is denied."; four packages each explained errors in their own way. Change: `fsutil.Reason` explains them for all. Spec: SPEC-gui UI-5c, SPEC-audio AU-10. Acceptance: `TestReason`, `TestReasonWindows`, `TestFileErrors`. **Done**
 
-**RF-4 (P2) Closing didn't wait for previews,** which could leave the temporary folder behind. Change: `Maker.Close`. **Done**
+**RF-22 (P2) Names during a swap didn't tell which file is which.** Evidence: Rename used `.desksafe-rename-<random>`, without the extension, so after a power cut nobody knew what was what; and an item that couldn't get its old name back was still listed under it. Change: `photo (renaming).jpg`; `Execute` returns what every item is called now, and all pages follow it there. Spec: SPEC-gui RN-9. Acceptance: `TestSetAside`, `TestStranded` (rename and core). **Done**
 
-**RF-5 (P2) After a cancel, results of a batch stood beside the wrong files.** Change: one result per file, with `Done`. **Done**
+**RF-23 (P2) A failed read counted as "no tag there".** Evidence: `audiotag.reader.peek` dropped errors. After a moment without network a tag at the end of an MP3 would have been taken for audio, and `lyrics3EndingAt` ended in a panic (caught as a failed row). Change: the reader keeps the first error, and `Read` returns it. Spec: SPEC-audio AT-5. Acceptance: `TestReadError` lets each read fail once. **Done**
 
-**RF-6 (P2) A panic in Compress left a temporary file.** Change: guarded, and tidied up in every case. Acceptance: `TestNothingStaysBeside`. **Done**
+**RF-24 (P3) An older reading of tags could replace a newer one** on Edit tags, when files were added and saved while a slow drive was still being read. Change: only the last reading of a file counts. Acceptance: `TestLateTags`. **Done**
 
-**RF-7 (P2) The question before deleting originals stayed open when the page was left,** and of two dropped folders one was ignored silently. Spec: SPEC-folders FR-1, FR-12. Acceptance: `TestLeaveFolderQuestion`. **Done**
+**RF-25 (P3) Leftovers were looked for while others already wrote into the folder,** so a new temporary file that had got the old times of its original could be taken for one. Change: the others wait. Acceptance: `TestSweepOnce`. **Done**
 
-**RF-8 (P3) Error texts that begin with an umlaut** were damaged when their first letter was made a capital. Acceptance: `TestMessage`. **Done**
+**RF-26 (P3) Compress shrank pictures whose soft mask names a `/Matte` colour.** Picture and mask must have the same size then. Change: both stay as they are. Spec: SPEC-pdf, Compress step 2. Acceptance: `TestMatte`. **Done**
 
-**RF-9 (P2) Rename: *Only changed* dropped the selection and the reasons** why items weren't renamed. Now it only filters the view. Acceptance: `TestOnlyChangedKeepsReasons`. **Done**
+**RF-27 (P3) Archive said "Ghostscript wrote no output" when the result couldn't be stored,** e.g. on a full drive. Change: told apart. `pdf` and `pdfa` also share one error for a missing password. Spec: SPEC-pdfa PA-10. Acceptance: `TestDeliver`. **Done**
 
-**RF-10 (P2) Rename failed for files that another program, or a page of DeskSafe itself, was reading for a moment.** Change: it tries again for up to 1 s per run. Spec: RN-9. Acceptance: `inuse_windows_test.go`. **Done**
+**RF-28 (P3) The same switch over the picture formats** in `img.Load` and `img.Thumbnail`. Change: `decode`. **Done**
 
-**RF-11 (P1) The only copy of a song could be deleted.** Evidence: when `ReplaceFileW` fails with error 1177, Windows has already removed the original; if the second way failed too, `audio.Apply` and Undo deleted the new file as after any other failure. Not seen in practice. Change: `fsutil.ReplaceFile` tries again, keeps the new file and says where it is. Spec: SPEC-audio AU-6. Acceptance: `TestReplaceNeverLosesTheFile`. **Done**
-
-**RF-12 (P2) Two configurations of pdfcpu, deprecated calls.** Evidence: `staticcheck` SA1019; Archive's configuration lacked *offline*. Change: `pdf.Config` for both, without files in the user profile; limits when streams are unpacked. Acceptance: `TestOffline`. **Done**
-
-**RF-13 (P3) Leftovers of the web interface:** 67 JSON tags on types that are never written as JSON, comments about the server, a field nobody read. **Done**
-
-**RF-14 (P2) Nothing checked the layers.** Change: `TestLayers`, `TestModules`. **Done**
-
-**RF-15 (P2) Hardly any direct tests for what writes files and for the sandbox** (`fsutil` 46 %, `wasmrt` 33 %). Change: tests for atomic writing, replacing, times, and for a module's view of its folder: the user's file is read-only there and a cancel ends the module. **Done**
-
-**RF-16 (P2) CI never started the built program** (promised in SPEC-gui section 9). Change: `scripts/check-start.ps1`; `staticcheck` in CI. **Done**
-
-**RF-17 (P3) Twelve files over 500 lines.** Change: eleven split along their subjects, declarations moved only. Acceptance: the sorted lines are the same before and after. **Done**
-
-**RF-18 (P2) Tests that failed by chance or on other PCs:** a data race in wazero when two modules start at once (guarded in `wasmrt`), windows larger than CI's screen, previews that outlived their test, the runaway test of Ghostscript. **Done**
+**RF-29 (P3) Leftovers:** JSON tags on the types of the Proton Pass export, which are never written as JSON; headings that lost their content when files were split in round 1; three empty `var ()` blocks in the copied toolkit, one of them a file of its own. **Done**
 
 ## 4. Looked at without an item
 
-- Deleting originals in folder runs, atomic writing, the store of Undo: every step followed to its end, sound.
-- 20,000 files in a list: typing in Rename 34 ms, audio pages under 7 ms.
-- Ghostscript can hold up the window for up to 0.5 s, rarely, because Go can't interrupt it. Measured; see SPEC-refactoring section 6.
-- `deadcode` without `-test` lists some functions of the copied toolkit: section 6.
+- Deleting originals in folder runs and the check before it, the Recycle Bin, Undo of the audio tools, jobs and closing, the clipboard, loudness, the decoders, HEIC, the settings: sound.
+- The copies shared with TidySafe were compared: they differ only in what each program needs, no fix is missing.
 
 ## 5. Done when
 
-- Every item is done, `build.ps1` and CI are green, and the specifications say what the program does. **Yes.**
+- Every item is done, the defects of RF-19 to RF-21 and RF-23 to RF-26 were seen on the old code; those of RF-22 and RF-27 follow from reading it, `build.ps1` and CI are green, and the specifications say what the program does. **Yes.**
 
 ## 6. Carried over
 
 - `clipboard` (50 %) and `recycle` can only be tested fully by hand: TEST-CHECKLIST.
 - `widget/tiles.go` (505 lines): split it together with TidySafe's copy.
 
-Next free ID: RF-19.
+Next free ID: RF-30.
