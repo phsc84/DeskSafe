@@ -1,5 +1,5 @@
 {
-  "commit": "3555879",
+  "commit": "4e7070e",
   "date": "2026-12-24",
   "checks": {
     "deadcode": [],
@@ -10,8 +10,8 @@
     "vet": []
   },
   "size": {
-    "files": 194,
-    "functions": 1685,
+    "files": 197,
+    "functions": 1704,
     "over": [
       {
         "name": "internal/gui/widget/tiles.go TileView.message",
@@ -56,7 +56,7 @@
     },
     "internal/app": {
       "statements": 2660,
-      "reached": 2303
+      "reached": 2304
     },
     "internal/audio": {
       "statements": 552,
@@ -67,8 +67,8 @@
       "reached": 94
     },
     "internal/audiotag": {
-      "statements": 1374,
-      "reached": 1361
+      "statements": 1404,
+      "reached": 1391
     },
     "internal/audiotag/audiotest": {
       "statements": 234,
@@ -135,16 +135,16 @@
       "reached": 0
     },
     "internal/img": {
-      "statements": 695,
-      "reached": 678
+      "statements": 742,
+      "reached": 725
     },
     "internal/loudness": {
       "statements": 95,
       "reached": 89
     },
     "internal/pdf": {
-      "statements": 595,
-      "reached": 557
+      "statements": 708,
+      "reached": 658
     },
     "internal/pdfa": {
       "statements": 165,
@@ -226,21 +226,31 @@
       ]
     },
     "internal/audiotag": {
-      "source": "fd2761b18a4c8375",
-      "total": 1131,
+      "source": "a11e0dd514587151",
+      "total": 1145,
       "tried": 150,
-      "killed": 140,
+      "killed": 130,
       "survived": [
         "ape.go:239 apeWriter.field: without w.done[upper] = true",
-        "ape.go:301 lyrics3EndingAt: pos >= start with >",
-        "audiotag.go:325 reader.read: n < 0 with <=",
-        "audiotag.go:449 readTrailing: n > 1 with >=",
-        "flac.go:157 parseFLACPicture: ok1 && ok2 && ok3 with ||",
-        "flac.go:86 parseVorbis: return nil for the error damaged(\"Vorbis comment\")",
+        "ape.go:35 readAPEEndingAt: size < 32 with <=",
+        "ape.go:68 parseAPEItems: len(b) < 9 with <=",
+        "audiotag.go:329 reader.read: rd.used > maxMeta with >=",
+        "chapters.go:34 chapterHeadLen: len(data) < n+2 with <=",
+        "flac.go:103 parseVorbis: len(b) < 4 with <=",
+        "flac.go:157 parseFLACPicture: ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 with ||",
+        "flac.go:157 parseFLACPicture: ok1 && ok2 && ok3 && ok4 with ||",
+        "id3v1.go:47 encodeID3v1: without put(b[97:125], m.First(FieldComment))",
         "id3v1.go:48 encodeID3v1: n < 256 with <=",
-        "id3v2.go:52 validFrameID: len(id) > 0 with >=",
-        "verify.go:87 expected: return nil for the error checkFailed(\"ID3v2 encoding\") (no test gets there)",
-        "write.go:94 AudioHash: without h.Write(b.Data)"
+        "id3v1.go:48 encodeID3v1: n > 0 with >=",
+        "id3v2.go:166 parseFrames: q+hlen <= len(body) with <",
+        "id3v2.go:168 parseFrames: !fits(ss) && fits(plain) with ||",
+        "id3v2_frames.go:251 splitGenres: without out = append(out, v) (no test gets there)",
+        "id3v2_frames.go:32 frameDecoder.from: k >= 0 with >",
+        "id3v2_frames.go:99 frameDecoder.decodeFrame: len(data) < 4 with <=",
+        "id3v2_write.go:144 samePicture: a.Type == b.Type && a.MIME == b.MIME && a.Description == b.Descript... with ||",
+        "id3v2_write.go:202 targetList.join: len(values) > 1 with >=",
+        "mpeg.go:76 findMPEG: next+4 <= end with <",
+        "text.go:72 decodeUTF16: b[0] == 0xFE && b[1] == 0xFF with ||"
       ]
     },
     "internal/core": {
@@ -336,82 +346,88 @@
       ]
     },
     "internal/img": {
-      "source": "aea0a6262fe26a7b",
-      "total": 598,
+      "source": "65dd05ac5fefec92",
+      "total": 664,
       "tried": 150,
       "killed": 122,
       "survived": [
-        "batch.go:114 processOne: o.Tool == Compress && r.Note == \"\" with ||",
-        "batch.go:114 processOne: r.After >= r.Before with >",
-        "batch.go:154 writeNew: not (err == nil)",
-        "exif.go:182 tiffHdr.empty: without t.bo.PutUint32(t.b[next:], 0)",
-        "exif.go:195 tiffHdr.zeroValue: size <= 4 with <",
-        "exif.go:29 parseTIFF: len(b) < 8 with <=",
-        "file.go:135 losses: i < bytes.Index(b, []byte(\"IDAT\")) with <=",
-        "file.go:45 ConvertFile: return nil for the error err (no test gets there)",
-        "file.go:63 ConvertFile: without res = nil",
-        "file.go:82 formatOf: return nil for the error err (no test gets there)",
-        "img.go:86 readFile: return nil for the error err",
-        "meta.go:121 pngText: len(b) < 2 with <=",
-        "meta.go:200 webpMeta: pos+8 <= len(b) with <",
-        "meta.go:203 webpMeta: pos+8+n > len(b) with >=",
-        "meta.go:245 jpegWithMeta: len(m.Exif) > 0 with >=",
-        "meta.go:252 jpegWithMeta: len(m.XMP) > 0 with >=",
-        "meta.go:284 pngWithMeta: len(m.ICC) > 0 with >=",
-        "meta.go:29 jpegMeta: len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 with &&",
-        "meta.go:291 pngWithMeta: len(m.Exif) > 0 with >=",
-        "meta.go:43 jpegMeta: len(seg) > len(iccHeader)+2 with >=",
-        "meta.go:69 jpegSegment: n < 2 with <=",
-        "meta.go:83 pngChunks: pos+12 <= len(b) with <",
-        "ops.go:109 Process: return nil for the error err (no test gets there)",
-        "ops.go:80 Process: without asPNG = p.Format == PNG",
-        "thumb.go:53 Thumbnail: int64(cfg.Width)*int64(cfg.Height) > MaxPixels with >=",
-        "thumb.go:54 Thumbnail: return nil for the error tooLarge(cfg.Width, cfg.Height) (no test gets there)",
-        "thumb.go:77 shrink: long > side with >=",
-        "thumb.go:82 shrink: w == b.Dx() && h == b.Dy() with ||"
+        "batch.go:116 processOne: r.After >= r.Before with >",
+        "batch.go:85 processOne: not (err == nil)",
+        "file.go:51 ConvertFile: without p = nil",
+        "file.go:53 ConvertFile: return nil for the error err (no test gets there)",
+        "file.go:75 formatOf: return nil for the error err",
+        "img.go:212 Load: without p.Losses = lossesOfHEIC(b, im)",
+        "img.go:221 Load: int64(cfg.Width)*int64(cfg.Height) > MaxPixels with >=",
+        "img.go:234 Load: return nil for the error err (no test gets there)",
+        "img.go:302 flatten: without draw.Draw(dst, dst.Rect, src, image.Point{}, draw.Over)",
+        "img.go:88 readFile: fi.Size() > maxFile with >=",
+        "losses.go:113 tiffHasMore: ok && second != 0 with ||",
+        "losses.go:94 about: d < -1000 with <=",
+        "meta.go:101 pngMeta: i >= 0 && i+2 <= len(data) with ||",
+        "meta.go:101 pngMeta: i+2 <= len(data) with <",
+        "meta.go:120 pngText: len(b) < 2 with <=",
+        "meta.go:202 jpegWithMeta: len(m.Exif) > 0 with >=",
+        "meta.go:241 pngWithMeta: len(m.ICC) > 0 with >=",
+        "meta.go:28 jpegMeta: len(b) < 4 with <=",
+        "meta.go:28 jpegMeta: len(b) < 4 || b[0] != 0xFF with &&",
+        "meta.go:42 jpegMeta: len(seg) > len(iccHeader)+2 with >=",
+        "meta.go:57 jpegSegment: pos+4 <= len(b) with <",
+        "meta.go:62 jpegSegment: marker <= 0xD7 with <",
+        "ops.go:137 fitsRGB: len(icc) < 128 with <=",
+        "ops.go:41 Options.Check: o.Percent < 1 with <=",
+        "ops.go:74 Process: without quality = o.Quality",
+        "thumb.go:34 Thumbnail: max(im.Thumb.Width, im.Thumb.Height) >= minThumb with >",
+        "thumb.go:82 shrink: w == b.Dx() && h == b.Dy() with ||",
+        "thumb.go:89 shrink: k > 1 with >="
       ]
     },
     "internal/pdf": {
-      "source": "48bef64c3ef1b64f",
-      "total": 510,
+      "source": "513dabe5dd3bd540",
+      "total": 588,
       "tried": 150,
-      "killed": 115,
+      "killed": 109,
       "survived": [
-        "compress.go:189 recompressOne: int64(c.Width)*int64(c.Height) > maxPixels with >=",
-        "compress.go:222 recompressOne: without sd.Dict[\"Filter\"] = types.Name(\"DCTDecode\")",
-        "edit.go:129 rearrange: return nil for the error err (no test gets there)",
-        "edit.go:151 rearrange: return nil for the error err (no test gets there)",
-        "edit.go:161 rearrange: return nil for the error err (no test gets there)",
-        "edit.go:197 own: d[\"Rotate\"] == nil && inh.Rotate != 0 with ||",
-        "edit.go:215 editor.removeRest: return nil for the error err (no test gets there)",
-        "edit.go:218 editor.removeRest: return nil for the error err (no test gets there)",
-        "edit.go:234 editor.removeRest: without delete(p.d, \"B\")",
-        "edit.go:235 editor.removeRest: without delete(p.d, \"StructParents\")",
-        "edit.go:236 editor.removeRest: without delete(p.d, \"PieceInfo\")",
-        "edit.go:311 editor.trimResources: err != nil || o == nil with &&",
-        "edit.go:318 editor.trimResources: return nil for the error err (no test gets there)",
-        "edit.go:354 editor.hasMask: err != nil || d == nil with &&",
-        "edit.go:392 mentions: r <= ' ' || r > '~' || strings.ContainsRune(\"#()<>[]{}/%\", r) with &&",
-        "edit.go:44 Rearrange: return nil for the error err",
-        "edit.go:85 copyPages: return nil for the error err (no test gets there)",
-        "edit.go:94 copyPages: return nil for the error err (no test gets there)",
-        "editbookmarks.go:104 editor.dropTree: not (err == nil)",
-        "editbookmarks.go:143 editor.annotations: a[\"Dest\"] != nil && e.toGone(a[\"Dest\"], true) with ||",
-        "editbookmarks.go:206 editor.outline: without delete(it, \"Dest\")",
-        "editbookmarks.go:207 editor.outline: without delete(it, \"A\")",
-        "editbookmarks.go:211 editor.outline: without visible += open",
-        "editbookmarks.go:218 editor.outline: without delete(d, \"Count\")",
-        "editbookmarks.go:219 editor.outline: *c < 0 with <=",
-        "editbookmarks.go:221 editor.outline: not (depth == 0) (no test gets there)",
-        "editbookmarks.go:238 chain: without link(it, \"Prev\", i-1)",
-        "editbookmarks.go:241 chain: without link(d, \"First\", 0)",
-        "editbookmarks.go:264 editor.form: without form[\"Fields\"] = left",
-        "editbookmarks.go:302 editor.fields: not (ok) (no test gets there)",
+        "compress.go:126 recompressJPEGs: without entries[i].Object = *sd",
+        "compress.go:230 recompressOne: without sd.Content = nil",
+        "compress.go:237 recompressOne: without sd.Dict.Delete(\"DecodeParms\")",
+        "compress.go:87 Compress: return nil for the error err (no test gets there)",
+        "edit.go:139 rearrange: d == nil || ref == nil with &&",
+        "edit.go:140 rearrange: return nil for the error fmt.Errorf(\"page %d is missing\", i) (no test gets there)",
+        "edit.go:162 rearrange: return nil for the error err (no test gets there)",
+        "edit.go:184 rearrange: return nil for the error ctx.Err()",
+        "edit.go:213 editor.removeRest: return nil for the error err (no test gets there)",
+        "edit.go:219 editor.removeRest: return nil for the error err (no test gets there)",
+        "edit.go:239 editor.removeRest: without delete(p.d, \"DPart\")",
+        "edit.go:242 editor.removeRest: without clear(p.d)",
+        "edit.go:259 editor.findGone: return nil for the error err (no test gets there)",
+        "edit.go:296 editor.parts: without add(d[\"Thumb\"])",
+        "editbookmarks.go:129 editor.toGone: err == nil && e.dests[s] != nil with ||",
+        "editbookmarks.go:139 editor.annotations: err != nil || a == nil with &&",
+        "editbookmarks.go:146 editor.annotations: not (a[\"A\"] != nil)",
+        "editbookmarks.go:259 editor.form: len(fields) > 0 with >=",
+        "editbookmarks.go:265 editor.form: without delete(form, \"XFA\")",
+        "editbookmarks.go:274 editor.form: without form[\"CO\"] = slices.DeleteFunc(slices.Clone(order), e.isGone)",
+        "editbookmarks.go:306 editor.fields: without e.gone[int(r.ObjectNumber)] = true (no test gets there)",
+        "editbookmarks.go:310 editor.fields: without d[\"Kids\"] = some",
         "editbookmarks.go:58 editor.prune: len(n.Kids) > 0 with >=",
+        "editbookmarks.go:70 editor.prune: without n.Kmin, n.Kmax = kids[0].Kmin, kids[len(kids)-1].Kmax",
         "editbookmarks.go:79 editor.prune: without keys = append(keys, k)",
-        "ops.go:37 plainConf: without conf.Optimize = false",
-        "ops.go:40 plainConf: without conf.OptimizeDuplicateContentStreams = false",
-        "resize.go:19 downscale: h > w with >="
+        "editbookmarks.go:95 only: without out = append(out, v)",
+        "editresources.go:145 editor.trim: without left.addAll(more)",
+        "editresources.go:211 editor.trimForm: err != nil || sd == nil with &&",
+        "editresources.go:211 editor.trimForm: err != nil || sd == nil || sd.Dict[\"PatternType\"] == nil && (sd.Sub... with &&",
+        "editresources.go:230 editor.trimFont: err != nil || d == nil with &&",
+        "editresources.go:246 editor.trimFont: return nil for the error err (no test gets there)",
+        "editresources.go:261 editor.trimFont: not (ok)",
+        "editresources.go:285 editor.fieldResources: return nil for the error err",
+        "editresources.go:292 editor.hasMask: not (err != nil) (no test gets there)",
+        "editresources.go:72 editor.trimResources: err != nil || a == nil with &&",
+        "editresources.go:87 editor.appearance: without forms = append(forms, mk[\"I\"], mk[\"RI\"], mk[\"IX\"])",
+        "editresources.go:91 editor.appearance: return nil for the error err (no test gets there)",
+        "ops.go:39 plainConf: without conf.OptimizeResourceDicts = false",
+        "ops.go:42 plainConf: without conf.WriteXRefStream = false",
+        "ops.go:61 pageSizes: return nil for the error ctx.Err() (no test gets there)",
+        "resize.go:15 downscale: h <= maxDim with <"
       ]
     },
     "internal/protonpass": {
@@ -452,7 +468,7 @@
       "source": "4c1690d478a70451",
       "total": 54,
       "tried": 54,
-      "killed": 45,
+      "killed": 46,
       "survived": [
         "recycle_windows.go:140 New: int32(hr) >= 0 with >",
         "recycle_windows.go:140 New: not (int32(hr) >= 0)",
@@ -461,8 +477,7 @@
         "recycle_windows.go:205 recycleFile: without pin.Pin(s.vtbl)",
         "recycle_windows.go:282 finalPath: err != nil || n == 0 with &&",
         "recycle_windows.go:282 finalPath: err != nil || n == 0 || int(n) > len(buf) with &&",
-        "recycle_windows.go:282 finalPath: int(n) > len(buf) with >=",
-        "recycle_windows.go:308 KeepAwake: without runtime.LockOSThread()"
+        "recycle_windows.go:282 finalPath: int(n) > len(buf) with >="
       ]
     },
     "internal/rename": {
@@ -500,12 +515,12 @@
   },
   "sources": {
     "internal/audio": "299e0f4eca0ac311",
-    "internal/audiotag": "fd2761b18a4c8375",
+    "internal/audiotag": "a11e0dd514587151",
     "internal/core": "77f895b0ee11e186",
     "internal/folderrun": "ac878310bd0c2472",
     "internal/fsutil": "0be516426542fb8d",
-    "internal/img": "aea0a6262fe26a7b",
-    "internal/pdf": "48bef64c3ef1b64f",
+    "internal/img": "65dd05ac5fefec92",
+    "internal/pdf": "513dabe5dd3bd540",
     "internal/protonpass": "5afd84594e6cb7b5",
     "internal/recycle": "4c1690d478a70451",
     "internal/rename": "84f9ef51a93041bc"
