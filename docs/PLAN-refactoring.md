@@ -39,6 +39,8 @@ Coverage of each critical package and the mutants that no test noticed: [quality
 
 **RF-34 (P3) `folderrun.sameDir` did what `fsutil.SameFile` does already.** Change: removed. **Done**
 
+**RF-35 (P3) `Panel.message` handled `WM_NOTIFY` inline.** RestoreSafe and TidySafe moved it to a method of its own, so the copies of `widget/panel.go` no longer matched. Change: `Panel.notify`, as there but without links, which DeskSafe's panel doesn't have. No behaviour changed. Acceptance: `quality guard`, the tests of `gui` and `app`; `TestPanelTips` now covers the method and passes on the old code, too. **Done**
+
 ## 4. Looked at without an item
 
 - `audio.Undo.drop` leaves the path in the order of the list. Harmless: every run makes a new `Undo`.
@@ -52,4 +54,4 @@ Coverage of each critical package and the mutants that no test noticed: [quality
 - For level 3 (the goal for 1.0): the last few deliberate bugs up to 80 % (`recycle` 44 % and `fsutil` 68 % are the lowest), the 7 failures without a test, and a full review that finds nothing serious. The report lists the first two one by one.
 - `clipboard` and `recycle` can only be tested fully by hand: TEST-CHECKLIST.
 
-Next free ID: RF-35.
+Next free ID: RF-36.
