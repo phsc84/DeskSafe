@@ -98,11 +98,9 @@ func readID3v2At(rd *reader, pos int64) (*Tag, error) {
 	if ver < 4 && flags&0x80 != 0 {
 		body = deunsync(body)
 	}
-	off := 0
-	if ver > 2 && flags&0x40 != 0 && len(body) >= 4 {
-		if off = extendedHeader(body, ver); off < 0 || off > len(body) {
-			return nil, damaged("ID3v2 extended header")
-		}
+	off, err := framesStart(body, ver, flags)
+	if err != nil {
+		return nil, err
 	}
 	src := &id3Source{version: ver, entries: map[string]*id3Entry{}}
 	end, err := parseFrames(t, src, body, off, flags&0x80 != 0)
@@ -114,12 +112,19 @@ func readID3v2At(rd *reader, pos int64) (*Tag, error) {
 	return t, nil
 }
 
-// extendedHeader returns the length of the extended header with which body begins.
-func extendedHeader(body []byte, ver int) int {
-	if ver == 3 {
-		return 4 + int(binary.BigEndian.Uint32(body))
+// framesStart returns where the frames begin in body: behind the extended header, if there is one.
+func framesStart(body []byte, ver int, flags byte) (int, error) {
+	if ver < 3 || flags&0x40 == 0 || len(body) < 4 {
+		return 0, nil
 	}
-	return int(syncsafe(body))
+	off := int(syncsafe(body))
+	if ver == 3 {
+		off = 4 + int(binary.BigEndian.Uint32(body))
+	}
+	if off < 0 || off > len(body) {
+		return 0, damaged("ID3v2 extended header")
+	}
+	return off, nil
 }
 
 // id3v2FooterEndingAt reads an ID3v2.4 tag with footer that ends at end.
