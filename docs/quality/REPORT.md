@@ -15,12 +15,12 @@ Written by `go run ./tools/quality` from the files beside it; do not edit it. [S
 | 1 | Findings of deadcode | 0 | 0 | met |
 | 1 | Findings of tests | 0 | 0 | met |
 | 1 | Checks run before every merge | yes | CI on every pull request into `main` | met |
-| 2 | Functions with a complexity over 20 | 0 without a reason | 1, and 5 with a reason | **open** |
-| 2 | Functions over 100 lines | 0 without a reason | 0, and 3 with a reason | met |
+| 2 | Functions with a complexity over 20 | 0 without a reason | 2, and 4 with a reason | **open** |
+| 2 | Functions over 100 lines | 0 without a reason | 1, and 2 with a reason | **open** |
 | 2 | Files over 500 lines | 0 without a reason | 0 | met |
 | 2 | Test coverage of the program | 75 % | 80.9 % | met |
 | 2 | Critical packages with 90 % coverage | all | 10 of 10 | met |
-| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 81.0 %, 1 packages missing or out of date | **unknown** |
+| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 80.0 %, 1 packages missing or out of date | **unknown** |
 | 3 | Failures with a test, for each operation that changes files | all | 9 of 16 | **open** |
 | 3 | Serious defects in the last full review | 0 | 2 (2026-12-24) | **open** |
 | 4 | Full reviews in a row without a serious defect | 2 | 0 | **open** |
@@ -34,8 +34,8 @@ Only a package's own tests count. A mutant is a deliberate bug.
 | Package | Coverage | Mutants noticed | Tried |
 |---|---|---|---|
 | `internal/audio` | 97.0 % | 80 % | 60 of 453 |
-| `internal/audiotag` | 99.1 % | 83 %, out of date | 60 of 1081 |
-| `internal/core` | 96.6 % | 83 % | 60 of 292 |
+| `internal/audiotag` | 99.1 % | 80 %, out of date | 60 of 1081 |
+| `internal/core` | 96.6 % | 82 % | 60 of 292 |
 | `internal/folderrun` | 91.0 % | 78 % | 60 of 226 |
 | `internal/fsutil` | 95.1 % | 68 % | 60 of 118 |
 | `internal/img` | 97.4 % | 87 % | 60 of 562 |
@@ -50,7 +50,14 @@ Measured: 191 files, 1648 functions.
 
 | Where | Value |
 |---|---|
+| `internal/audiotag/id3v2.go decodeFrame` | 34 complexity |
 | `internal/audiotag/id3v2.go readID3v2At` | 21 complexity |
+| `internal/audiotag/id3v2.go decodeFrame` | 143 lines |
+
+Exceptions in `project.json` that are no longer needed:
+
+- `internal/audiotag/id3v2_frames.go decodeFrame` (complexity)
+- `internal/audiotag/id3v2_frames.go decodeFrame` (lines)
 
 ## Failure tests
 
@@ -89,25 +96,28 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
-<details><summary>internal/audiotag: 10</summary>
+<details><summary>internal/audiotag: 12</summary>
 
 - `ape.go:121 apePicture: i < 0 with <=`
 - `ape.go:235 lyrics3EndingAt: i >= 0 with >`
 - `flac.go:133 parseFLACPicture: len(b) < 4 with <=`
 - `id3v1.go:26 readID3v1: without comment = comment[:28]`
 - `id3v1.go:42 encodeID3v1: without put(b[33:63], m.First(FieldArtist))`
-- `id3v2.go:172 parseFrames: ver == 3 || !isSyncsafe(b) with &&`
-- `id3v2.go:204 parseFrames: ver > 2 with >=`
-- `id3v2.go:55 deunsync: i+1 < len(b) with <=`
+- `id3v2.go:169 parseFrames: ver == 3 || !isSyncsafe(b) with &&`
+- `id3v2.go:201 parseFrames: ver > 2 with >=`
+- `id3v2.go:52 deunsync: i+1 < len(b) with <=`
+- `id3v2_frames.go:199 textFrame: without record(id, values)`
+- `id3v2_frames.go:239 dateWithDay: len(year) == 4 && isDigits(year) with ||`
 - `id3v2_write.go:85 id3Writer.inPlaceOf: it.pic >= 0 with >`
 - `verify.go:85 expected: return nil for the error err (no test gets there)`
 
 </details>
 
-<details><summary>internal/core: 10</summary>
+<details><summary>internal/core: 11</summary>
 
 - `audio.go:151 ListAudio: without f.Error = sentence(err) (no test gets there)`
 - `audio.go:152 ListAudio: p.Done-- for p.Done++`
+- `audio.go:182 readAudio: return nil for the error err`
 - `audio.go:220 audioJob: without p.Current = files[i].Name()`
 - `audio.go:221 audioJob: p.Done-- for p.Done++`
 - `audio.go:228 audioJob: without *r = AudioRow{}`
@@ -239,7 +249,7 @@ After each of these changes all tests of the package still passed. Some change n
 - `recycle_windows.go:269 finalPath: not (n == 0)`
 - `recycle_windows.go:292 KeepAwake: without runtime.LockOSThread()`
 - `recycle_windows.go:294 KeepAwake: without procSetThreadExecutionState.Call(esContinuous | esSystemRequired)`
-- `recycle_windows.go:297 KeepAwake: without procSetThreadExecutionState.Call(esContinuous) (no test gets there)`
+- `recycle_windows.go:297 KeepAwake: without procSetThreadExecutionState.Call(esContinuous)`
 - `recycle_windows.go:301 KeepAwake: without close(stop)`
 - `recycle_windows.go:301 KeepAwake: without once.Do(func() { close(stop) })`
 

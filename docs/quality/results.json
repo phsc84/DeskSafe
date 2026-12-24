@@ -225,19 +225,21 @@
       ]
     },
     "internal/audiotag": {
-      "source": "48cc746b277f770d",
+      "source": "b9aea2892d89292f",
       "total": 1081,
       "tried": 60,
-      "killed": 50,
+      "killed": 48,
       "survived": [
         "ape.go:121 apePicture: i < 0 with <=",
         "ape.go:235 lyrics3EndingAt: i >= 0 with >",
         "flac.go:133 parseFLACPicture: len(b) < 4 with <=",
         "id3v1.go:26 readID3v1: without comment = comment[:28]",
         "id3v1.go:42 encodeID3v1: without put(b[33:63], m.First(FieldArtist))",
-        "id3v2.go:172 parseFrames: ver == 3 || !isSyncsafe(b) with &&",
-        "id3v2.go:204 parseFrames: ver > 2 with >=",
-        "id3v2.go:55 deunsync: i+1 < len(b) with <=",
+        "id3v2.go:169 parseFrames: ver == 3 || !isSyncsafe(b) with &&",
+        "id3v2.go:201 parseFrames: ver > 2 with >=",
+        "id3v2.go:52 deunsync: i+1 < len(b) with <=",
+        "id3v2_frames.go:199 textFrame: without record(id, values)",
+        "id3v2_frames.go:239 dateWithDay: len(year) == 4 && isDigits(year) with ||",
         "id3v2_write.go:85 id3Writer.inPlaceOf: it.pic >= 0 with >",
         "verify.go:85 expected: return nil for the error err (no test gets there)"
       ]
@@ -246,10 +248,11 @@
       "source": "6d59197ca8a36c66",
       "total": 292,
       "tried": 60,
-      "killed": 50,
+      "killed": 49,
       "survived": [
         "audio.go:151 ListAudio: without f.Error = sentence(err) (no test gets there)",
         "audio.go:152 ListAudio: p.Done-- for p.Done++",
+        "audio.go:182 readAudio: return nil for the error err",
         "audio.go:220 audioJob: without p.Current = files[i].Name()",
         "audio.go:221 audioJob: p.Done-- for p.Done++",
         "audio.go:228 audioJob: without *r = AudioRow{}",
@@ -399,7 +402,7 @@
         "recycle_windows.go:269 finalPath: not (n == 0)",
         "recycle_windows.go:292 KeepAwake: without runtime.LockOSThread()",
         "recycle_windows.go:294 KeepAwake: without procSetThreadExecutionState.Call(esContinuous | esSystemRequired)",
-        "recycle_windows.go:297 KeepAwake: without procSetThreadExecutionState.Call(esContinuous) (no test gets there)",
+        "recycle_windows.go:297 KeepAwake: without procSetThreadExecutionState.Call(esContinuous)",
         "recycle_windows.go:301 KeepAwake: without close(stop)",
         "recycle_windows.go:301 KeepAwake: without once.Do(func() { close(stop) })"
       ]
