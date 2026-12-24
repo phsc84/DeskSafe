@@ -969,3 +969,36 @@ func TestDialogFails(t *testing.T) {
 		t.Error(w.dlg.titles)
 	}
 }
+
+type brokenPDFA struct{ fakePDFA }
+
+func (brokenPDFA) Convert(context.Context, string, string, string) (*pdfa.Result, error) {
+	panic("a bug")
+}
+
+func TestPanicInJob(t *testing.T) { // API-4
+	w := start(t)
+	w.a.core.PDFA = brokenPDFA{}
+	w.a.open("pdfa")
+	w.drop(w.pdf("five.pdf", "five-pages.pdf"))
+	w.saving("run", filepath.Join(w.dir, "out.pdf"))
+	w.foot(view.Problem, "a bug")
+	if w.screen().Busy || !w.enabled("run") {
+		t.Error("the page can't go on")
+	}
+}
+
+func TestRenameMany(t *testing.T) { // PERF-3
+	w := start(t)
+	for i := range 3000 {
+		w.put(filepath.Join("many", "IMG "+count(i)+".txt"), nil)
+	}
+	w.a.open("rename")
+	w.drop(filepath.Join(w.dir, "many"))
+	w.set("search", "IMG")
+	w.set("replace", "Photo")
+	w.label("info", "3,001 items · 3,000 to rename")
+	w.click("run")
+	w.settle()
+	w.foot(view.OK, "Renamed 3,000 items")
+}

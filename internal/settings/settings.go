@@ -30,9 +30,8 @@ type AudioTags struct {
 	Padding      int  `json:"padding"`
 }
 
-// Window is the app window's last normal (not maximized) bounds in DIPs,
-// screen coordinates as the browser reports them (screenX, outerWidth, …),
-// and whether it was maximized.
+// Window is the app window's last place while it was not maximized, in pixels of the
+// desktop, and whether it was maximized.
 type Window struct {
 	X         int  `json:"x"`
 	Y         int  `json:"y"`
@@ -56,21 +55,7 @@ func (w Window) Valid() bool {
 		in(w.X, -maxCoord, maxCoord) && in(w.Y, -maxCoord, maxCoord)
 }
 
-// Merge returns the window to save when the page reported w and old was
-// saved before. Bounds within 2 DIPs of old keep old's: the browser rounds
-// sizes at fractional scaling, which would otherwise grow the window by a
-// pixel on every start.
-func (old Window) Merge(w Window) Window {
-	near := func(a, b int) bool { return a-b <= 2 && b-a <= 2 }
-	if near(w.X, old.X) && near(w.Y, old.Y) && near(w.Width, old.Width) && near(w.Height, old.Height) {
-		old.Maximized = w.Maximized
-		return old
-	}
-	return w
-}
-
-// Dir returns DeskSafe's folder for local data: settings.json and the
-// browser profile of the app window (Chrome, AR-2).
+// Dir returns DeskSafe's folder for local data: settings.json.
 func Dir() (string, error) {
 	dir := os.Getenv("LOCALAPPDATA")
 	if dir == "" {

@@ -292,12 +292,6 @@ func ListSelect(lv HWND, i int) {
 	SendMessage(lv, LVM_ENSUREVISIBLE, uintptr(i), 0)
 }
 
-// ListDeselect clears the selection of item i; it keeps the focus.
-func ListDeselect(lv HWND, i int) {
-	it := lvItem{StateMask: LVIS_SELECTED}
-	SendMessage(lv, LVM_SETITEMSTATE, uintptr(i), uintptr(unsafe.Pointer(&it)))
-}
-
 // ListParam returns the param of item i.
 func ListParam(lv HWND, i int) uintptr {
 	it := lvItem{Mask: LVIF_PARAM, Item: int32(i)}
@@ -305,31 +299,8 @@ func ListParam(lv HWND, i int) uintptr {
 	return it.Param
 }
 
-// ListHitItem returns the item at pt (client coordinates), or -1.
-func ListHitItem(lv HWND, pt Point) int {
-	h := lvHitTestInfo{Pt: pt, Item: -1}
-	SendMessage(lv, LVM_SUBITEMHITTEST, 0, uintptr(unsafe.Pointer(&h)))
-	if h.Flags&LVHT_ONITEM == 0 {
-		return -1
-	}
-	return int(h.Item)
-}
-
-// ListFocusedGroup returns the group whose header has the keyboard focus,
-// or -1.
-func ListFocusedGroup(lv HWND) int32 {
-	return int32(SendMessage(lv, LVM_GETFOCUSEDGROUP, 0, 0))
-}
-
 // LVGGR_HEADER asks LVM_GETGROUPRECT for the header only.
 const LVGGR_HEADER = 1
-
-// ListGroupHeaderRect returns the bounds of the header of group id.
-func ListGroupHeaderRect(lv HWND, id int32) Rect {
-	r := Rect{Top: LVGGR_HEADER}
-	SendMessage(lv, LVM_GETGROUPRECT, uintptr(id), uintptr(unsafe.Pointer(&r)))
-	return r
-}
 
 // ListSubItemRect returns the bounds of column sub of item i.
 func ListSubItemRect(lv HWND, i, sub int) Rect {
@@ -356,28 +327,6 @@ func ListChangeOf(hdr *NMHdr) *NMListView { return (*NMListView)(unsafe.Pointer(
 
 // ListDrawOf returns the NMLVCUSTOMDRAW behind hdr.
 func ListDrawOf(hdr *NMHdr) *NMLVCustomDraw { return (*NMLVCustomDraw)(unsafe.Pointer(hdr)) }
-
-// lItem is LITEM.
-type lItem struct {
-	Mask      uint32
-	Link      int32
-	State     uint32
-	StateMask uint32
-	ID        [48]uint16
-	URL       [2084]uint16
-}
-
-// nmLVLink is NMLVLINK.
-type nmLVLink struct {
-	Hdr     NMHdr
-	Link    lItem
-	Item    int32
-	SubItem int32
-}
-
-// ListLinkGroup returns the group whose task link sent the LVN_LINKCLICK
-// behind hdr: a group's link reports the group ID as its subitem.
-func ListLinkGroup(hdr *NMHdr) int32 { return (*nmLVLink)(unsafe.Pointer(hdr)).SubItem }
 
 // Plain lists and checkboxes.
 const (
@@ -437,25 +386,6 @@ type NMLVGetInfoTip struct {
 	Param   uintptr
 }
 
-// ListInfoTipOf returns the NMLVGETINFOTIPW behind hdr.
-func ListInfoTipOf(hdr *NMHdr) *NMLVGetInfoTip { return (*NMLVGetInfoTip)(unsafe.Pointer(hdr)) }
-
-// SetText writes the tip text into the list's buffer.
-func (n *NMLVGetInfoTip) SetText(text string) {
-	if n.Text == nil || n.TextMax <= 0 {
-		return
-	}
-	u, _ := windows.UTF16FromString(text)
-	buf := unsafe.Slice(n.Text, n.TextMax)
-	k := copy(buf[:n.TextMax-1], u)
-	buf[min(k, int(n.TextMax)-1)] = 0
-}
-
-// ListEnableInfoTips shows the info tips of the items.
-func ListEnableInfoTips(lv HWND) {
-	SendMessage(lv, LVM_SETEXTENDEDSTYLE, LVS_EX_INFOTIP, LVS_EX_INFOTIP)
-}
-
 // Columns and size of a list.
 const (
 	LVM_DELETECOLUMN        = lvmFirst + 28
@@ -463,13 +393,6 @@ const (
 	LVM_GETCOLUMNWIDTH      = lvmFirst + 29
 	LVM_GETHEADER           = lvmFirst + 31
 )
-
-// ListDeleteColumns removes all n columns.
-func ListDeleteColumns(lv HWND, n int) {
-	for i := n - 1; i >= 0; i-- {
-		SendMessage(lv, LVM_DELETECOLUMN, uintptr(i), 0)
-	}
-}
 
 // ListColumnWidth returns the width of column i in pixels.
 func ListColumnWidth(lv HWND, i int) int32 {

@@ -63,30 +63,10 @@ func DpiForWindow(hwnd HWND) uint32 {
 	return uint32(r)
 }
 
-// DpiForSystem returns the system DPI (the DPI of the primary monitor at
-// logon).
-func DpiForSystem() uint32 {
-	r, _, _ := procGetDpiForSystem.Call()
-	if r == 0 {
-		return 96
-	}
-	return uint32(r)
-}
-
 // SystemMetric returns a SM_* metric for dpi.
 func SystemMetric(index int32, dpi uint32) int32 {
 	r, _, _ := procGetSystemMetricsForDpi.Call(uintptr(index), uintptr(dpi))
 	return int32(r)
-}
-
-// MessageFont returns the system message font for dpi.
-func MessageFont(dpi uint32) (LogFont, error) {
-	var ncm NonClientMetrics
-	ncm.Size = uint32(unsafe.Sizeof(ncm))
-	if r, _, err := procSystemParametersForDpi.Call(SPI_GETNONCLIENTMETRICS, uintptr(ncm.Size), uintptr(unsafe.Pointer(&ncm)), 0, uintptr(dpi)); r == 0 {
-		return LogFont{}, lastErr("SystemParametersInfoForDpi", err)
-	}
-	return ncm.MessageFont, nil
 }
 
 // WindowRectForClient returns the window size needed for a client area of
@@ -133,6 +113,3 @@ func DeleteObject(h windows.Handle) {
 func SetFont(hwnd HWND, font windows.Handle) {
 	SendMessage(hwnd, WM_SETFONT, uintptr(font), 1)
 }
-
-// Face returns the face name of lf.
-func (lf *LogFont) Face() string { return windows.UTF16ToString(lf.FaceName[:]) }

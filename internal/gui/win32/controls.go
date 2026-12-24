@@ -59,18 +59,16 @@ const (
 )
 
 var (
-	procGetWindowTextW             = user32.NewProc("GetWindowTextW")
-	procGetWindowTextLengthW       = user32.NewProc("GetWindowTextLengthW")
-	procSetWindowLongPtrW          = user32.NewProc("SetWindowLongPtrW")
-	procGetWindowLongPtrW          = user32.NewProc("GetWindowLongPtrW")
-	procSetTimer                   = user32.NewProc("SetTimer")
-	procKillTimer                  = user32.NewProc("KillTimer")
-	procShutdownBlockReasonCreate  = user32.NewProc("ShutdownBlockReasonCreate")
-	procShutdownBlockReasonDestroy = user32.NewProc("ShutdownBlockReasonDestroy")
-	procSetTextColor               = gdi32.NewProc("SetTextColor")
-	procTaskDialogIndirect         = comctl32.NewProc("TaskDialogIndirect")
-	procIsWindowEnabled            = user32.NewProc("IsWindowEnabled")
-	procSetForegroundWindow        = user32.NewProc("SetForegroundWindow")
+	procGetWindowTextW       = user32.NewProc("GetWindowTextW")
+	procGetWindowTextLengthW = user32.NewProc("GetWindowTextLengthW")
+	procSetWindowLongPtrW    = user32.NewProc("SetWindowLongPtrW")
+	procGetWindowLongPtrW    = user32.NewProc("GetWindowLongPtrW")
+	procSetTimer             = user32.NewProc("SetTimer")
+	procKillTimer            = user32.NewProc("KillTimer")
+	procSetTextColor         = gdi32.NewProc("SetTextColor")
+	procTaskDialogIndirect   = comctl32.NewProc("TaskDialogIndirect")
+	procIsWindowEnabled      = user32.NewProc("IsWindowEnabled")
+	procSetForegroundWindow  = user32.NewProc("SetForegroundWindow")
 )
 
 // SetVisible shows or hides a control.
@@ -234,15 +232,6 @@ func KillTimer(hwnd HWND, id uintptr) { procKillTimer.Call(uintptr(hwnd), id) }
 // SetTextColor sets the text color of a device context (WM_CTLCOLORSTATIC).
 func SetTextColor(hdc uintptr, color uint32) { procSetTextColor.Call(hdc, uintptr(color)) }
 
-// BlockShutdown shows reason while Windows waits for the window before
-// ending the session.
-func BlockShutdown(hwnd HWND, reason string) {
-	procShutdownBlockReasonCreate.Call(uintptr(hwnd), uintptr(unsafe.Pointer(UTF16(reason))))
-}
-
-// UnblockShutdown removes the reason set by BlockShutdown.
-func UnblockShutdown(hwnd HWND) { procShutdownBlockReasonDestroy.Call(uintptr(hwnd)) }
-
 // Task dialog icons and flags.
 const (
 	TD_WARNING_ICON     = 0xFFFF
@@ -355,13 +344,4 @@ func WindowRect(hwnd HWND) Rect {
 	var r Rect
 	procGetWindowRect.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&r)))
 	return r
-}
-
-// gwlpID is GWLP_ID, the control ID of a child window.
-const gwlpID = ^uintptr(11) // -12
-
-// SetControlID gives a child window the control ID id, which is also its
-// UI Automation AutomationId.
-func SetControlID(hwnd HWND, id uint16) {
-	procSetWindowLongPtrW.Call(uintptr(hwnd), gwlpID, uintptr(id))
 }

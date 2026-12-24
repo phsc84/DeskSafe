@@ -1,5 +1,5 @@
 // Command licences writes the licence texts of the Go modules that are in
-// DeskSafe.exe (and in the password viewer inside it) to a file: BSD, MIT and
+// DeskSafe.exe to a file: BSD, MIT and
 // Apache licences ask for them in binary distributions. The texts come from
 // the module cache, so they are those of the versions built. Run it in the
 // repository's root:
@@ -39,15 +39,10 @@ func main() {
 }
 
 func run(out string) error {
-	mods, err := modules([]string{"GOOS=windows", "GOARCH=amd64"}, "./cmd/desksafe")
+	mods, err := modules()
 	if err != nil {
 		return err
 	}
-	view, err := modules([]string{"GOOS=js", "GOARCH=wasm"}, "./cmd/passview")
-	if err != nil {
-		return err
-	}
-	mods = append(mods, view...)
 	slices.SortFunc(mods, func(a, b module) int { return cmp.Compare(a.Path, b.Path) })
 	mods = slices.CompactFunc(mods, func(a, b module) bool { return a.Path == b.Path })
 
@@ -63,10 +58,10 @@ func run(out string) error {
 	return os.WriteFile(out, b, 0o644)
 }
 
-// modules lists the modules a program is built from.
-func modules(env []string, pkg string) ([]module, error) {
-	c := exec.Command("go", "list", "-deps", "-json=Module", pkg)
-	c.Env = append(os.Environ(), env...)
+// modules lists the modules DeskSafe.exe is built from.
+func modules() ([]module, error) {
+	c := exec.Command("go", "list", "-deps", "-json=Module", "./cmd/desksafe")
+	c.Env = append(os.Environ(), "GOOS=windows", "GOARCH=amd64")
 	c.Stderr = os.Stderr
 	b, err := c.Output()
 	if err != nil {

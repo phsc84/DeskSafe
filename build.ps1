@@ -1,5 +1,5 @@
 # Builds a stripped Windows binary into .\dist
-#   DeskSafe.exe  the app (local web interface, no console window)
+#   DeskSafe.exe  the app (its own window, no console)
 param([string]$Version = (git describe --tags --always --dirty 2>$null))
 if (-not $Version) { $Version = "dev" }
 

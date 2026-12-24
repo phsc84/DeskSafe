@@ -198,7 +198,6 @@ var (
 	procTranslateMessage         = user32.NewProc("TranslateMessage")
 	procDispatchMessageW         = user32.NewProc("DispatchMessageW")
 	procIsDialogMessageW         = user32.NewProc("IsDialogMessageW")
-	procPostQuitMessage          = user32.NewProc("PostQuitMessage")
 	procPostMessageW             = user32.NewProc("PostMessageW")
 	procSendMessageW             = user32.NewProc("SendMessageW")
 	procSetWindowPos             = user32.NewProc("SetWindowPos")
@@ -212,9 +211,7 @@ var (
 	procGetSysColor              = user32.NewProc("GetSysColor")
 	procGetDpiForWindow          = user32.NewProc("GetDpiForWindow")
 	procGetSystemMetricsForDpi   = user32.NewProc("GetSystemMetricsForDpi")
-	procSystemParametersForDpi   = user32.NewProc("SystemParametersInfoForDpi")
 	procAdjustWindowRectExForDpi = user32.NewProc("AdjustWindowRectExForDpi")
-	procGetDpiForSystem          = user32.NewProc("GetDpiForSystem")
 	procGetCursorPos             = user32.NewProc("GetCursorPos")
 	procMonitorFromPoint         = user32.NewProc("MonitorFromPoint")
 	procGetMonitorInfoW          = user32.NewProc("GetMonitorInfoW")
@@ -327,9 +324,6 @@ func TranslateAndDispatch(msg *Msg) {
 	procDispatchMessageW.Call(uintptr(unsafe.Pointer(msg)))
 }
 
-// PostQuitMessage ends the message loop.
-func PostQuitMessage(code int32) { procPostQuitMessage.Call(uintptr(code)) }
-
 // PostMessage posts a message; it is safe to call from any goroutine.
 // wparam and lparam may be pointers converted at the call site: the
 // directive keeps the object alive and in place until the call returns.
@@ -369,14 +363,6 @@ func ClientRect(hwnd HWND) Rect {
 // SetText sets the text of a window or control.
 func SetText(hwnd HWND, text string) {
 	procSetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(UTF16(text))))
-}
-
-// SetSecretText sets the text of hwnd to a secret given as UTF-8 bytes and
-// zeroes its UTF-16 copy afterwards; the window keeps its own.
-func SetSecretText(hwnd HWND, secret []byte) {
-	u := secretUTF16(secret)
-	defer clear(u)
-	procSetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&u[0])))
 }
 
 // secretUTF16 converts a secret from UTF-8 to NUL-terminated UTF-16 without
@@ -433,16 +419,6 @@ func SysColor(index int32) uint32 {
 // SetBkModeTransparent makes text drawn on hdc keep the background.
 func SetBkModeTransparent(hdc uintptr) { procSetBkMode.Call(hdc, TRANSPARENT) }
 
-// MessageBox shows a message box owned by hwnd (may be 0).
-func MessageBox(hwnd HWND, text, caption string, flags uint32) {
-	windows.MessageBox(hwnd, UTF16(text), UTF16(caption), flags) //nolint:errcheck
-}
-
-// ShellOpen opens a file or folder with its default application.
-func ShellOpen(hwnd HWND, path string) error {
-	return windows.ShellExecute(windows.Handle(hwnd), UTF16("open"), UTF16(path), nil, nil, SW_SHOWNORMAL)
-}
-
 // SetRichText sets the content of a rich edit control from RTF (UTF-8).
 func SetRichText(hwnd HWND, rtf string) {
 	st := SetTextEx{Flags: ST_DEFAULT, Codepage: CP_UTF8}
@@ -464,17 +440,6 @@ func MinMaxInfoParam(lparam uintptr) *MinMaxInfo {
 // RectParam returns the RECT of a WM_DPICHANGED lparam.
 func RectParam(lparam uintptr) *Rect {
 	return *(**Rect)(unsafe.Pointer(&lparam))
-}
-
-// ShellOpenWith starts exe with args (e.g. notepad.exe with a file).
-func ShellOpenWith(hwnd HWND, exe, args string) error {
-	return windows.ShellExecute(windows.Handle(hwnd), UTF16("open"), UTF16(exe), UTF16(args), nil, SW_SHOWNORMAL)
-}
-
-// ShellRunAs starts exe as administrator: Windows asks the user for
-// permission first. A refusal returns windows.ERROR_CANCELLED.
-func ShellRunAs(hwnd HWND, exe string) error {
-	return windows.ShellExecute(windows.Handle(hwnd), UTF16("runas"), UTF16(exe), nil, nil, SW_SHOWNORMAL)
 }
 
 // MsgParam returns the MSG of a WM_GETDLGCODE lparam; nil when there is

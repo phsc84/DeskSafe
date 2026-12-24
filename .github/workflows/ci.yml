@@ -20,13 +20,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go mod verify
-      - name: Build the password viewer (SPEC-passwords PW-5)
-        run: go run ./cmd/passview/build
       - run: go vet ./...
-      - run: go vet ./cmd/passview
-        env:
-          GOOS: js
-          GOARCH: wasm
       - run: go test -race -count=1 ./...
       - name: Fuzz the HEIF reader briefly (SPEC-images HS-4)
         run: go test -run '^$' -fuzz FuzzParse -fuzztime 60s ./internal/heif
@@ -35,13 +29,8 @@ jobs:
         run: go test -run '^$' -fuzz FuzzRead -fuzztime 60s ./internal/audiotag
       - name: Fuzz the Proton Pass export reader briefly (SPEC-passwords PC-1)
         run: go test -run '^$' -fuzz FuzzParse -fuzztime 30s ./internal/protonpass
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-      - run: node --test web/test/*.test.mjs
-      - name: The interface in Chrome (web/e2e)
-        working-directory: web/e2e
-        run: npm ci && npm test
+      - name: Fuzz the expressions of Rename briefly (RN-4)
+        run: go test -run "^$" -fuzz FuzzLikeGo -fuzztime 20s ./internal/rename/regex
 
   # On its own, so that a new entry in the database doesn't hide other results.
   vulnerabilities:
@@ -51,15 +40,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      # Installed, not "go run": with GOOS=js that would build the checker itself as WebAssembly.
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest
-      - name: Known vulnerabilities in what DeskSafe calls (SPEC-passwords PW-6)
+      - name: Known vulnerabilities in what DeskSafe calls (SPEC-thirdparty)
         run: '"$(go env GOPATH)/bin/govulncheck" ./...'
-      - name: The same for the password viewer
-        run: '"$(go env GOPATH)/bin/govulncheck" ./cmd/passview'
-        env:
-          GOOS: js
-          GOARCH: wasm
 
   windows:
     runs-on: windows-latest

@@ -199,21 +199,7 @@ const (
 	SS_NOTIFY      = 0x0100
 )
 
-var (
-	procCreateRoundRectRgn = gdi32.NewProc("CreateRoundRectRgn")
-	procSelectClipRgn      = gdi32.NewProc("SelectClipRgn")
-)
-
-// ClipRoundRect limits drawing on hdc to r with rounded corners; ClipNone
-// removes the limit.
-func ClipRoundRect(hdc uintptr, r Rect, diameter int32) {
-	rgn, _, _ := procCreateRoundRectRgn.Call(uintptr(r.Left), uintptr(r.Top), uintptr(r.Right+1), uintptr(r.Bottom+1), uintptr(diameter), uintptr(diameter))
-	procSelectClipRgn.Call(hdc, rgn)
-	DeleteObject(windows.Handle(rgn))
-}
-
-// ClipNone removes the clip region of hdc.
-func ClipNone(hdc uintptr) { procSelectClipRgn.Call(hdc, 0) }
+var ()
 
 var procIsWindow = user32.NewProc("IsWindow")
 

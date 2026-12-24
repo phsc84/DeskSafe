@@ -107,11 +107,6 @@ func newWindow(class, title string, width, height, minW, minH int32) (*window, e
 
 func (w *window) frame() { widget.ApplyFrame(w.hwnd, w.theme.Palette, win32.HighContrastOn()) }
 
-func (w *window) show() {
-	win32.ShowWindow(w.hwnd, win32.SW_SHOWNORMAL)
-	win32.SetForeground(w.hwnd)
-}
-
 // post runs f on the window's thread; it may be called from any goroutine. After the window is gone,
 // f is dropped.
 func (w *window) post(f func()) {

@@ -20,17 +20,6 @@ func TestSaveLoad(t *testing.T) {
 	}
 }
 
-func TestMergeIgnoresRounding(t *testing.T) {
-	old := Window{X: 200, Y: 133, Width: 934, Height: 601}
-	if got := old.Merge(Window{X: 200, Y: 133, Width: 934, Height: 602, Maximized: true}); got != (Window{200, 133, 934, 601, true}) {
-		t.Errorf("rounding: got %+v", got)
-	}
-	moved := Window{X: 400, Y: 133, Width: 934, Height: 601}
-	if got := old.Merge(moved); got != moved {
-		t.Errorf("moved: got %+v", got)
-	}
-}
-
 func TestLoadRejectsBadContent(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{

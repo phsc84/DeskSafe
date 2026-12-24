@@ -193,13 +193,6 @@ func isDir(p string) bool {
 
 func (a *App) page() page { return a.pages[a.cur] }
 
-func (a *App) toolOf(id string) *tool {
-	if i := slices.IndexFunc(a.tools, func(t *tool) bool { return t.id == id }); i >= 0 {
-		return a.tools[i]
-	}
-	return nil
-}
-
 // Screen is what the window shows now.
 func (a *App) Screen() view.Screen {
 	p := a.page()

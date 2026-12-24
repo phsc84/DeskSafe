@@ -112,25 +112,3 @@ func DrawBitmap(hdc uintptr, bmp windows.Handle, to, from Rect) {
 	procStretchBlt.Call(hdc, uintptr(to.Left), uintptr(to.Top), uintptr(to.Width()), uintptr(to.Height()),
 		mem, uintptr(from.Left), uintptr(from.Top), uintptr(from.Width()), uintptr(from.Height()), SRCCOPY)
 }
-
-// ListBoxText returns entry i of a list box, "" for none.
-func ListBoxText(h HWND, i int) string {
-	n := int32(SendMessage(h, LB_GETTEXTLEN, uintptr(i), 0))
-	if i < 0 || n < 0 {
-		return ""
-	}
-	buf := make([]uint16, n+1)
-	SendMessage(h, LB_GETTEXT, uintptr(i), uintptr(unsafe.Pointer(&buf[0])))
-	return windows.UTF16ToString(buf)
-}
-
-// ListBoxSet replaces the entries of a list box.
-func ListBoxSet(h HWND, entries []string) {
-	SendMessage(h, WM_SETREDRAW, 0, 0)
-	SendMessage(h, LB_RESETCONTENT, 0, 0)
-	for _, e := range entries {
-		SendMessage(h, LB_ADDSTRING, 0, uintptr(unsafe.Pointer(UTF16(e))))
-	}
-	SendMessage(h, WM_SETREDRAW, 1, 0)
-	Invalidate(h)
-}

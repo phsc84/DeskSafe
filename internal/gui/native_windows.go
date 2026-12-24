@@ -22,23 +22,6 @@ const (
 	firstBodyID      uint16 = 1000
 )
 
-// Place is where the window is, in pixels of the desktop (AR-7).
-type Place struct {
-	X, Y, Width, Height int
-	Maximized           bool
-}
-
-// Options are what Run needs.
-type Options struct {
-	// Source makes what the window shows; it gets the window.
-	Source func(view.Front) view.Source
-	Place  *Place
-	// SavePlace is called when the window was moved or closed.
-	SavePlace func(Place)
-	// Handle is called with the window before it is shown, for dialogs of other threads.
-	Handle func(uintptr)
-}
-
 // Run shows the window and returns when it is closed.
 func Run(opt Options) error {
 	return onThread(func() error {

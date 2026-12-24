@@ -5,11 +5,7 @@ package win32
 //lint:file-ignore ST1003 names follow the Windows SDK headers, so they match the Win32 documentation
 
 import (
-	"fmt"
-	"time"
 	"unsafe"
-
-	"golang.org/x/sys/windows"
 )
 
 // What the pages of the interface window need besides the controls taken over from RestoreSafe:
@@ -71,13 +67,6 @@ const (
 	hdfCheckBox            = 0x0040
 	hdfChecked             = 0x0080
 	hdmSetItemW            = hdmFirst + 12
-
-	iccDateClasses = 0x100
-	monthCalClass  = "SysMonthCal32"
-	mcmGetCurSel   = 0x1001
-	mcmSetCurSel   = 0x1002
-	mcmGetMinRect  = 0x1009
-	mcnSelect      = ^uint32(746 - 1) // MCN_SELECT
 )
 
 var (
@@ -144,24 +133,6 @@ func MonitorOf(r Rect) (work Rect, dpi uint32, ok bool) {
 	return info.Work, y, true
 }
 
-// HeaderChecks gives the header h a check box in its first column.
-func HeaderChecks(h HWND) { SetStyle(h, Style(h)|hdsCheckBoxes) }
-
-// HeaderSetCheck shows (or hides) the check box of column 0 of header h.
-func HeaderSetCheck(h HWND, shown, checked bool) {
-	it := hdItem{Mask: hdiFormat}
-	SendMessage(h, hdmGetItemW, 0, uintptr(unsafe.Pointer(&it)))
-	it.Fmt &^= hdfCheckBox | hdfChecked
-	if shown {
-		it.Fmt |= hdfCheckBox
-	}
-	if checked {
-		it.Fmt |= hdfChecked
-	}
-	SendMessage(h, hdmSetItemW, 0, uintptr(unsafe.Pointer(&it)))
-	Invalidate(h)
-}
-
 // HeaderCheck returns the state of that check box.
 func HeaderCheck(h HWND, i int) (shown, checked bool) {
 	it := hdItem{Mask: hdiFormat}
@@ -184,57 +155,11 @@ func ListTop(lv HWND) (first, page int) {
 // ListShow scrolls row i into view.
 func ListShow(lv HWND, i int) { SendMessage(lv, LVM_ENSUREVISIBLE, uintptr(i), 0) }
 
-// systemTime is SYSTEMTIME.
-type systemTime struct{ Year, Month, DayOfWeek, Day, Hour, Minute, Second, Milli uint16 }
-
-// NewCalendar creates a month calendar on parent that shows day; an unreadable day shows today.
-func NewCalendar(parent HWND, day string, font windows.Handle) (HWND, Rect, error) {
-	icc := initCommonControlsEx{ICC: iccDateClasses}
-	icc.Size = uint32(unsafe.Sizeof(icc))
-	procInitCommonControlsEx.Call(uintptr(unsafe.Pointer(&icc)))
-	h, err := CreateWindow(0, monthCalClass, "", WS_CHILD|WS_VISIBLE|WS_TABSTOP, 0, 0, 0, 0, parent, 0)
-	if err != nil {
-		return 0, Rect{}, err
-	}
-	SetFont(h, font)
-	if t, err := time.Parse(time.DateOnly, day); err == nil {
-		st := systemTime{Year: uint16(t.Year()), Month: uint16(t.Month()), Day: uint16(t.Day())}
-		SendMessage(h, mcmSetCurSel, 0, uintptr(unsafe.Pointer(&st)))
-	}
-	var r Rect
-	SendMessage(h, mcmGetMinRect, 0, uintptr(unsafe.Pointer(&r)))
-	return h, r, nil
-}
-
-// CalendarDay returns the selected day as YYYY-MM-DD.
-func CalendarDay(cal HWND) string {
-	var st systemTime
-	SendMessage(cal, mcmGetCurSel, 0, uintptr(unsafe.Pointer(&st)))
-	return fmt.Sprintf("%04d-%02d-%02d", st.Year, st.Month, st.Day)
-}
-
-// CalendarChosen reports whether hdr says that the user has chosen a day.
-func CalendarChosen(hdr *NMHdr) bool { return hdr.Code == mcnSelect }
-
-// SetAccessibleDescription gives a control the text screen readers read after its name, e.g. what is
-// wrong with a field.
-func SetAccessibleDescription(hwnd HWND, text string) {
-	setAccessible(hwnd, propidAccDescription, text)
-}
-
-var propidAccDescription = windows.GUID{Data1: 0x4D48DFE4, Data2: 0xBD3F, Data3: 0x491F, Data4: [8]byte{0xA6, 0x48, 0x49, 0x2D, 0x6F, 0x20, 0xC5, 0x88}}
-
 // HideTooltip hides the tip that is shown.
 func HideTooltip(tip HWND) { SendMessage(tip, 0x041C, 0, 0) } // TTM_POP
 
 // LVN_HOTTRACK tells over which cell the mouse is.
 const LVN_HOTTRACK = lvnFirst - 21
-
-// ListHideCheck removes the check box of row i.
-func ListHideCheck(lv HWND, i int) {
-	it := lvItem{StateMask: LVIS_STATEIMAGEMASK}
-	SendMessage(lv, LVM_SETITEMSTATE, uintptr(i), uintptr(unsafe.Pointer(&it)))
-}
 
 // ListCell returns the row and column at pt in client coordinates, -1 for none.
 func ListCell(lv HWND, pt Point) (row, col int) {
@@ -250,12 +175,6 @@ const BS_MULTILINE = 0x2000
 
 // WS_CLIPSIBLINGS keeps a window from drawing over the ones in front of it.
 const WS_CLIPSIBLINGS = 0x04000000
-
-// BringToTop puts a child window in front of its siblings.
-func BringToTop(hwnd HWND) {
-	const noSize, noMove = 1, 2
-	procSetWindowPos.Call(uintptr(hwnd), 0, 0, 0, 0, 0, noSize|noMove|SWP_NOACTIVATE)
-}
 
 // GuiResources returns the numbers of GDI and USER handles of this process, for tests.
 func GuiResources() (gdi, user int) {

@@ -18,8 +18,6 @@ var (
 	procGetWindowRect     = user32.NewProc("GetWindowRect")
 	procPrintWindow       = user32.NewProc("PrintWindow")
 	procGetDC             = user32.NewProc("GetDC")
-	procGetWindowDC       = user32.NewProc("GetWindowDC")
-	procBitBlt            = gdi32.NewProc("BitBlt")
 	procReleaseDC         = user32.NewProc("ReleaseDC")
 	procGetNextDlgTabItem = user32.NewProc("GetNextDlgTabItem")
 	procCreateDC          = gdi32.NewProc("CreateCompatibleDC")
@@ -54,18 +52,6 @@ func Shot(t testing.TB, hwnd windows.HWND, name string) {
 	if err := png.Encode(f, img); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// Screen returns the pixels of the window as they are on the screen, 4 bytes each, and its width. Unlike
-// Shot it does not make the window paint itself, so it also shows what was left behind.
-func Screen(hwnd windows.HWND) (px []byte, width int) {
-	px, width, _ = pixels(hwnd, func(mem uintptr, w, h int) {
-		const srcCopy = 0x00CC0020
-		dc, _, _ := procGetWindowDC.Call(uintptr(hwnd))
-		procBitBlt.Call(mem, 0, 0, uintptr(w), uintptr(h), dc, 0, 0, srcCopy)
-		procReleaseDC.Call(uintptr(hwnd), dc)
-	})
-	return px, width
 }
 
 // pixels returns what draw puts into a bitmap of the window's size.

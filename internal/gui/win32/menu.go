@@ -25,9 +25,7 @@ var (
 	procRegisterClipFmt  = user32.NewProc("RegisterClipboardFormatW")
 	procSetCapture       = user32.NewProc("SetCapture")
 	procReleaseCapture   = user32.NewProc("ReleaseCapture")
-	procSetCursor        = user32.NewProc("SetCursor")
 	procScreenToClient   = user32.NewProc("ScreenToClient")
-	procClientToScreen   = user32.NewProc("ClientToScreen")
 	kernel32Global       = windows.NewLazySystemDLL("kernel32.dll")
 	procGlobalAlloc      = kernel32Global.NewProc("GlobalAlloc")
 	procGlobalLock       = kernel32Global.NewProc("GlobalLock")
@@ -100,12 +98,6 @@ func CursorPos() Point {
 // ScreenToClient converts pt to client coordinates of hwnd.
 func ScreenToClient(hwnd HWND, pt Point) Point {
 	procScreenToClient.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&pt)))
-	return pt
-}
-
-// ClientToScreen converts pt from client coordinates of hwnd.
-func ClientToScreen(hwnd HWND, pt Point) Point {
-	procClientToScreen.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&pt)))
 	return pt
 }
 
@@ -213,12 +205,6 @@ func SetCapture(hwnd HWND) { procSetCapture.Call(uintptr(hwnd)) }
 // ReleaseCapture ends SetCapture.
 func ReleaseCapture() { procReleaseCapture.Call() }
 
-// SetSizeNSCursor shows the north-south resize cursor.
-func SetSizeNSCursor() {
-	c, _, _ := procLoadCursorW.Call(0, IDC_SIZENS)
-	procSetCursor.Call(c)
-}
-
 // ComboSet replaces the entries of a drop-down list and selects index.
 func ComboSet(cb HWND, entries []string, index int) {
 	SendMessage(cb, CB_RESETCONTENT, 0, 0)
@@ -244,14 +230,6 @@ func Focus() HWND {
 	return HWND(r)
 }
 
-// SetHandCursor shows the hand cursor of links.
-func SetHandCursor() {
-	c, _, _ := procLoadCursorW.Call(0, idcHand)
-	procSetCursor.Call(c)
-}
-
-const idcHand = 32649
-
 var procGetWindow = user32.NewProc("GetWindow")
 
 const (
@@ -268,12 +246,4 @@ func ChildWindows(parent HWND) []HWND {
 		h, _, _ = procGetWindow.Call(h, gwHwndNext)
 	}
 	return out
-}
-
-// ChildRect returns the rectangle of child in its parent's client
-// coordinates.
-func ChildRect(child HWND) Rect {
-	r := WindowRect(child)
-	tl := ScreenToClient(Parent(child), Point{X: r.Left, Y: r.Top})
-	return Rect{Left: tl.X, Top: tl.Y, Right: tl.X + r.Width(), Bottom: tl.Y + r.Height()}
 }

@@ -3,7 +3,6 @@ package rename
 import (
 	"errors"
 	"fmt"
-	"math"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -475,6 +474,3 @@ func Plan(items []Listed, o Options) (names []NewName, err error) {
 	}
 	return fresh, nil
 }
-
-// NewSeed makes the seed of an item from a random number from 0 to 1.
-func NewSeed(r float64) uint32 { return uint32(r * math.MaxUint32) }
