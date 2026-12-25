@@ -11,6 +11,8 @@ type Looks struct {
 	Wrong       int // those of them whose text Ghostscript can't draw (SF-74)
 	Lost        int // what it would leave out or write wrongly, but Plain keeps (SF-78, SF-83, SF-85)
 	PrintedOnly int // fields and notes that aren't on the screen, but will be
+	Mute        int // fonts of which it would forget which letters they show, but Plain and Restore keep it (SF-90)
+	Unreadable  int // fonts of which nothing says it: such text can't be found or copied
 }
 
 // LooksOf counts them in a document.
@@ -30,6 +32,14 @@ func LooksOf(pc *model.Context) Looks {
 		}
 		if f := flags(d); f&(hidden|printed|notOnScreen) == printed|notOnScreen {
 			l.PrintedOnly++
+		}
+	}
+	for _, d := range fonts(pc) {
+		if plainTable(pc, d) != nil {
+			l.Mute++
+		}
+		if unreadable(d) {
+			l.Unreadable++
 		}
 	}
 	return l

@@ -106,6 +106,7 @@
 - [ ] Converted files look like the originals in Edge, and in Acrobat Reader and SumatraPDF if installed. Acrobat shows the PDF/A bar. In the properties, the title, the author and the date of creation are those of the original.
 - [ ] A form you filled in: the values are readable in the converted file, also "€" and umlauts (SF-74). A PDF with a watermark or hidden layers, if you have one, shows the same as before, with all its pictures (SF-73, SF-83). Pages in landscape are still turned as before (SF-77).
 - [ ] A scan and a PDF with photos look as sharp as before when enlarged to 400 % (SF-88). The files may be larger than the originals.
+- [ ] In the archived copy of a letter from Word, search for a word with an umlaut and one with "ffi" or "fi"; both are found (SF-90).
 - [ ] Cancel works in the middle of a large file.
 - [ ] Give Claude the converted files: they are checked with veraPDF (SP-2; target: 90 % pass).
 

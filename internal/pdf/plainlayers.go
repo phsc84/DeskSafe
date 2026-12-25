@@ -10,26 +10,30 @@ import (
 )
 
 // Plain writes a copy of in to out in which Ghostscript shows what other programs show: hidden layers stay hidden,
-// the text of form fields is readable, no field is missing, and it can write each mask. written is false, and there
-// is no copy, when nothing has to change.
-func Plain(ctx context.Context, in, out string) (written bool, err error) {
+// the text of form fields is readable, no field is missing, it can write each mask, and it knows which letters the
+// fonts show. written is false, and there is no copy, when nothing has to change. The letters are for Restore.
+func Plain(ctx context.Context, in, out string) (written bool, letters Letters, err error) {
 	pc, _, err := Read(ctx, in, plainConf)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	layers, err := plainLayers(ctx, pc)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	masks, err := plainMasks(pc)
 	if err != nil {
-		return false, err
+		return false, nil, err
+	}
+	letters, tables, err := plainLetters(pc)
+	if err != nil {
+		return false, nil, err
 	}
 	fields, looks := plainText(pc), plainLooks(pc)
-	if !layers && !masks && !fields && !looks {
-		return false, nil
+	if !layers && !masks && !tables && !fields && !looks {
+		return false, nil, nil
 	}
-	return true, save(ctx, pc, out)
+	return true, letters, save(ctx, pc, out)
 }
 
 // plainLayers makes every layer one that Ghostscript keeps, hidden or not: a part of a page's content that names a

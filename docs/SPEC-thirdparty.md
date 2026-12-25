@@ -73,7 +73,8 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 
 ## 6. Licences
 
-- **TP-14** DeskSafe is GPL-3.0. libde265 is LGPL-3.0 and may be combined with it. Ghostscript is AGPL-3.0; GPL-3.0 section 13 allows combining it, and the Ghostscript part keeps its AGPL terms. The AGPL network clause doesn't come into play because DeskSafe serves only `127.0.0.1` to the local user. Fork repositories keep the upstream licences: `wazero-ghostscript` under AGPL-3.0 (`LICENSE`), `wazero-libde265` under LGPL-3.0-or-later (`COPYING.LESSER` with `COPYING`). libFLAC is BSD-3-Clause; only the library is built, not Xiph's GPL command-line tools, and `wazero-libflac` keeps upstream's licence files. libmpg123 is LGPL-2.1, which may be combined into a GPL-3.0 work; `wazero-mpg123` keeps upstream's `COPYING`. DeskSafe's `THIRD_PARTY_LICENSES` lists every module (TP-7).
+- **TP-14** DeskSafe is GPL-3.0. libde265 is LGPL-3.0 and may be combined with it. Ghostscript is AGPL-3.0; GPL-3.0 section 13 allows combining it, and the Ghostscript part keeps its AGPL terms. The AGPL network clause doesn't come into play because DeskSafe has no network interface. Fork repositories keep the upstream licences: `wazero-ghostscript` under AGPL-3.0 (`LICENSE`), `wazero-libde265` under LGPL-3.0-or-later (`COPYING.LESSER` with `COPYING`). libFLAC is BSD-3-Clause; only the library is built, not Xiph's GPL command-line tools, and `wazero-libflac` keeps upstream's licence files. libmpg123 is LGPL-2.1, which may be combined into a GPL-3.0 work; `wazero-mpg123` keeps upstream's `COPYING`. DeskSafe's `THIRD_PARTY_LICENSES` lists every module (TP-7).
+- **TP-15** Data of others: `third_party/glyphlist` has the Adobe Glyph List (`glyphlist.txt`, table version 2.0 of 2002, BSD-3-Clause), unchanged and with its licence. It says which letters the names of glyphs in fonts stand for (SPEC-pdfa PA-14). It is a finished table, so nothing checks for updates.
 
 ## 7. Decisions
 
@@ -93,6 +94,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | 12 | The `<signal.h>` patch for libde265 stays DeskSafe's own: no upstream pull request. It is still needed, because wasi-libc refuses `<signal.h>` without signal emulation; TP-13 checks that on every update. | 2026-12-14 |
 | 13 | Ghostscript runs uninterruptible (TP-8): PDF/A conversion is about five times faster (100 pages: 39 s instead of 3 min 22 s, identical size), and previews become possible. Cancel and time limits work through file access instead; a run that never touches a file can only be abandoned. | 2026-12-14 |
 | 14 | The audio tools get two more forks, `wazero-libflac` and `wazero-mpg123`, instead of small Go or single-file C decoders (go-mp3 is unmaintained, minimp3 too): large, long-maintained upstream projects under the same rules as Ghostscript and libde265. Both are reactors with the same shim shape (SPEC-audio RG-9), fed through a host read function, with no file system. Created and released in phase B0 of SPEC-audio (2026-12-20). | 2026-12-20 |
+| 15 | The Adobe Glyph List is embedded as a file instead of writing the names down in code or adding a Go module for it: 4281 names, from the source that all PDF programs use (TP-15). | 2026-12-25 |
 
 ## 8. Status of the forks (2026-12-09)
 

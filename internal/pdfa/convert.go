@@ -59,16 +59,9 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 	if err := os.WriteFile(filepath.Join(work, "PDFA_def.ps"), definition(before), 0o600); err != nil {
 		return nil, err
 	}
-	source := in // read in place, never changed (PA-11)
-	if before != nil && (before.layers || before.form || before.looks.Lost > 0) {
-		plain := filepath.Join(work, "plain.pdf")
-		written, err := pdf.Plain(ctx, in, plain)
-		if err != nil { // without it, what is hidden could be seen (SF-73), and fields be wrong or missing (SF-74, SF-78)
-			return nil, fmt.Errorf("the hidden layers or the form can't be kept: %w", err)
-		}
-		if written {
-			source = plain
-		}
+	source, letters, err := prepared(ctx, in, work, before)
+	if err != nil {
+		return nil, err
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
@@ -96,7 +89,11 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 		return nil, conversionError(err)
 	}
 
-	if err := deliver(filepath.Join(work, "out.pdf"), out); err != nil {
+	result := filepath.Join(work, "out.pdf")
+	if err := pdf.Restore(ctx, result, letters); err != nil {
+		return nil, fmt.Errorf("the letters can't be kept: %w", err)
+	}
+	if err := deliver(result, out); err != nil {
 		return nil, err
 	}
 	r, err := check(ctx, before, out)
@@ -104,6 +101,23 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 		r.Failed = append(r.Failed, "the PDF has errors, so something may be missing")
 	}
 	return r, err
+}
+
+// prepared returns the file that Ghostscript reads: a copy in work if it would show in itself something else than
+// other programs, or forget its letters (PA-12, PA-14), else in itself, which is read in place and never changed (PA-11).
+func prepared(ctx context.Context, in, work string, before *facts) (source string, letters pdf.Letters, err error) {
+	if before == nil || !before.layers && !before.form && before.looks.Lost == 0 && before.looks.Mute == 0 {
+		return in, nil, nil
+	}
+	plain := filepath.Join(work, "plain.pdf")
+	written, letters, err := pdf.Plain(ctx, in, plain)
+	if err != nil { // without it, what is hidden could be seen (SF-73), and fields be wrong or missing (SF-74, SF-78)
+		return "", nil, fmt.Errorf("the hidden layers, the form or the letters can't be kept: %w", err)
+	}
+	if !written {
+		return in, nil, nil
+	}
+	return plain, letters, nil
 }
 
 // definition is the definition file for a document. Without its date, the output would say that the document was
@@ -164,6 +178,7 @@ func check(ctx context.Context, before *facts, out string) (*Result, error) {
 	if before != nil { // a broken input has no page count to compare
 		fail(before.pages == o.pages, fmt.Sprintf("page count (%d → %d)", before.pages, o.pages))
 	}
+	fail(o.looks.Unreadable == 0 || before != nil && before.looks.Unreadable > 0, "text that can be searched")
 	return r, nil
 }
 

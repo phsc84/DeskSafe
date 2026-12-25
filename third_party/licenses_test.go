@@ -18,7 +18,7 @@ func TestModulesHaveLicences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mods, err := filepath.Glob("*/*.wasm")
+	mods, err := filepath.Glob("*/embed.go")
 	if err != nil || len(mods) == 0 {
 		t.Fatal("no modules found", err)
 	}

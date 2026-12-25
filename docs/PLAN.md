@@ -27,14 +27,15 @@
 | RF-50 | Thirteenth full review: read all critical packages. Questions: are the fixes of SF-70 to SF-78 right themselves; which sentence that DeskSafe shows is untrue for some file; and what does another program take from the input that we don't look at? | Developer | done 2026-12-25: 2 serious, SF-79 and SF-81. Every sentence that the pages show was compared with what the code does; 66 public HEIC files were converted and the 33 that both read were compared with the decoder of Windows; bookmarks, links, notes and field values of 135 PDFs were compared before and after each tool: nothing else is lost without a word. |
 | RF-51 | Fourteenth full review: read all critical packages. Questions: are the fixes of SF-77 to SF-81 right themselves; which default do we assume when a file says nothing; and which order or place of its parts do we take for granted? | Developer | done 2026-12-25: 3 serious, SF-82 to SF-84. All critical packages read; 78 more PDFs with one rare feature each, before and after *Archive*, *Compress* and *Edit pages*, compared with the PDF viewer of Windows |
 | RF-52 | Fifteenth full review: read all critical packages. Questions: are the fixes of SF-79 to SF-85 right themselves; which setting or answer of a library do we rely on without a test that shows that it works; and what of a file is only right together with another part of it? | Developer | done 2026-12-25: 2 serious, SF-86 and SF-88. All critical packages read; 78 PDFs with one rare feature each compared with the PDF viewer of Windows after *Archive*, *Compress*, *Edit pages* and *Merge*; the size and the kind of the pictures in 135 PDFs compared before and after *Archive* |
-| RF-53 | Sixteenth full review: read all critical packages. Questions: are the fixes of SF-82 to SF-89 right themselves; what gets worse without being lost (quality, precision, order); and what happens with a file that is right but unusually large, small or empty? | Developer | open |
+| RF-53 | Sixteenth full review: read all critical packages. Questions: are the fixes of SF-82 to SF-89 right themselves; what gets worse without being lost (quality, precision, order); and what happens with a file that is right but unusually large, small or empty? | Developer | done 2026-12-25: 1 serious, SF-90. All critical packages read; the text that Windows' search and an own reader find in 135 PDFs compared before and after *Archive*; pictures with few colours, very small and very large pages compared as well |
+| RF-54 | Seventeenth full review: read all critical packages. Questions: is the fix of SF-90 right itself; what of a file do other programs use that nobody sees on the page (text, links, bookmarks, names, order); and which part of the result has no check? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-90, RF-54.
+Next free IDs: SF-91, RF-55.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -129,6 +130,7 @@ Next free IDs: SF-90, RF-54.
 | SF-87 | Low | HEIC: with a colour profile on the whole picture, the colour numbers that only its tiles name were ignored. | They are used (IM-4b). | Done |
 | SF-88 | Serious | Archive turned pictures stored without loss, such as scans, into strongly compressed JPEGs with coarse colours, and nothing said so; a folder run could then delete the original. | A document with such a picture keeps all pictures without loss; one that only has JPEGs gets the quality for printing houses. The files get larger (PA-13). | Done |
 | SF-89 | Low | Archive ended with "Internal error" for a layer condition with an empty list. | What hangs on it is shown (PA-12). | Done |
+| SF-90 | Serious | The text of many archived PDFs couldn't be searched or copied any more, and nothing said so: Ghostscript forgets which letters a TrueType font shows if only its encoding says it, as Word and macOS write it. It also cut the text of a glyph for several letters, as in "ffi". | Each such font gets a table of its letters first, and the text of such glyphs is put back afterwards; a result whose text can't be searched is told (PA-14, CK-1). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -142,7 +144,7 @@ Next free IDs: SF-90, RF-54.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47), 5 (RF-48), 2 (RF-49), 2 (RF-50), 3 (RF-51) and 2 (RF-52), all fixed; RF-53 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47), 5 (RF-48), 2 (RF-49), 2 (RF-50), 3 (RF-51), 2 (RF-52) and 1 (RF-53), all fixed; RF-54 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.
