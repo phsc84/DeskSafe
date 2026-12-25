@@ -13,7 +13,9 @@ import (
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+
 	"github.com/phsc84/desksafe/internal/pdf"
 )
 
@@ -61,6 +63,24 @@ type facts struct {
 	claim         *Claim
 	created       string // the date in the Info dictionary
 	moreAbout     bool   // it says more of itself than the output will
+	layers        bool
+	byUse         bool                         // layers only for the screen or for printing
+	looks         struct{ undrawn, wrong int } // form fields that don't say how they look, and whose text can't be drawn
+}
+
+// aboutForm adds to a what happens to form fields.
+func (f *facts) aboutForm(a *Analysis) {
+	if !f.form {
+		return
+	}
+	a.Warnings = append(a.Warnings, "Form fields keep their current content but may no longer be editable.")
+	a.Losses = append(a.Losses, "form fields may no longer be editable")
+	if f.looks.wrong > 0 {
+		a.Warnings = append(a.Warnings, "The text of some form fields can't be drawn: it will be wrong in the new file.")
+		a.Losses = append(a.Losses, "the text of form fields is wrong")
+	} else if f.looks.undrawn > 0 {
+		a.Warnings = append(a.Warnings, "Some form fields don't say how their text looks; it is drawn anew and may look different.")
+	}
 }
 
 // Analyze reads a PDF's structure, without rendering pages (AN-4).
@@ -102,9 +122,10 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 		*w = append(*w, "Attachments are removed.")
 		a.Losses = append(a.Losses, "attachments are removed")
 	}
-	if f.form {
-		*w = append(*w, "Form fields keep their current content but may no longer be editable.")
-		a.Losses = append(a.Losses, "form fields may no longer be editable")
+	f.aboutForm(a)
+	if f.byUse {
+		*w = append(*w, "Layers that are only shown on the screen, or only printed, stay as they are on the screen.")
+		a.Losses = append(a.Losses, "layers for printing are removed")
 	}
 	if f.signed {
 		*w = append(*w, "Digital signatures are lost: the converted file is a new, unsigned document.")
@@ -177,20 +198,9 @@ func read(ctx context.Context, path string) (*facts, error) {
 		return nil, err
 	}
 	f.damaged = damaged
-	var xmp []byte
-	if root := pc.XRefTable.RootDict; root != nil {
-		_, f.outputIntent = root["OutputIntents"]
-		if d, err := pc.DereferenceDict(root["StructTreeRoot"]); err == nil && d["K"] != nil {
-			f.tagged = true
-		}
-		// Only what the document says of itself: a picture or a page from another file can say it, too (SF-54).
-		if sd, _, err := pc.DereferenceStreamDict(root["Metadata"]); err == nil && sd != nil && sd.DecodeWithLimit(maxMetadata) == nil {
-			xmp = sd.Content
-			f.claim = parseClaim(xmp)
-		} else if root["Metadata"] != nil {
-			f.moreAbout = true // nobody knows what it says
-		}
-	}
+	xmp := f.catalog(pc, pc.XRefTable.RootDict)
+	f.looks.undrawn, f.looks.wrong = pdf.Undrawn(pc)
+	f.byUse = f.layers && pdf.ScreenOrPrint(pc)
 	f.about(pc, xmp)
 	for _, e := range pc.XRefTable.Table {
 		if e == nil || e.Free || e.Object == nil {
@@ -200,6 +210,23 @@ func read(ctx context.Context, path string) (*facts, error) {
 
 	}
 	return f, nil
+}
+
+// catalog reads what the document's catalog says, and returns its XMP metadata.
+func (f *facts) catalog(pc *model.Context, root types.Dict) (xmp []byte) {
+	_, f.outputIntent = root["OutputIntents"]
+	f.form = f.form || root["AcroForm"] != nil // also one without fields (SF-71)
+	f.layers = root["OCProperties"] != nil
+	if d, err := pc.DereferenceDict(root["StructTreeRoot"]); err == nil && d["K"] != nil {
+		f.tagged = true
+	}
+	// Only what the document says of itself: a picture or a page from another file can say it, too (SF-54).
+	if sd, _, err := pc.DereferenceStreamDict(root["Metadata"]); err == nil && sd != nil && sd.DecodeWithLimit(maxMetadata) == nil {
+		f.claim = parseClaim(sd.Content)
+		return sd.Content
+	}
+	f.moreAbout = root["Metadata"] != nil // nobody knows what it says
+	return nil
 }
 
 // walk looks through one object for scripts, embedded files and print

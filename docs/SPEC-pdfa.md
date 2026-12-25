@@ -65,6 +65,8 @@ Runs with pdfcpu when a file is opened, before anything is converted.
   | JavaScript (`JS` entries, `JavaScript` actions or name tree) | "Scripts are removed." |
   | Attachments (`EmbeddedFiles`, `EF`) | "Attachments are removed." |
   | Form fields | "Form fields keep their current content but may no longer be editable." |
+  | Form fields with text but without an appearance (PA-12) | "Some form fields don't say how their text looks; it is drawn anew and may look different.", or, for letters that WinAnsi doesn't have, "The text of some form fields can't be drawn: it will be wrong in the new file." |
+  | Layers only for the screen or only for printing | "Layers that are only shown on the screen, or only printed, stay as they are on the screen." |
   | Digital signatures | "Digital signatures are lost: the converted file is a new, unsigned document." |
   | Fonts not embedded | "k fonts are not embedded; similar fonts are substituted, so text may look different." |
   | Annotations without the mark for printing (also links), sounds, films and other media; links and bookmarks that start programs or the like (SF-47) | "Notes, links and media that aren't printed, and links that start programs, are removed (PDF/A doesn't allow them)." |
@@ -88,6 +90,7 @@ Runs with pdfcpu when a file is opened, before anything is converted.
 - **PA-9** Timeout: a conversion that runs longer than 10 minutes is stopped as in PA-8, and the error says "stopped after 10 minutes". *(spike)*
 - **PA-10** A non-zero exit code or a trap inside the WASM module ends as a failed job with "conversion failed (Ghostscript error)" plus Ghostscript's last error line, never as a crash of the exe. A result that can't be stored (disk full) isn't blamed on Ghostscript.
 - **PA-11** Originals are never modified (as in SPEC-pdf); only folder mode may delete them (SPEC-folders FR-9), and the output then takes their name (FP-3). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
+- **PA-12** Ghostscript gets a prepared copy (`pdf.Plain`) in the work folder when the PDF has layers or form fields that need it, so that it shows what other programs show. (a) Layers (SF-73): Ghostscript keeps, hidden or not, only a part of the content that names a layer directly. A drawing (form XObject) on a layer is put into one that has it as such a part; a condition (`OCMD`) is replaced by the layer it names, or by one of our own with the state it has when the document is opened; the state for the screen (`AS`, event `View`) is used. If that fails, there is no conversion. (b) Form fields (SF-74): the text of a field without an appearance is written in WinAnsi, which is how Ghostscript reads it.
 
 ## 7. Interface
 

@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
@@ -34,7 +33,7 @@ func writeSame(ctx context.Context, pc *model.Context, out string) error {
 	if err := removeMark(pc); err != nil {
 		return err
 	}
-	return api.WriteContextFile(ctx, pc, out)
+	return save(ctx, pc, out)
 }
 
 // mark is what XMP says of PDF/A, as attributes and as elements.

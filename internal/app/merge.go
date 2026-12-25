@@ -226,6 +226,9 @@ func (p *mergePage) info() string { // MG-6
 		if f.Described {
 			l.described++
 		}
+		if f.OnlyXFA {
+			l.adobe++
+		}
 		if form && f.Calculates { // the first form keeps its scripts (SPEC-pdf, Merge)
 			l.calculating++
 		}
@@ -432,7 +435,6 @@ func (p *editPages) info(marks []bool) string { // PG-7
 		when(turned > 0, count(turned)+" rotated"), when(gone == 0 && !moved && turned == 0, "unchanged"))
 }
 
-// write saves pages as a new file; only is Save selection as… (PG-6, PG-9).
 // notes says what a new file won't have (PG-6a).
 func (p *editPages) notes() string {
 	var gone []string
@@ -443,9 +445,11 @@ func (p *editPages) notes() string {
 		gone = append(gone, moreProperties)
 	}
 	return join(" ", when(p.file.Damaged, "Damaged: a part of this PDF can't be read and will be missing in the new file."), when(len(gone) > 0, "Deleting pages, or saving only some, also removes this PDF's "+and(gone)+"."),
+		when(p.file.OnlyXFA, "Deleting or moving pages removes "+onlyXFA+"."),
 		when(p.file.Archive, "Marked as PDF/A: the new file isn't."), when(p.file.Signed, signedOne))
 }
 
+// write saves pages as a new file; only is Save selection as… (PG-6, PG-9).
 func (p *editPages) write(pages []pdf.PageEdit, only bool) {
 	f, title, suffix := p.file, "Save edited PDF", "edited"
 	if only {

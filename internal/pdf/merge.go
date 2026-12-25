@@ -3,10 +3,8 @@ package pdf
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
@@ -44,12 +42,17 @@ func Merge(ctx context.Context, inputs []string, out string, optimize bool) erro
 			return fmt.Errorf("%s: %w", filepath.Base(in), err)
 		}
 	}
+	root, err := all.Catalog()
+	if err != nil {
+		return err
+	}
+	dropXFA(all, root)
 	if optimize {
 		if err := optimizeContext(ctx, all); err != nil {
 			return err
 		}
 	}
-	return api.WriteContextFile(ctx, all, out)
+	return save(ctx, all, out)
 }
 
 // onlyFirst removes what holds for all pages of a document, but was only said of the first file's: that it is
@@ -66,12 +69,8 @@ func onlyFirst(pc *model.Context) error {
 }
 
 func readForMerge(ctx context.Context, in string, conf *model.Configuration) (*model.Context, error) {
-	f, err := os.Open(in)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	return api.ReadAndValidate(ctx, f, conf)
+	pc, _, err := Read(ctx, in, func() *model.Configuration { return conf })
+	return pc, err
 }
 
 // appendFile adds the pages of the file in to all, with what belongs to them.
@@ -80,8 +79,8 @@ func appendFile(ctx context.Context, all *model.Context, in string, conf *model.
 	if err != nil {
 		return err
 	}
-	if all.XRefTable.Version() < model.V20 && pc.XRefTable.Version() == model.V20 {
-		return pdfcpu.ErrUnsupportedVersion
+	if v := pc.XRefTable.Version(); v == model.V20 { // then the new file is one, too
+		all.XRefTable.RootVersion = &v
 	}
 	if err := directDests(ctx, pc); err != nil {
 		return err

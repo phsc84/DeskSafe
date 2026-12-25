@@ -265,6 +265,8 @@ func unkeptChunk(b []byte, typ string, data []byte) string {
 // unkeptSegment is unkept for a segment of a JPEG, "" when nothing of it is lost.
 func unkeptSegment(marker byte, data []byte) string {
 	switch {
+	case marker >= 0xC0 && marker <= 0xC2 && len(data) > 5 && data[5] == 4: // SF-72: what they look like depends on the printer
+		return "print colours (CMYK) are now RGB and may look different"
 	case marker == 0xFE:
 		return "JPEG comment not kept"
 	case marker == 0xED && bytes.Contains(data, []byte("8BIM\x04\x04")):

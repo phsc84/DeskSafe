@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/ghostscript"
+	"github.com/phsc84/desksafe/internal/pdf"
 	"github.com/phsc84/desksafe/internal/wasmrt"
 )
 
@@ -58,6 +59,17 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 	if err := os.WriteFile(filepath.Join(work, "PDFA_def.ps"), definition(before), 0o600); err != nil {
 		return nil, err
 	}
+	source := in // read in place, never changed (PA-11)
+	if before != nil && (before.layers || before.form) {
+		plain := filepath.Join(work, "plain.pdf")
+		written, err := pdf.Plain(ctx, in, plain)
+		if err != nil { // without it, what is hidden could be seen (SF-73), and texts be wrong (SF-74)
+			return nil, fmt.Errorf("the hidden layers or the form can't be kept: %w", err)
+		}
+		if written {
+			source = plain
+		}
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
@@ -74,7 +86,7 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 			"/work/PDFA_def.ps", "/work/in.pdf",
 		},
 		Dir:      work,
-		ReadOnly: map[string]string{"in.pdf": in}, // read in place, never changed (PA-11)
+		ReadOnly: map[string]string{"in.pdf": source},
 	})
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):

@@ -33,6 +33,8 @@ type Info struct {
 	Damaged bool
 	// Form: the file has form fields. Calculates: their scripts name other fields (SF-52).
 	Form, Calculates bool
+	// OnlyXFA: the form can only be seen in programs of Adobe, and goes when the pages change (SF-71).
+	OnlyXFA bool
 }
 
 // maxMetadata limits what the description of a PDF may unpack to.
@@ -91,6 +93,7 @@ func Open(ctx context.Context, in string) (Info, error) {
 	if _, info.Form = hasForm(pc); info.Form {
 		info.Calculates = calculates(pc)
 	}
+	_, info.OnlyXFA = xfaForm(pc, root)
 	info.Signed = pc.SignatureExist || pc.AppendOnly // SigFlags, read by pdfcpu
 	return info, nil
 }

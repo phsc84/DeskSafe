@@ -189,3 +189,25 @@ func TestMergeAttachments(t *testing.T) {
 		}
 	}
 }
+
+// TestMergeVersions: a PDF 2.0 can stand at any place; the merged file is one, too (SF-76).
+func TestMergeVersions(t *testing.T) {
+	b, err := os.ReadFile("testdata/five-pages.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := filepath.Join(t.TempDir(), "2.0.pdf")
+	if err := os.WriteFile(newer, append([]byte("%PDF-2.0"), b[8:]...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range [][]string{{newer, "testdata/five-pages.pdf"}, {"testdata/five-pages.pdf", newer}} {
+		out := merged(t, false, in...)
+		pc, _, err := Read(t.Context(), out, plainConf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pc.PageCount != 10 || pc.XRefTable.Version() != model.V20 {
+			t.Errorf("%d pages, version %v", pc.PageCount, pc.XRefTable.Version())
+		}
+	}
+}

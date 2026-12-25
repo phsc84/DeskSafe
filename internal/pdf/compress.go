@@ -8,7 +8,6 @@ import (
 	"image/jpeg"
 	"runtime"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 
@@ -67,7 +66,7 @@ func Compress(ctx context.Context, in, out string, level Level, progress func(do
 	var st CompressStats
 	conf := Config()
 
-	pc, err := api.ReadContextFile(ctx, in)
+	pc, _, err := Read(ctx, in, model.NewDefaultConfiguration)
 	if err != nil {
 		return st, err
 	}

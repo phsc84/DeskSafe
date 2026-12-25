@@ -22,6 +22,7 @@ func TestLossesNamed(t *testing.T) {
 		{[]pdf.Info{{Signed: true}, {Archive: true, Tagged: true}, {Archive: true}}, "3 files · 0 pages · 1 file digitally signed: the signature is lost · " +
 			"2 files marked as PDF/A: the mark is lost · 1 file with tags for screen readers: the tags are lost"},
 		{[]pdf.Info{{Damaged: true}, {Signed: true}}, "2 files · 0 pages · 1 file damaged: a part can't be read and will be missing · 1 file digitally signed: the signature is lost"},
+		{[]pdf.Info{{OnlyXFA: true}, {}}, "2 files · 0 pages · 1 file with a form that only Adobe Reader shows (XFA): it is lost"},
 		{[]pdf.Info{{Described: true}, {}}, "2 files · 0 pages · 1 file with additional properties (XMP), such as a copyright: they are lost"},
 	} {
 		p := &mergePage{}
@@ -46,6 +47,7 @@ func TestLossesOfPages(t *testing.T) {
 		"": {Form: true},
 		"Damaged: a part of this PDF can't be read and will be missing in the new file.":        {Damaged: true},
 		"Deleting pages, or saving only some, also removes this PDF's tags for screen readers.": {Tagged: true},
+		"Deleting or moving pages removes a form that only Adobe Reader shows (XFA).":           {OnlyXFA: true},
 		"Deleting pages, or saving only some, also removes this PDF's tags for screen readers and additional properties (XMP), such as a copyright. " +
 			"Marked as PDF/A: the new file isn't.": {Tagged: true, Described: true, Archive: true},
 	} {

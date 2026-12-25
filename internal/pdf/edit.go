@@ -31,7 +31,7 @@ type PageEdit struct {
 // a new one with its pages is changed instead; lost then names what the new
 // file lacks (PE-4).
 func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []string, err error) {
-	pc, err := api.ReadContextFile(ctx, in)
+	pc, _, err := Read(ctx, in, model.NewDefaultConfiguration)
 	if err != nil {
 		return nil, err
 	}
@@ -183,13 +183,14 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 		kids = append(kids, p.ref)
 	}
 
+	if deleting || !slices.IsSortedFunc(edits, func(a, b PageEdit) int { return a.Page - b.Page }) {
+		delete(root, "PageLabels")
+		dropXFA(pc, root)
+	}
 	if deleting {
 		if err := e.removeRest(ctx, root); err != nil {
 			return err
 		}
-	}
-	if deleting || !slices.IsSortedFunc(edits, func(a, b PageEdit) int { return a.Page - b.Page }) {
-		delete(root, "PageLabels")
 	}
 	tree["Kids"] = kids
 	root["Pages"] = *treeRef

@@ -34,7 +34,27 @@ func Read(ctx context.Context, in string, conf func() *model.Configuration) (pc 
 	// A reference that leads nowhere is common, and harmless, in files of careless programs. But when pdfcpu had to
 	// look for the objects itself, as the list of them is wrong, it leads to one that it couldn't read.
 	damaged = damaged || rebuilt.n.Load() != before && leadsNowhere(pc)
-	return pc, damaged, api.ValidateContext(ctx, pc)
+	lost, err := validate(ctx, pc)
+	return pc, damaged || lost, err
+}
+
+// validate is pdfcpu's check, which also repairs. What it removes from the catalog without a word is put back or
+// reported: all bookmarks when one of them leads nowhere (SF-70), and a form that has only an XFA part (SF-71).
+func validate(ctx context.Context, pc *model.Context) (lost bool, err error) {
+	root, err := pc.Catalog()
+	if err != nil {
+		return false, err
+	}
+	outlines, _ := pc.DereferenceDict(root["Outlines"])
+	form := root["AcroForm"]
+	xfa, _ := xfaForm(pc, root)
+	if err := api.ValidateContext(ctx, pc); err != nil {
+		return false, err
+	}
+	if xfa != nil && root["AcroForm"] == nil {
+		root["AcroForm"] = form
+	}
+	return outlines["First"] != nil && root["Outlines"] == nil, nil
 }
 
 // rebuilt counts how often pdfcpu had to make the list of a file's objects anew. It only says so in its messages

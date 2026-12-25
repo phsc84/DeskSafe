@@ -112,7 +112,12 @@ asks for it (`optimize`).
   read, or a reference that leads nowhere after pdfcpu had to look for the objects
   itself, makes it `Damaged`. It can still be used, and Merge, Edit pages and
   Compress say beforehand that a part will be missing. A file that ends too early
-  isn't opened at all.
+  isn't opened at all. When one bookmark leads nowhere, pdfcpu removes all of them;
+  such a file counts as damaged as well (SF-70).
+- **PE-8** A form in Adobe's format (`XFA`, SF-71) stays in Compress and when pages
+  are only turned. When pages are deleted, moved or merged it goes, as Adobe Reader
+  would show it in the place of all pages; the usual fields stay with their values.
+  A form that has nothing else (`OnlyXFA`) is named beforehand.
 
 Tests build a document with a marker text for each page in all of these places
 and search every object of the output for it.

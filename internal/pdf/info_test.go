@@ -75,9 +75,9 @@ func TestUnreadParts(t *testing.T) {
 		t.Error("no damage was found in a file that opens")
 	}
 	// The same length, so that the offsets of the others stay.
-	at := regexp.MustCompile(`(?ms)^\d+ 0 obj\n(<</Title.*?>>)\nendobj`).FindSubmatchIndex(whole)
+	at := regexp.MustCompile(`(?m)^80 0 obj\n(.*)\nendobj`).FindSubmatchIndex(whole)
 	if at == nil {
-		t.Skip("no object to empty")
+		t.Fatal("no object to empty")
 	}
 	b := bytes.Clone(whole)
 	copy(b[at[2]:at[3]], "null"+strings.Repeat(" ", at[3]-at[2]-4))
