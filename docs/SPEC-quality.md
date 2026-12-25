@@ -28,7 +28,7 @@ There is no overall score, because a good average would hide a weak place. The r
 
 ## 3. Conditions
 
-The numbers are the same for all three projects. They are constants in `tools/quality/measure`, not settings. They may be corrected once, after the first complete measurement; after that they stay, so that reports can be compared.
+The numbers are the same for all three projects. They are constants in the shared module [safekit](https://github.com/phsc84/safekit) (`internal/measure`), not settings. They may be corrected once, after the first complete measurement; after that they stay, so that reports can be compared.
 
 | Level | Condition | Target |
 |---|---|---|
@@ -59,9 +59,9 @@ What the words mean:
 
 ## 4. The tool
 
-`tools/quality` measures, rates and writes the report. It uses the Go standard library only.
+`quality` measures, rates and writes the report. It is a program of the shared module [safekit](https://github.com/phsc84/safekit), in the version of `go.mod`, and uses the Go standard library only.
 
-| Command (`go run ./tools/quality ...`) | Does | When |
+| Command (`go tool quality ...`) | Does | When |
 |---|---|---|
 | `check` | runs the tools and tests, and writes `results.json` and `REPORT.md` | start and end of a refactoring round, before a release |
 | `guard` | fails if a function or file went above a limit, or further above it, since the last `results.json`; takes seconds | before every merge |
@@ -112,14 +112,14 @@ Some tests cannot pass inside a sandbox. For them, `sandbox` in `project.json` n
 
 ## 7. DeskSafe
 
-- **Checks before a merge:** the CI job `windows` runs `deadcode` and `guard`, besides what it ran before.
+- **Checks before a merge:** the CI job `static` runs `deadcode` and `guard`, besides the other checks of level 1.
 - **Mutants** run on GitHub, one job per critical package ([mutation.yml](../.github/workflows/mutation.yml)). A push to a branch named `mutation/...` starts them:
 
   ```powershell
   git push origin HEAD:mutation/run
   gh run list --workflow mutation.yml --limit 1      # its ID and state
   gh run download <ID> --dir $env:TEMP\mutation
-  go run ./tools/quality merge $env:TEMP\mutation
+  go tool quality merge $env:TEMP\mutation
   git push origin --delete mutation/run
   ```
 

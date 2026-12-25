@@ -1,5 +1,5 @@
 {
-  "gate": "CI on every pull request into `main`",
+  "gate": "CI on every pull request into `main`; the same jobs with `go tool ci` on the PC",
   "targets": ["windows/amd64"],
   "tools": {
     "staticcheck": "honnef.co/go/tools/cmd/staticcheck@v0.8.2",
@@ -7,7 +7,7 @@
     "deadcode": "golang.org/x/tools/cmd/deadcode@v0.54.0"
   },
   "skip": ["third_party"],
-  "support": ["tools", "cmd/licences", "internal/gui/guitest", "internal/audiotag/audiotest", "internal/heif/heiftest"],
+  "support": ["cmd/licences", "internal/gui/guitest", "internal/audiotag/audiotest", "internal/heif/heiftest"],
   "critical": [
     "internal/audio",
     "internal/audiotag",

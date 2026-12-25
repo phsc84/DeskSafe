@@ -29,11 +29,13 @@
 | RF-52 | Fifteenth full review: read all critical packages. Questions: are the fixes of SF-79 to SF-85 right themselves; which setting or answer of a library do we rely on without a test that shows that it works; and what of a file is only right together with another part of it? | Developer | done 2026-12-25: 2 serious, SF-86 and SF-88. All critical packages read; 78 PDFs with one rare feature each compared with the PDF viewer of Windows after *Archive*, *Compress*, *Edit pages* and *Merge*; the size and the kind of the pictures in 135 PDFs compared before and after *Archive* |
 | RF-53 | Sixteenth full review: read all critical packages. Questions: are the fixes of SF-82 to SF-89 right themselves; what gets worse without being lost (quality, precision, order); and what happens with a file that is right but unusually large, small or empty? | Developer | done 2026-12-25: 1 serious, SF-90. All critical packages read; the text that Windows' search and an own reader find in 135 PDFs compared before and after *Archive*; pictures with few colours, very small and very large pages compared as well |
 | RF-54 | Seventeenth full review: read all critical packages. Questions: is the fix of SF-90 right itself; what of a file do other programs use that nobody sees on the page (text, links, bookmarks, names, order); and which part of the result has no check? | Developer | done 2026-12-25: no serious one. All critical packages read; 336 pages of 135 archived PDFs look the same with and without the fix of SF-90; links, bookmarks, named places and page labels of these PDFs lead to the same places after *Archive* and *Compress*; one of low severity, SF-91 |
+| RF-55 | The checks and the quality measurement come from the shared module [safekit](https://github.com/phsc84/safekit). New in CI: the race detector on Windows, a fixed version of govulncheck, all fuzz targets without a list | Developer | done 2026-12-25 |
+| RF-56 | The window toolkit (`gui/win32`, `gui/widget`) comes from safekit too, instead of a copy; then a complete measurement again | Developer | open, before the test |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-92, RF-55.
+Next free IDs: SF-92, RF-57.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91)
 
@@ -168,6 +170,7 @@ Acceptance: the review is entered in `quality/evidence.json` with its count.
 | 2026-12-14 | The test with real files comes last, as one thorough test. No upstream pull request for the libde265 patch. |
 | 2026-12-24 | Level 3 is a condition for 1.0. |
 | 2026-12-24 | AC-5: the Windows code shared with TidySafe and RestoreSafe stays copied. How to find differences is still being discussed. |
+| 2026-12-25 | AC-5 changed: the Windows code of the window moves into the shared module safekit (RF-56). Code that writes or deletes files stays in each program. |
 | 2026-12-24 | AC-8: the repository is the source of the specifications. |
 
 ## Done

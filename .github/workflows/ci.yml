@@ -1,5 +1,7 @@
-# Vet, tests and the Windows build on every push. The Windows job uploads
-# DeskSafe.exe with its licence files as an artifact.
+# The checks of every pull request and of main. What a job does is in the
+# runner that RestoreSafe, TidySafe and DeskSafe share (github.com/phsc84/safekit,
+# docs/SPEC-ci.md) with the settings in scripts/ci/ci.json. It runs the same
+# way locally: go tool ci fast
 name: ci
 
 on:
@@ -12,63 +14,69 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - run: go mod verify
-      - run: go vet ./...
-      - run: go test -race -count=1 ./...
-      - name: Fuzz the HEIF reader briefly (SPEC-images HS-4)
-        run: go test -run '^$' -fuzz FuzzParse -fuzztime 60s ./internal/heif
-      - run: go test -run '^$' -fuzz FuzzIsHEIF -fuzztime 20s ./internal/heif
-      - name: Fuzz the audio tag reader briefly (SPEC-audio section 12)
-        run: go test -run '^$' -fuzz FuzzRead -fuzztime 60s ./internal/audiotag
-      - name: Fuzz the Proton Pass export reader briefly (SPEC-passwords PC-1)
-        run: go test -run '^$' -fuzz FuzzParse -fuzztime 30s ./internal/protonpass
-      - name: Fuzz the expressions of Rename briefly (RN-4)
-        run: go test -run "^$" -fuzz FuzzLikeGo -fuzztime 20s ./internal/rename/regex
-
-  # On its own, so that a new entry in the database doesn't hide other results.
-  vulnerabilities:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
-      - name: Known vulnerabilities in what DeskSafe calls (SPEC-thirdparty)
-        run: '"$(go env GOPATH)/bin/govulncheck" ./...'
-
-  windows:
+  static:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Build (vet, test, build)
-        shell: pwsh
-        run: .\build.ps1
-      - name: The program starts, shows its window and ends (SPEC-gui section 9)
-        shell: pwsh
-        run: .\scripts\check-start.ps1
-      - name: staticcheck
-        shell: pwsh
-        run: |
-          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
-          & "$(go env GOPATH)\bin\staticcheck.exe" ./...
-      - name: deadcode and size limits (SPEC-quality)
-        shell: pwsh
-        run: |
-          go install golang.org/x/tools/cmd/deadcode@v0.54.0
-          $dead = & "$(go env GOPATH)\bin\deadcode.exe" -test ./...
-          if ($LASTEXITCODE -or $dead) { $dead; exit 1 }
-          go run ./tools/quality guard
+      - run: go tool ci static
+
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go tool ci test
+
+  race:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go tool ci race
+
+  # The files that are not only for Windows also work on another system.
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go tool ci race
+
+  fuzz:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go tool ci fuzz
+      # A failing input belongs into the package's testdata/fuzz as a test.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-failures
+          path: internal/**/testdata/fuzz/
+
+  # Builds DeskSafe.exe with its licence files, starts it and closes it.
+  gui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go tool ci gui
       - uses: actions/upload-artifact@v7
         with:
           name: DeskSafe

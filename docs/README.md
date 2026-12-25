@@ -19,4 +19,4 @@ What the names mean, how work is planned and where a fact belongs: [SPEC-docs.md
 | [SPEC-docs.md](SPEC-docs.md) | Which documents there are, what they are called, how work is planned; the same in RestoreSafe, TidySafe and DeskSafe | Living |
 | [SPEC-quality.md](SPEC-quality.md) | How quality and maturity are measured, and the goal for 1.0 | Living |
 | [SPEC-refactoring.md](SPEC-refactoring.md) | How a refactoring round works, with the review checklist | Living |
-| [quality/REPORT.md](quality/REPORT.md) | The level reached and what is open; written by `tools/quality` | Generated |
+| [quality/REPORT.md](quality/REPORT.md) | The level reached and what is open; written by `go tool quality` | Generated |
