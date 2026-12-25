@@ -10,7 +10,9 @@ DeskSafe is a Windows program for one person: tools for PDFs, pictures, music an
 
 ## 2. Branches and pull requests
 
-Until 1.0, `main` holds the work. Each item or small group gets a branch and a pull request, which is merged with a merge commit once CI is green. A commit has one purpose, builds and passes the tests. Its message says what and why, and names the item. Commits written with an AI assistant end with its `Co-Authored-By:` line.
+Until 1.0, `main` holds the work. Each item or small group gets a branch and a pull request, which is merged with a merge commit once CI is green. RestoreSafe works the same way, with `dev` instead of `main` as the target, because its `main` holds the latest release. TidySafe and DeskSafe change to that once both have reached 1.0.
+
+A commit has one purpose, builds and passes the tests. Its message says what and why, and names the item. Commits written with an AI assistant end with its `Co-Authored-By:` line.
 
 ## 3. Checks
 
