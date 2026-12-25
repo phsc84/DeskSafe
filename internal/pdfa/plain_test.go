@@ -1,6 +1,7 @@
 package pdfa
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -83,6 +84,71 @@ func TestFieldsWithoutLook(t *testing.T) {
 		}
 		if !strings.Contains(strings.Join(a.Warnings, "\n"), c.warning) || !slices.Contains(a.Losses, c.loss) {
 			t.Errorf("%s: %q, %q", v, a.Warnings, a.Losses)
+		}
+	}
+}
+
+// TestPagesStayTurned: a page keeps its direction, whichever way its text runs (SF-77).
+func TestPagesStayTurned(t *testing.T) {
+	text := func(matrix string) string {
+		s := "BT /F 20 Tf " + matrix + " Tm (Some text) Tj ET"
+		return fmt.Sprintf("<</Length %d>>stream\n%s\nendstream", len(s), s)
+	}
+	in := withObjects(t, "<</Type/Catalog/Pages 2 0 R>>",
+		"<</Type/Pages/Count 3/Kids[3 0 R 4 0 R 5 0 R]/MediaBox[0 0 200 300]/Resources<</Font<</F 6 0 R>>>>>>",
+		"<</Type/Page/Parent 2 0 R/Rotate 90/Contents 7 0 R>>", "<</Type/Page/Parent 2 0 R/Contents 8 0 R>>", "<</Type/Page/Parent 2 0 R/Contents 7 0 R>>",
+		"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>", text("1 0 0 1 20 100"), text("0 1 -1 0 100 20"))
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out.pdf")
+	if _, err := Convert(t.Context(), in, out, dir); err != nil {
+		t.Fatal(err)
+	}
+	was, err := pdf.Pages(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if is, err := pdf.Pages(t.Context(), out); err != nil || !slices.Equal(is, was) {
+		t.Errorf("pages of %v, want %v, %v", is, was, err)
+	}
+}
+
+// TestFieldsKept: fields that aren't marked for printing, and those that don't say their state, are still there (SF-78).
+func TestFieldsKept(t *testing.T) {
+	const blue = "<</Type/XObject/Subtype/Form/BBox[0 0 100 100]/Length 27>>stream\n0 0 1 rg 0 0 100 100 re f  \nendstream"
+	field := func(at int, more string) string {
+		return fmt.Sprintf("<</Type/Annot/Rect[%d 0 %d 100]%s>>", at, at+100, more)
+	}
+	in := withObjects(t, "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+		"<</Type/Page/Parent 2 0 R/MediaBox[0 0 500 100]/Annots[4 0 R 5 0 R 6 0 R 7 0 R]>>",
+		field(0, "/Subtype/Widget/T(a)/FT/Tx/V(a)/AP<</N 8 0 R>>"),
+		field(100, "/Subtype/Widget/T(b)/FT/Btn/V/Yes/F 4/AP<</N<</Yes 8 0 R>>>>"),
+		field(200, "/Subtype/Stamp/F 4/AP<</N<</Off 8 0 R>>>>"),
+		field(300, "/Subtype/Widget/T(c)/FT/Tx/V(a)/F 36/AP<</N 8 0 R>>"), blue)
+	a, err := Analyze(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(a.Warnings, "\n"), "only seen when printed") {
+		t.Errorf("warnings %q", a.Warnings)
+	}
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out.pdf")
+	if r, err := Convert(t.Context(), in, out, dir); err != nil || len(r.Failed) > 0 {
+		t.Fatal(r, err)
+	}
+	if err := ghostscript.Run(t.Context(), ghostscript.Job{Dir: dir, ReadOnly: map[string]string{"in.pdf": out},
+		Args: []string{"-sDEVICE=ppmraw", "-r7.2", "-sOutputFile=/work/page.ppm", "/work/in.pdf"}}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "page.ppm"))
+	if err != nil || len(b) < 50*10*3 {
+		t.Fatal(len(b), err)
+	}
+	b = b[len(b)-50*10*3:]
+	for i, name := range []string{"not printed", "its value", "a stamp", "only printed", "nothing"} {
+		at := (5*50 + i*10 + 5) * 3
+		if there := b[at] == 0 && b[at+2] == 255; there != (name != "nothing") {
+			t.Errorf("%s: %v", name, b[at:at+3])
 		}
 	}
 }

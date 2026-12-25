@@ -173,8 +173,8 @@ func TestPlainText(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, err)
 		}
-		if all, wrong := Undrawn(pc); all != c.all || wrong != c.wrong {
-			t.Errorf("%s: %d fields, %d wrong", name, all, wrong)
+		if l := LooksOf(pc); l.Undrawn != c.all || l.Wrong != c.wrong {
+			t.Errorf("%s: %+v", name, l)
 		}
 		d := pc.Table[41].Object.(types.Dict)
 		before := d["V"]
@@ -189,8 +189,47 @@ func TestPlainText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if all, wrong := Undrawn(pc); all != 4 || wrong != 0 {
-		t.Errorf("%d fields, %d wrong", all, wrong)
+	if l := LooksOf(pc); l.Undrawn != 4 || l.Wrong != 0 {
+		t.Errorf("%+v", l)
+	}
+}
+
+// TestPlainLooks: what is on the screen is marked as printed, and says which of its pictures it shows (SF-78).
+func TestPlainLooks(t *testing.T) {
+	const states = "/AP<</N<</Yes 21 0 R/Off 21 0 R" + ">>" + ">>"
+	for name, c := range map[string]struct {
+		field       string
+		flags       int
+		state       types.Object
+		lost, print int
+	}{
+		"marked":               {"/Subtype/Widget/FT/Tx/F 4", 4, nil, 0, 0},
+		"not printed":          {"/Subtype/Widget/FT/Tx", 4, nil, 1, 0},
+		"locked, not printed":  {"/Subtype/Widget/FT/Tx/F 128", 132, nil, 1, 0},
+		"hidden":               {"/Subtype/Widget/FT/Tx/F 2", 2, nil, 0, 0},
+		"hidden, printed":      {"/Subtype/Widget/FT/Tx/F 38", 38, nil, 0, 0},
+		"only printed":         {"/Subtype/Widget/FT/Tx/F 36", 36, nil, 0, 1},
+		"never seen":           {"/Subtype/Widget/FT/Tx/F 32", 32, nil, 0, 0},
+		"a note":               {"/Subtype/Stamp/F 128", 128, nil, 0, 0},
+		"has a state":          {"/Subtype/Widget/FT/Btn/F 4/V/Yes/AS/Off" + states, 4, types.Name("Off"), 0, 0},
+		"its value":            {"/Subtype/Widget/FT/Btn/F 4/V/Yes" + states, 4, types.Name("Yes"), 1, 0},
+		"a value without look": {"/Subtype/Widget/FT/Btn/F 4/V/No" + states, 4, types.Name("Off"), 1, 0},
+		"no value":             {"/Subtype/Stamp/F 4" + states, 4, types.Name("Off"), 1, 0},
+		"one picture":          {"/Subtype/Stamp/F 4/AP<</N 21 0 R>>", 4, nil, 0, 0},
+	} {
+		in := documentWith(t, map[int]string{41: "<</Type/Annot/T(f1)/DA(/F1 9 Tf)/Rect[0 0 9 9]/P 3 0 R" + c.field + ">>",
+			43: "<<>>", 46: "<<>>", 44: "<<>>", 45: "<<>>", 40: "<</Fields[41 0 R]>>"})
+		pc, _, err := Read(t.Context(), in, plainConf)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if l := LooksOf(pc); l.Lost != c.lost || l.PrintedOnly != c.print {
+			t.Errorf("%s: %+v", name, l)
+		}
+		d := pc.Table[41].Object.(types.Dict)
+		if changed := plainLooks(pc); changed != (c.lost > 0) || flags(d) != c.flags || d["AS"] != c.state {
+			t.Errorf("%s: %v, %d, %v", name, changed, flags(d), d["AS"])
+		}
 	}
 }
 

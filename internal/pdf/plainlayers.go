@@ -10,7 +10,8 @@ import (
 )
 
 // Plain writes a copy of in to out in which Ghostscript shows what other programs show: hidden layers stay hidden,
-// and the text of form fields is readable. written is false, and there is no copy, when nothing has to change.
+// the text of form fields is readable, and no field is missing. written is false, and there is no copy, when nothing
+// has to change.
 func Plain(ctx context.Context, in, out string) (written bool, err error) {
 	pc, _, err := Read(ctx, in, plainConf)
 	if err != nil {
@@ -20,7 +21,8 @@ func Plain(ctx context.Context, in, out string) (written bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	if fields := plainText(pc); !layers && !fields {
+	fields, looks := plainText(pc), plainLooks(pc)
+	if !layers && !fields && !looks {
 		return false, nil
 	}
 	return true, save(ctx, pc, out)

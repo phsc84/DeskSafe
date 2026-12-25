@@ -60,10 +60,10 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 		return nil, err
 	}
 	source := in // read in place, never changed (PA-11)
-	if before != nil && (before.layers || before.form) {
+	if before != nil && (before.layers || before.form || before.looks.Lost > 0) {
 		plain := filepath.Join(work, "plain.pdf")
 		written, err := pdf.Plain(ctx, in, plain)
-		if err != nil { // without it, what is hidden could be seen (SF-73), and texts be wrong (SF-74)
+		if err != nil { // without it, what is hidden could be seen (SF-73), and fields be wrong or missing (SF-74, SF-78)
 			return nil, fmt.Errorf("the hidden layers or the form can't be kept: %w", err)
 		}
 		if written {
@@ -79,6 +79,7 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 		Args: []string{
 			"-sDEVICE=pdfwrite", "-dPDFA=2", "-dPDFACompatibilityPolicy=1",
 			"-sColorConversionStrategy=RGB",
+			"-dAutoRotatePages=/None", // else it turns pages until most of their text is upright (SF-77)
 			// veraPDF rejects pdfwrite's object and xref streams under
 			// PDF/A-2 rule 6.1.7.1-1; without them the output passes.
 			"-dWriteObjStms=false", "-dWriteXRefStm=false",

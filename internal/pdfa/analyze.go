@@ -64,21 +64,24 @@ type facts struct {
 	created       string // the date in the Info dictionary
 	moreAbout     bool   // it says more of itself than the output will
 	layers        bool
-	byUse         bool                         // layers only for the screen or for printing
-	looks         struct{ undrawn, wrong int } // form fields that don't say how they look, and whose text can't be drawn
+	byUse         bool // layers only for the screen or for printing
+	looks         pdf.Looks
 }
 
 // aboutForm adds to a what happens to form fields.
 func (f *facts) aboutForm(a *Analysis) {
+	if f.looks.PrintedOnly > 0 {
+		a.Warnings = append(a.Warnings, "Fields and notes that are only seen when printed will also be seen on the screen.")
+	}
 	if !f.form {
 		return
 	}
 	a.Warnings = append(a.Warnings, "Form fields keep their current content but may no longer be editable.")
 	a.Losses = append(a.Losses, "form fields may no longer be editable")
-	if f.looks.wrong > 0 {
+	if f.looks.Wrong > 0 {
 		a.Warnings = append(a.Warnings, "The text of some form fields can't be drawn: it will be wrong in the new file.")
 		a.Losses = append(a.Losses, "the text of form fields is wrong")
-	} else if f.looks.undrawn > 0 {
+	} else if f.looks.Undrawn > 0 {
 		a.Warnings = append(a.Warnings, "Some form fields don't say how their text looks; it is drawn anew and may look different.")
 	}
 }
@@ -199,7 +202,7 @@ func read(ctx context.Context, path string) (*facts, error) {
 	}
 	f.damaged = damaged
 	xmp := f.catalog(pc, pc.XRefTable.RootDict)
-	f.looks.undrawn, f.looks.wrong = pdf.Undrawn(pc)
+	f.looks = pdf.LooksOf(pc)
 	f.byUse = f.layers && pdf.ScreenOrPrint(pc)
 	f.about(pc, xmp)
 	for _, e := range pc.XRefTable.Table {

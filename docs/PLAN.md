@@ -23,14 +23,15 @@
 | RF-46 | Ninth full review. Questions: are the fixes of SF-59 to SF-61 right themselves; what happens when the output of one tool is the input of the next, or a run is repeated; and where is a value made up, cut or rounded: a date, a name, a number, a size? | Developer | done 2026-12-25: 4 serious, SF-62 to SF-67 |
 | RF-47 | Tenth full review. Questions: are the fixes of SF-62 to SF-67 right themselves; what does a library do on its own that DeskSafe doesn't ask for (a default, a second pass, a clean-up); and which path, name or text means something else to Windows or to another program than to DeskSafe? | Developer | done 2026-12-25: 2 serious, SF-68 and SF-69 |
 | RF-48 | Eleventh full review. Questions: are the fixes of SF-68 and SF-69 right themselves; does another program see the same in the output as in the original (compared with the decoders and the PDF viewer of Windows, not with our own reading); and what do pages, rows and reports say when only a part of the work was done? | Developer | done 2026-12-25: 5 serious, SF-70 to SF-74. 198 pictures and 1,400 pages of 135 sample PDFs before and after compared with the decoders of Windows; tags read back by Windows |
-| RF-49 | Twelfth full review: read all critical packages. Questions: are the fixes of SF-68 to SF-76 right themselves; what does a program that we call (Ghostscript, pdfcpu, a decoder) do with input that is allowed but rare; and what holds for the picture on the page but not for what is stored behind it? | Developer | open |
+| RF-49 | Twelfth full review: read all critical packages. Questions: are the fixes of SF-68 to SF-76 right themselves; what does a program that we call (Ghostscript, pdfcpu, a decoder) do with input that is allowed but rare; and what holds for the picture on the page but not for what is stored behind it? | Developer | done 2026-12-25: 2 serious, SF-77 and SF-78. 65 PDFs with one rare feature each, before and after, compared with the PDF viewer of Windows; audio, audiotag, core, fsutil, protonpass and recycle read |
+| RF-50 | Thirteenth full review: read all critical packages. Questions: are the fixes of SF-70 to SF-78 right themselves; which sentence that DeskSafe shows is untrue for some file; and what does another program take from the input that we don't look at? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-77, RF-50.
+Next free IDs: SF-79, RF-51.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -112,6 +113,8 @@ Next free IDs: SF-77, RF-50.
 | SF-74 | Serious | Archive: the text of form fields that don't say how they look came out wrong: "5 €" as "5", others with spaces between all letters. | It is written in the encoding of the font first; text that can't be drawn is named (PA-12). | Done |
 | SF-75 | Low | PDFs whose signature lacks an optional entry couldn't be compressed, edited or merged ("Internal error"). | The entry is added; a signature isn't valid in a new file in any case. | Done |
 | SF-76 | Low | A PDF 2.0 could only be merged as the first file. | At any place; the new file is a PDF 2.0, too. | Done |
+| SF-77 | Serious | Archive turned pages whose text runs sideways, and pages that were turned already, until most of their text was upright: Ghostscript does so unless it is told not to. | Every page keeps its direction. | Done |
+| SF-78 | Serious | Archive: form fields that aren't marked for printing were missing in the new file with what was filled in, although the page said that they keep their content; so were a checkbox or stamp with several pictures that doesn't say which one it shows. | They are marked, and show their value, or "Off" as in other programs (PA-12). Fields and notes that are only seen when printed are named. | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -125,7 +128,7 @@ Next free IDs: SF-77, RF-50.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47) and 5 (RF-48), all fixed; RF-49 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47), 5 (RF-48) and 2 (RF-49), all fixed; RF-50 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.

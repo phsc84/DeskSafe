@@ -8,42 +8,14 @@ import (
 	"golang.org/x/text/encoding/charmap"
 )
 
-// Undrawn counts the form fields with text, but no picture of it, that a program has to draw itself, and those of
-// them whose text Ghostscript can't draw (SF-74).
-func Undrawn(pc *model.Context) (all, wrong int) {
-	for _, d := range undrawn(pc) {
-		if s := textOf(pc, d["V"]); s != "" {
-			all++
-			if _, ok := winAnsi(pc, d["V"]); !ok {
-				wrong++
-			}
-		}
-	}
-	return all, wrong
-}
-
-// undrawn returns these fields, text fields and choices, by the object that has the value; it can be empty.
+// undrawn returns the text fields and choices that have no picture of their text, by the object that has the value;
+// it can be empty.
 func undrawn(pc *model.Context) []types.Dict {
 	var fields []types.Dict
-	look := func(o types.Object) {
-		if d, ok := o.(types.Dict); ok && drawsItself(pc, d) {
+	for _, d := range annotations(pc) {
+		if drawsItself(pc, d) {
 			if holder := inherited(pc, d, "V"); holder != nil {
 				fields = append(fields, holder)
-			}
-		}
-	}
-	for _, x := range pc.Table {
-		if x == nil || x.Free {
-			continue
-		}
-		look(x.Object)
-		list, ok := x.Object.(types.Array)
-		if d, page := x.Object.(types.Dict); page {
-			list, ok = d["Annots"].(types.Array)
-		}
-		if ok { // of annotations that are no objects of their own
-			for _, o := range list {
-				look(o)
 			}
 		}
 	}
