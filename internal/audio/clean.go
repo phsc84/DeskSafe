@@ -300,7 +300,11 @@ func (c *cleaner) conflicts(conflicts []audiotag.Conflict) {
 			}
 			continue
 		}
-		kept := c.m.Get(x.Field) // after the rules
+		name := x.Field
+		if c.o.StandardNames {
+			name = standardName(c.f.Format, name)
+		}
+		kept := c.m.Get(name) // after the rules
 		dropped := make([]string, len(x.Dropped))
 		for i, v := range x.Dropped {
 			dropped[i] = strings.TrimSpace(v)

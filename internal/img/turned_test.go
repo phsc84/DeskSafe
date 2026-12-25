@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+	"image/color"
+	"image/gif"
 	"os"
 	"strings"
 	"testing"
@@ -25,6 +27,33 @@ func TestTurnedPNG(t *testing.T) {
 		info, err := Inspect(path)
 		if want := quadrants().Rect.Size(); err != nil || (image.Point{X: info.Width, Y: info.Height}) != want {
 			t.Errorf("orientation %d: %+v, %v", o, info, err)
+		}
+	}
+}
+
+// TestSmallFirstFrame: the first frame of a GIF can be smaller than the picture. The output has the size of the
+// picture, which is transparent around the frame (SF-59).
+func TestSmallFirstFrame(t *testing.T) {
+	frame := image.NewPaletted(image.Rect(3, 2, 7, 5), color.Palette{color.NRGBA{R: 200, A: 255}})
+	path := writeFile(t, t.TempDir(), "a.gif", encode(t, func(b *bytes.Buffer) error {
+		return gif.EncodeAll(b, &gif.GIF{Image: []*image.Paletted{frame}, Delay: []int{0}, Config: image.Config{Width: 12, Height: 10}})
+	}))
+	p, err := Load(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Image.Rect != image.Rect(0, 0, 12, 10) || p.Opaque {
+		t.Fatalf("%v, opaque: %v", p.Image.Rect, p.Opaque)
+	}
+	for y := range 10 {
+		for x := range 12 {
+			want := color.NRGBA{}
+			if (image.Point{X: x, Y: y}).In(frame.Rect) {
+				want = color.NRGBA{R: 200, A: 255}
+			}
+			if got := p.Image.NRGBAAt(x, y); got != want {
+				t.Fatalf("%d, %d: %v, want %v", x, y, got, want)
+			}
 		}
 	}
 }

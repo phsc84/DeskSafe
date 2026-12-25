@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -97,6 +98,51 @@ func TestSingleTile(t *testing.T) {
 	}
 }
 
+// TestIlocFirst: the boxes in meta can have any order (SF-80).
+func TestIlocFirst(t *testing.T) {
+	for version := range 3 {
+		m := ht.Photo(readTile(t, "tile8"), 1, 2, 1000, 512)
+		m.Iloc = version
+		want, err := Parse(m.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.IlocFirst = true
+		got, err := Parse(m.Bytes())
+		if err != nil {
+			t.Fatalf("iloc version %d: %v", version, err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("iloc version %d: a different picture", version)
+		}
+	}
+}
+
+// TestRange: which range the values have, by the file, by the stream, and
+// when neither says it (SF-81).
+func TestRange(t *testing.T) {
+	none := frame{bits: 8, matrix: 2, primaries: 2, transfr: 2}
+	full, bt709 := none, none
+	full.fullRange, bt709.matrix = 1, 1
+	for name, tt := range map[string]struct {
+		nclx *Colour
+		fr   frame
+		full bool
+		kr   float64
+	}{
+		"nothing said":       {nil, none, false, 0.299},
+		"stream: full":       {nil, full, true, 0.299},
+		"stream: BT.709":     {nil, bt709, false, 0.2126},
+		"file: full":         {&Colour{Matrix: 6, FullRange: true}, bt709, true, 0.299},
+		"file: limited":      {&Colour{Matrix: 1}, full, false, 0.2126},
+		"file: BT.2020 full": {&Colour{Matrix: 9, FullRange: true}, none, true, 0.2627},
+	} {
+		if c := colourFor(tt.nclx, &tt.fr); c.fullRange != tt.full || c.kr != tt.kr {
+			t.Errorf("%s: %+v", name, c)
+		}
+	}
+}
+
 func TestGridCropRotate(t *testing.T) {
 	tile := readTile(t, "tile8")
 	ref := readRef(t, "tile8")
@@ -170,6 +216,24 @@ func TestMetadata(t *testing.T) {
 	}
 	if im.NCLX == nil || im.NCLX.Matrix != 1 || im.NCLX.FullRange {
 		t.Errorf("NCLX %+v", im.NCLX)
+	}
+}
+
+// TestColourOfParts: the numbers for the colours count, too, when only the parts name them, and the picture a
+// profile (SF-87).
+func TestColourOfParts(t *testing.T) {
+	m := ht.Photo(readTile(t, "tile8"), 1, 1, 512, 512)
+	m.Items[0].Props = append(m.Items[0].Props, m.AddProp(ht.Box("colr", []byte("prof"), []byte("fake icc"))))
+	number := m.AddProp(ht.Nclx(1, 13, 1, true))
+	for _, it := range m.Items[1:] {
+		it.Props = append(it.Props, number)
+	}
+	im, err := Parse(m.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(im.ICC) != "fake icc" || im.NCLX == nil || !im.NCLX.FullRange {
+		t.Errorf("%q, %+v", im.ICC, im.NCLX)
 	}
 }
 
@@ -306,4 +370,35 @@ func TestIsHEIFSizes(t *testing.T) {
 func FuzzIsHEIF(f *testing.F) {
 	f.Add([]byte("\x00\x00\x00\x01ftypheic\x00\x00\x00\x00"))
 	f.Fuzz(func(_ *testing.T, b []byte) { IsHEIF(b) })
+}
+
+// TestOthers: pictures that stand for themselves beside the primary one are counted (SPEC-folders FC-5, SF-38).
+func TestOthers(t *testing.T) {
+	m := ht.Photo(readTile(t, "tile8"), 1, 2, 1000, 500)
+	add := func(id uint32, typ string, hidden bool, ref string) {
+		m.Items = append(m.Items, &ht.Item{ID: id, Typ: typ, Data: []byte{0}, Hidden: hidden})
+		if ref != "" {
+			m.Refs = append(m.Refs, ht.Ref{Typ: ref, From: id, To: []uint32{1}})
+		}
+	}
+	others := func() int {
+		im, err := Parse(m.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return im.Others
+	}
+	add(20, "hvc1", false, "thmb")
+	add(21, "grid", false, "auxl")
+	add(22, "hvc1", true, "")
+	add(23, "Exif", false, "cdsc")
+	add(24, "tmap", false, "dimg") // the picture with its HDR map
+	if n := others(); n != 0 {
+		t.Errorf("a photo of an iPhone: %d others", n)
+	}
+	add(25, "hvc1", false, "")
+	add(26, "jpeg", false, "")
+	if n := others(); n != 2 {
+		t.Errorf("%d others, want 2", n)
+	}
 }

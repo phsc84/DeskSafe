@@ -519,6 +519,22 @@ func TestPatchXMP(t *testing.T) {
 	}
 }
 
+// TestPlacesGone: Lightroom writes the address of the location, as attributes, elements or lists (SF-79).
+func TestPlacesGone(t *testing.T) {
+	x := `<rdf:Description photoshop:City="Thun" photoshop:State='Bern' photoshop:Country="Switzerland" Iptc4xmpCore:CountryCode="CH" photoshop:Credit="me">
+<Iptc4xmpCore:Location>Seestrasse</Iptc4xmpCore:Location><photoshop:City>Thun</photoshop:City><Iptc4xmpExt:LocationShown/>
+<Iptc4xmpExt:LocationCreated><rdf:Bag><rdf:li rdf:parseType="Resource"><Iptc4xmpExt:City>Thun</Iptc4xmpExt:City>
+<Iptc4xmpExt:LocationName><rdf:Alt><rdf:li>Castle</rdf:li></rdf:Alt></Iptc4xmpExt:LocationName></rdf:li></rdf:Bag></Iptc4xmpExt:LocationCreated>
+<Iptc4xmpCore:CreatorContactInfo Iptc4xmpCore:CiAdrCity="Bern"/><dc:title>City walk</dc:title></rdf:Description>`
+	want := `<rdf:Description photoshop:Credit="me">` + "\n\n\n" + `<Iptc4xmpCore:CreatorContactInfo Iptc4xmpCore:CiAdrCity="Bern"/><dc:title>City walk</dc:title></rdf:Description>`
+	if got := string(patchXMP([]byte(x), true)); got != want {
+		t.Errorf("got %s", got)
+	}
+	if got := string(patchXMP([]byte(x), false)); got != x {
+		t.Errorf("without the option: %s", got)
+	}
+}
+
 // TestBatchTrap checks TP-8 at batch level: a trap in the HEIC decoder ends
 // as a failed row, and the rest of the batch goes on (IM-12).
 func TestBatchTrap(t *testing.T) {

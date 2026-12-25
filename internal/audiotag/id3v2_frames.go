@@ -60,6 +60,7 @@ func (d *frameDecoder) decodeFrame(id string, fl uint16, data []byte, tagUnsync 
 		return err
 	}
 	if encrypted {
+
 		d.keep(Frame{ID: id, Data: data, Version: ver, Encrypted: true, Flags: fl})
 		return nil
 	}
@@ -240,14 +241,15 @@ func splitGenres(v string) []string {
 	var out []string
 	for strings.HasPrefix(v, "(") {
 		ref, rest, ok := strings.Cut(v[1:], ")")
-		if !ok {
+		name := genreName("(" + ref + ")")
+		if !ok || strings.HasPrefix(name, "(") { // no reference: brackets of the name itself (SF-65)
 			break
 		}
 		if rest != "" && !strings.HasPrefix(rest, "(") {
 			// "(17)Rock": the text refines the reference; keep the text.
 			return append(out, rest)
 		}
-		out = append(out, genreName("("+ref+")"))
+		out = append(out, name)
 		v = rest
 	}
 	if v != "" {

@@ -132,6 +132,9 @@ func decodeConfig(f string, b []byte) (image.Config, error) {
 	case BMP:
 		return bmp.DecodeConfig(r)
 	case TIFF:
+		if tiffReversed(b) {
+			return image.Config{}, errReversed
+		}
 		return tiff.DecodeConfig(r)
 	case WebP:
 		return webp.DecodeConfig(r)
@@ -148,15 +151,49 @@ func decode(f string, b []byte) (image.Image, error) {
 	case PNG:
 		return png.Decode(r)
 	case GIF:
-		return gif.Decode(r)
+		return firstFrame(b)
 	case BMP:
-		return bmp.Decode(r)
+		im, err := bmp.Decode(r)
+		if n, ok := im.(*image.NRGBA); ok {
+			showUnused(n)
+		}
+		return im, err
 	case TIFF:
 		return tiff.Decode(r)
 	case WebP:
-		return webp.Decode(r)
+		return decodeWebP(b)
 	}
 	return nil, ErrUnknownFormat
+}
+
+// firstFrame decodes the first frame of a GIF at its place. It can be smaller than the picture, which is
+// transparent around it; the decoder returns the frame alone (SF-59).
+func firstFrame(b []byte) (image.Image, error) {
+	cfg, err := gif.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	frame, err := gif.Decode(bytes.NewReader(b))
+	whole := image.Rect(0, 0, cfg.Width, cfg.Height)
+	if err != nil || frame.Bounds() == whole {
+		return frame, err
+	}
+	out := image.NewNRGBA(whole)
+	draw.Draw(out, frame.Bounds(), frame, frame.Bounds().Min, draw.Src)
+	return out, nil
+}
+
+// showUnused makes a picture opaque that would be invisible as a whole: many programs write zeros where a BMP
+// can have transparency and mean nothing by it. Browsers do the same (SF-57).
+func showUnused(n *image.NRGBA) {
+	for i := 3; i < len(n.Pix); i += 4 {
+		if n.Pix[i] != 0 {
+			return
+		}
+	}
+	for i := 3; i < len(n.Pix); i += 4 {
+		n.Pix[i] = 0xFF
+	}
 }
 
 // orientationOf is the EXIF orientation of every format but HEIC (IM-5). WebP and PNG have one, too, when a
@@ -187,7 +224,8 @@ type Picture struct {
 }
 
 // Load decodes a picture and applies its orientation (IM-5). Metadata is
-// read as IM-7 lists it; GIF, BMP and TIFF carry none over.
+// read as IM-7 lists it; GIF, BMP and TIFF carry none over but the
+// resolution, and TIFF its colour profile.
 func Load(ctx context.Context, path string) (*Picture, error) {
 	b, err := readFile(path)
 	if err != nil {
@@ -233,7 +271,12 @@ func Load(ctx context.Context, path string) (*Picture, error) {
 		p.Meta = pngMeta(b)
 	case WebP:
 		p.Meta = webpMeta(b)
+	case BMP:
+		p.Meta.Resolution = bmpResolution(b)
+	case TIFF:
+		p.Meta = Meta{ICC: tiffProfile(b), Resolution: tiffResolution(b)}
 	}
+	p.Meta.Resolution = p.Meta.Resolution.turned(orientationOf(f, b))
 	src, err := decode(f, b)
 	if err != nil {
 		return nil, err

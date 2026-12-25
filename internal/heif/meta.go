@@ -1,5 +1,7 @@
 package heif
 
+import "slices"
+
 // item is one entry of iinf with its location and properties.
 type item struct {
 	id          uint32
@@ -7,6 +9,7 @@ type item struct {
 	contentType string
 	method      uint16 // iloc construction method: 0 file, 1 idat
 	baseOffset  uint64
+	hidden      bool        // not to be shown by itself
 	extents     [][2]uint64 // offset, length
 	props       []prop
 }
@@ -100,11 +103,11 @@ func (f *file) readIinf(b box) error {
 			continue
 		}
 		r := &reader{b: e.data, box: "infe"}
-		v, _ := r.fullBox()
+		v, flags := r.fullBox()
 		if v < 2 {
 			return unsupported("item info version %d", v)
 		}
-		it := &item{}
+		it := &item{hidden: flags&1 != 0}
 		if v == 2 {
 			it.id = uint32(r.u16())
 		} else {
@@ -119,8 +122,11 @@ func (f *file) readIinf(b box) error {
 		if r.err != nil {
 			return r.err
 		}
-		if _, dup := f.items[it.id]; !dup {
+		if !slices.Contains(f.order, it.id) {
 			f.order = append(f.order, it.id)
+		}
+		if at := f.items[it.id]; at != nil { // iloc came first, as many programs write it (SF-80)
+			it.method, it.baseOffset, it.extents = at.method, at.baseOffset, at.extents
 		}
 		f.items[it.id] = it
 	}

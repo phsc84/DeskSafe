@@ -31,7 +31,7 @@ type PageEdit struct {
 // a new one with its pages is changed instead; lost then names what the new
 // file lacks (PE-4).
 func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []string, err error) {
-	pc, err := api.ReadContextFile(ctx, in)
+	pc, _, err := Read(ctx, in, plainConf)
 	if err != nil {
 		return nil, err
 	}
@@ -39,8 +39,12 @@ func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []st
 		return nil, err
 	}
 	n := pc.PageCount
+	layers, unknown := layersOf(pc)
 	if err = write(ctx, pc, out, pages); err == nil || ctx.Err() != nil {
 		return nil, err
+	}
+	if layers != nil || unknown != nil { // a copy has no list of them and would show the hidden ones (SF-43)
+		return nil, fmt.Errorf("the pages of this document can't be changed (%w), and a copy would show its hidden layers", err)
 	}
 	log.Printf("pages are copied, the document can't be changed: %v", err)
 	return copyPages(ctx, in, out, n, pages)
@@ -48,11 +52,10 @@ func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []st
 
 // write is Rearrange for the document pc.
 func write(ctx context.Context, pc *model.Context, out string, pages []PageEdit) error {
-	pc.Configuration = plainConf()
 	if err := rearrange(ctx, pc, pages); err != nil {
 		return err
 	}
-	return api.WriteContextFile(ctx, pc, out)
+	return writeSame(ctx, pc, out)
 }
 
 func checkPages(pages []PageEdit, n int) error {
@@ -88,7 +91,7 @@ func copyPages(ctx context.Context, in, out string, n int, pages []PageEdit) ([]
 	if err := api.Collect(ctx, f, &all, []string{fmt.Sprintf("1-%d", n)}, plainConf()); err != nil {
 		return nil, err
 	}
-	pc, err := api.ReadContext(ctx, bytes.NewReader(all.Bytes()), plainConf())
+	pc, err := api.ReadAndValidate(ctx, bytes.NewReader(all.Bytes()), plainConf())
 	if err != nil {
 		return nil, err
 	}
@@ -121,10 +124,9 @@ type page struct {
 	keep bool
 }
 
+// rearrange is given a document that was validated once. A second time, pdfcpu takes metadata that it has seen
+// for missing and removes them (SF-63).
 func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
-	if err := api.ValidateContext(ctx, pc); err != nil { // also loads what WriteContext needs
-		return err
-	}
 	root, err := pc.Catalog()
 	if err != nil {
 		return err
@@ -145,6 +147,16 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 		own(d, inh)
 		e.pages = append(e.pages, page{d: d, ref: *ref})
 	}
+
+	refs := make([]types.IndirectRef, len(e.pages))
+	for i, p := range e.pages {
+		refs[i] = p.ref
+	}
+	found, err := findPageNumbers(ctx, pc)
+	if err != nil {
+		return err
+	}
+	numbersToPages(found, refs)
 
 	tree := types.Dict{"Type": types.Name("Pages"), "Count": types.Integer(len(edits))}
 	treeRef, err := pc.IndRefForNewObject(tree)
@@ -170,13 +182,14 @@ func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
 		kids = append(kids, p.ref)
 	}
 
+	if deleting || !slices.IsSortedFunc(edits, func(a, b PageEdit) int { return a.Page - b.Page }) {
+		delete(root, "PageLabels")
+		dropXFA(pc, root)
+	}
 	if deleting {
 		if err := e.removeRest(ctx, root); err != nil {
 			return err
 		}
-	}
-	if deleting || !slices.IsSortedFunc(edits, func(a, b PageEdit) int { return a.Page - b.Page }) {
-		delete(root, "PageLabels")
 	}
 	tree["Kids"] = kids
 	root["Pages"] = *treeRef
@@ -222,8 +235,8 @@ func (e *editor) removeRest(ctx context.Context, root types.Dict) error {
 		delete(root, "OpenAction")
 	}
 	// The structure tree and article threads can hold text of any page, and
-	// PieceInfo and the thumbnail in the metadata pictures of one. (pdfcpu
-	// writes no metadata stream anyway; title and author are kept elsewhere.)
+	// PieceInfo and the thumbnail in the metadata pictures of one. (Title and
+	// author are in the Info dictionary, too, which stays.)
 	// The parts of a document for printing say who their pages are for.
 	for _, k := range []string{"StructTreeRoot", "MarkInfo", "Threads", "PieceInfo", "SpiderInfo", "Metadata", "DPartRoot"} {
 		delete(root, k)

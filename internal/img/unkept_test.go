@@ -37,14 +37,16 @@ func TestUnkept(t *testing.T) {
 		want   []string
 		xmp    string
 	}{
-		"nothing":        {PNG, still, nil, ""},
-		"the program":    {PNG, with(pngChunk("tEXt", "Software\x00Paint")), nil, ""},
-		"texts":          {PNG, with(pngChunk("tEXt", "Title\x00x"), pngChunk("zTXt", "Author\x00\x00y"), pngChunk("iTXt", "z\x00")), []string{"PNG text not kept"}, ""},
-		"XMP":            {PNG, with(xmp("\x00\x00en\x00key\x00<x/>")), nil, "<x/>"},
-		"compressed XMP": {PNG, with(xmp("\x01\x00\x00\x00" + deflate("<y/>"))), nil, "<y/>"},
-		"damaged XMP":    {PNG, with(xmp("\x01\x00\x00\x00no")), []string{"damaged XMP, not kept"}, ""},
-		"short XMP":      {PNG, with(xmp("\x01")), []string{"damaged XMP, not kept"}, ""},
-		"JPEG":           {JPEG, slices.Concat(soi, segment(0xE1, append(slices.Clone(exifHeader), "e"...)), segment(0xED, []byte("Photoshop 3.0\x008BIM\x03\xED")), scan), nil, ""},
+		"nothing":           {PNG, still, nil, ""},
+		"the program":       {PNG, with(pngChunk("tEXt", "Software\x00Paint")), nil, ""},
+		"texts":             {PNG, with(pngChunk("tEXt", "Title\x00x"), pngChunk("zTXt", "Author\x00\x00y"), pngChunk("iTXt", "z\x00")), []string{"PNG text not kept"}, ""},
+		"XMP":               {PNG, with(xmp("\x00\x00en\x00key\x00<x/>")), nil, "<x/>"},
+		"compressed XMP":    {PNG, with(xmp("\x01\x00\x00\x00" + deflate("<y/>"))), nil, "<y/>"},
+		"damaged XMP":       {PNG, with(xmp("\x01\x00\x00\x00no")), []string{"damaged XMP, not kept"}, ""},
+		"short XMP":         {PNG, with(xmp("\x01")), []string{"damaged XMP, not kept"}, ""},
+		"JPEG":              {JPEG, slices.Concat(soi, segment(0xE1, append(slices.Clone(exifHeader), "e"...)), segment(0xED, []byte("Photoshop 3.0\x008BIM\x03\xED")), scan), nil, ""},
+		"JPEG for printing": {JPEG, slices.Concat(soi, segment(0xC2, []byte{8, 0, 9, 0, 9, 4}), scan), []string{"print colours (CMYK) are now RGB and may look different"}, ""},
+		"JPEG in colour":    {JPEG, slices.Concat(soi, segment(0xC0, []byte{8, 0, 9, 0, 9, 3}), scan), nil, ""},
 		"JPEG with all": {JPEG, slices.Concat(soi, segment(0xFE, []byte("hello")), segment(0xED, []byte("Photoshop 3.0\x008BIM\x04\x04")),
 			segment(0xE1, []byte("http://ns.adobe.com/xmp/extension/\x00...")), scan), []string{"JPEG comment not kept", "IPTC data not kept", "extended XMP not kept"}, ""},
 	} {

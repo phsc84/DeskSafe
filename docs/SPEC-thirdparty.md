@@ -73,7 +73,8 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 
 ## 6. Licences
 
-- **TP-14** DeskSafe is GPL-3.0. libde265 is LGPL-3.0 and may be combined with it. Ghostscript is AGPL-3.0; GPL-3.0 section 13 allows combining it, and the Ghostscript part keeps its AGPL terms. The AGPL network clause doesn't come into play because DeskSafe serves only `127.0.0.1` to the local user. Fork repositories keep the upstream licences: `wazero-ghostscript` under AGPL-3.0 (`LICENSE`), `wazero-libde265` under LGPL-3.0-or-later (`COPYING.LESSER` with `COPYING`). libFLAC is BSD-3-Clause; only the library is built, not Xiph's GPL command-line tools, and `wazero-libflac` keeps upstream's licence files. libmpg123 is LGPL-2.1, which may be combined into a GPL-3.0 work; `wazero-mpg123` keeps upstream's `COPYING`. DeskSafe's `THIRD_PARTY_LICENSES` lists every module (TP-7).
+- **TP-14** DeskSafe is GPL-3.0. libde265 is LGPL-3.0 and may be combined with it. Ghostscript is AGPL-3.0; GPL-3.0 section 13 allows combining it, and the Ghostscript part keeps its AGPL terms. The AGPL network clause doesn't come into play because DeskSafe has no network interface. Fork repositories keep the upstream licences: `wazero-ghostscript` under AGPL-3.0 (`LICENSE`), `wazero-libde265` under LGPL-3.0-or-later (`COPYING.LESSER` with `COPYING`). libFLAC is BSD-3-Clause; only the library is built, not Xiph's GPL command-line tools, and `wazero-libflac` keeps upstream's licence files. libmpg123 is LGPL-2.1, which may be combined into a GPL-3.0 work; `wazero-mpg123` keeps upstream's `COPYING`. DeskSafe's `THIRD_PARTY_LICENSES` lists every module (TP-7).
+- **TP-15** Data of others: `third_party/glyphlist` has the Adobe Glyph List (`glyphlist.txt`, table version 2.0 of 2002, BSD-3-Clause), unchanged and with its licence. It says which letters the names of glyphs in fonts stand for (SPEC-pdfa PA-14). It is a finished table, so nothing checks for updates.
 
 ## 7. Decisions
 
@@ -93,6 +94,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | 12 | The `<signal.h>` patch for libde265 stays DeskSafe's own: no upstream pull request. It is still needed, because wasi-libc refuses `<signal.h>` without signal emulation; TP-13 checks that on every update. | 2026-12-14 |
 | 13 | Ghostscript runs uninterruptible (TP-8): PDF/A conversion is about five times faster (100 pages: 39 s instead of 3 min 22 s, identical size), and previews become possible. Cancel and time limits work through file access instead; a run that never touches a file can only be abandoned. | 2026-12-14 |
 | 14 | The audio tools get two more forks, `wazero-libflac` and `wazero-mpg123`, instead of small Go or single-file C decoders (go-mp3 is unmaintained, minimp3 too): large, long-maintained upstream projects under the same rules as Ghostscript and libde265. Both are reactors with the same shim shape (SPEC-audio RG-9), fed through a host read function, with no file system. Created and released in phase B0 of SPEC-audio (2026-12-20). | 2026-12-20 |
+| 15 | The Adobe Glyph List is embedded as a file instead of writing the names down in code or adding a Go module for it: 4281 names, from the source that all PDF programs use (TP-15). | 2026-12-25 |
 
 ## 8. Status of the forks (2026-12-09)
 
@@ -101,11 +103,11 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | Upstream | `ghostpdl-10.08.1` | `v1.1.3` |
 | Patches | 0 (`build/wasi-stubs.c`: `popen`/`pclose` fail cleanly, counter-based `mktemp`; `build/arch-wasm32.h` replaces `genarch`) | 1: `0001-remove-unused-signal-include.patch` (unused `<signal.h>` in `motion.cc` and `slice.cc`). Upstream: none found (checked 2026-12-10: no issue or PR in strukturag/libde265; the includes are still in `master` at `4fb298e`). Kept as DeskSafe's own patch; no upstream PR is opened (decision 12). Patch header in the TP-1a form since wazero-libde265#5 (2026-12-10) |
 | Exception handling | yes (setjmp/longjmp); `exnref` pattern safe for #2522 (TP-8a); checked in CI on every build since wazero-ghostscript#6 (TP-8b: `test/exnref`, wasm-tools 1.264.0; 8 sites) | no |
-| Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`, ABI 2) |
+| Module | 17.6 MB (about 11 MB gzip), WASI command | 324 KB, WASI reactor with shim (`ds_decode`, ABI 3) |
 | Reproducible | yes, same SHA-256 locally, in CI and in the release | yes, same SHA-256 locally, in CI and in the release |
-| Verified in wazero v1.12.0 | PDF → PDF/A-2b; veraPDF 1.28.2 PASS; second run in a fresh instance; cancel; refusal without exception handling; in DeskSafe's tests on Linux and Windows | 8- and 10-bit tiles bit-exact with FFmpeg; malformed input rejected; instantiated in DeskSafe's `wasmrt` test |
+| Verified in wazero v1.12.0 | PDF → PDF/A-2b; veraPDF 1.28.2 PASS; second run in a fresh instance; cancel; refusal without exception handling; in DeskSafe's tests on Linux and Windows | 8- and 10-bit tiles bit-exact with FFmpeg; malformed input rejected; damaged tiles reported; instantiated in DeskSafe's `wasmrt` test |
 | Speed (GitHub runner, wazero) | 6-page sample PDF about 3.4–4.0 s (Node/V8: 0.5 s) | about 11 ms per 512×512 tile, so about 0.5 s per 12 MP photo; DeskSafe runs it uninterruptible (SPEC-images IPERF-3) |
-| Release | `v0.1.0` (SHA-256 `f1d3affd…`); `v0.2.0` with `ppmraw` (2026-12-14); `v0.3.0` with Ghostscript 10.08.1 (SHA-256 `3fe18062…`, 2026-12-24) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`) |
+| Release | `v0.1.0` (SHA-256 `f1d3affd…`); `v0.2.0` with `ppmraw` (2026-12-14); `v0.3.0` with Ghostscript 10.08.1 (SHA-256 `3fe18062…`, 2026-12-24) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`); `v0.3.0` with ABI 3, which reports damaged tiles (SHA-256 `f66060a1…`, 2026-12-25) |
 | In DeskSafe | `third_party/ghostscript`, run by `internal/ghostscript` for `internal/pdfa` and `internal/preview` | `third_party/libde265`, used by `internal/heif` |
 
 ### Audio forks (2026-12-20)

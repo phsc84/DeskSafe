@@ -95,12 +95,18 @@
 - [ ] Photos are upright, also front camera, rotated and edited ones.
 - [ ] Colours look like in the Windows Photos app.
 - [ ] Explorer (Properties → Details) and Photos show date, camera and place. With *Remove location (GPS)* the place is gone, the rest stays.
+- [ ] A scanned page (JPEG or PNG with 300 dpi) shows the same resolution in Explorer (Properties → Details) after *Convert* and *Compress*.
+- [ ] No row says that a file is damaged, not kept or has other data that isn't kept, for photos that look right in the Photos app (IM-4c, FC-5). Else send Claude the row's text and the photo's model of phone.
+- [ ] A photo saved from a web page as WebP, converted to JPEG: next to the original, the colours are the same, black is black (SF-68).
 - [ ] Converting a 12 MP photo feels fast enough (target: about 1 s).
 
 ## 3. Archive (PDF/A)
 
 - [ ] The warnings above the button match each file (form, attachments, signature, fonts, password).
-- [ ] Converted files look like the originals in Edge, and in Acrobat Reader and SumatraPDF if installed. Acrobat shows the PDF/A bar.
+- [ ] Converted files look like the originals in Edge, and in Acrobat Reader and SumatraPDF if installed. Acrobat shows the PDF/A bar. In the properties, the title, the author and the date of creation are those of the original.
+- [ ] A form you filled in: the values are readable in the converted file, also "€" and umlauts (SF-74). A PDF with a watermark or hidden layers, if you have one, shows the same as before, with all its pictures (SF-73, SF-83). Pages in landscape are still turned as before (SF-77).
+- [ ] A scan and a PDF with photos look as sharp as before when enlarged to 400 % (SF-88). The files may be larger than the originals.
+- [ ] In the archived copy of a letter from Word, search for a word with an umlaut and one with "ffi" or "fi"; both are found (SF-90).
 - [ ] Cancel works in the middle of a large file.
 - [ ] Give Claude the converted files: they are checked with veraPDF (SP-2; target: 90 % pass).
 
@@ -148,7 +154,7 @@
 - [ ] `Ctrl+Z` and `Ctrl+Y` in Edit pages and Merge; opening another PDF with changes asks; closing the window asks.
 - [ ] Drop a PDF, several PDFs and a photo on the start page: the offered tools make sense.
 - [ ] After Merge: *Open* starts the PDF program; *Use in…* → Compress, then → Archive.
-- [ ] **Compress** with several PDFs at once, next to the originals and into a folder; *Cancel* during a large one.
+- [ ] **Compress** with several PDFs at once, next to the originals and into a folder; *Cancel* during a large one. In the properties, the date of creation is still that of the original.
 - [ ] Compression level, format, quality and percentage are as you left them after a restart; *Remove location* and *Delete originals* are off.
 
 ## 8. Audio (copies only)

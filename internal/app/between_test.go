@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phsc84/desksafe/internal/audio"
 	"github.com/phsc84/desksafe/internal/core"
 	"github.com/phsc84/desksafe/internal/gui/view"
 	"github.com/phsc84/desksafe/internal/img"
@@ -177,5 +178,28 @@ func TestUseGoneFile(t *testing.T) { // UI-5a
 	w.step()
 	if w.foot(view.Problem, "The file isn't there any more."); w.a.cur != "merge" || !strings.HasSuffix(c.foot.Tip, "gone.pdf") {
 		t.Error(w.a.cur, c.foot.Tip)
+	}
+}
+
+func TestUndoneText(t *testing.T) { // AU-9
+	for want, got := range map[string]string{
+		"1 file put back as it was.":                                           undoneText(1, false, false),
+		"2 files put back as they were.":                                       undoneText(2, false, true),
+		"Cancelled. 2 files put back as they were. Undo puts back the others.": undoneText(2, true, true),
+		"Cancelled. 2 files put back as they were.":                            undoneText(2, true, false),
+	} {
+		if got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
+// TestDateHint: ID3v2.3 has a place for a year and for a day, but not for a month alone (ED-4).
+func TestDateHint(t *testing.T) {
+	for v, want := range map[string]string{"2001": "", "2001-02-03": "", "2001-02": "ID3v2.3 keeps only the year."} {
+		f := &track{Audio: &core.Audio{}, tags: &core.Tags{ID3v2: 3, Fields: []audio.FieldEdit{{Name: "DATE", Values: []string{v}}}}}
+		if got := hints([]*track{f}, []string{"DATE"}); got != want {
+			t.Errorf("%s: %q, want %q", v, got, want)
+		}
 	}
 }

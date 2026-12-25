@@ -16,6 +16,7 @@ type Item struct {
 	ContentType string
 	Data        []byte
 	Props       []int // 1-based indexes into File.props; negative = essential
+	Hidden      bool
 }
 
 type File struct {
@@ -26,6 +27,8 @@ type File struct {
 	Refs    []Ref
 	Idat    bool // store item data in idat instead of mdat
 	Iloc    int  // iloc version (0..2)
+	// IlocFirst puts iloc before iinf, as libheif and others do.
+	IlocFirst bool
 }
 
 type Ref struct {
@@ -154,6 +157,9 @@ func (m *File) meta(base uint32) []byte {
 		m.iinf(),
 		iloc,
 	}
+	if m.IlocFirst {
+		parts[3], parts[4] = parts[4], parts[3]
+	}
 	if len(m.Refs) > 0 {
 		parts = append(parts, m.iref())
 	}
@@ -168,7 +174,11 @@ func (m *File) meta(base uint32) []byte {
 func (m *File) iinf() []byte {
 	var list []byte
 	for _, it := range m.Items {
-		infe := append(FullBox(2, 0), u16(uint16(it.ID))...)
+		flags := uint32(0)
+		if it.Hidden {
+			flags = 1
+		}
+		infe := append(FullBox(2, flags), u16(uint16(it.ID))...)
 		infe = append(infe, u16(0)...)
 		infe = append(infe, it.Typ...)
 		infe = append(infe, 0)

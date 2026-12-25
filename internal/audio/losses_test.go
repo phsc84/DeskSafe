@@ -3,6 +3,7 @@ package audio
 import (
 	"testing"
 
+	"github.com/phsc84/desksafe/internal/audiotag"
 	at "github.com/phsc84/desksafe/internal/audiotag/audiotest"
 )
 
@@ -27,5 +28,24 @@ func TestCleanSaysWhatIsLost(t *testing.T) {
 	o.RemovePictures = true
 	if c := Clean(f, o); has(c.Changes, "another picture") {
 		t.Errorf("a conflict of pictures that are removed: %q", c.Changes)
+	}
+}
+
+// TestCleanNamesConflictOfRenamedField: the values that tags don't agree on are named, too, when the field gets
+// its standard name (CL-3, SF-35).
+func TestCleanNamesConflictOfRenamedField(t *testing.T) {
+	src := at.FLAC(at.FLACAudio(50), at.Block{Type: audiotag.BlockVorbis, Data: at.Vorbis("v", "ALBUMARTIST=One")})
+	f := parse(t, append(src, at.APE("ALBUMARTIST=Two", "Title=")...))
+	if c := Clean(f, DefaultCleanOptions(DefaultTagOptions)); !has(c.Changes, `conflict: ALBUMARTIST "One" (Vorbis) vs "Two" (APE)`) {
+		t.Errorf("%q", c.Changes)
+	}
+	o := DefaultCleanOptions(DefaultTagOptions)
+	o.StandardNames = false
+	if c := Clean(f, o); !has(c.Changes, `vs "Two" (APE)`) {
+		t.Errorf("names kept: %q", c.Changes)
+	}
+	o.RemoveFields = []string{"albumartist"}
+	if c := Clean(f, o); has(c.Changes, "conflict") {
+		t.Errorf("a conflict of a field that goes: %q", c.Changes)
 	}
 }

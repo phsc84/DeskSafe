@@ -14,6 +14,8 @@ type Meta struct {
 	ICC  []byte
 	Exif Exif   // TIFF structure, without "Exif\0\0"
 	XMP  []byte // the XMP packet
+
+	Resolution Resolution // but what EXIF says
 }
 
 var (
@@ -35,6 +37,8 @@ func jpegMeta(b []byte) Meta {
 			break
 		}
 		switch {
+		case marker == 0xE0 && m.Resolution == (Resolution{}):
+			m.Resolution = jfifResolution(seg)
 		case marker == 0xE1 && bytes.HasPrefix(seg, exifHeader) && m.Exif == nil:
 			m.Exif = Exif(bytes.Clone(seg[len(exifHeader):]))
 		case marker == 0xE1 && bytes.HasPrefix(seg, xmpHeader) && m.XMP == nil:
@@ -74,20 +78,25 @@ func jpegSegment(b []byte, pos int) (marker byte, data []byte, next int) {
 	return 0, nil, 0
 }
 
-// pngChunks calls f for each chunk of a PNG before IEND, up to the first damaged one.
-func pngChunks(b []byte, f func(typ string, data []byte)) {
+// pngChunks calls f for each chunk of a PNG before IEND, up to the first damaged one. It returns where the
+// picture ends, 0 if it is damaged.
+func pngChunks(b []byte, f func(typ string, data []byte)) (end int) {
 	if len(b) < 8 || string(b[:8]) != "\x89PNG\r\n\x1a\n" {
-		return
+		return 0
 	}
 	for pos := 8; pos+12 <= len(b); {
 		n := int(binary.BigEndian.Uint32(b[pos:]))
 		typ := string(b[pos+4 : pos+8])
-		if n < 0 || pos+12+n > len(b) || typ == "IEND" {
-			return
+		if n < 0 || pos+12+n > len(b) {
+			return 0
+		}
+		if typ == "IEND" {
+			return pos + 12 + n
 		}
 		f(typ, b[pos+8:pos+8+n])
 		pos += 12 + n
 	}
+	return 0
 }
 
 const pngXMP = "XML:com.adobe.xmp"
@@ -105,6 +114,8 @@ func pngMeta(b []byte) Meta {
 			}
 		case "eXIf":
 			m.Exif = Exif(bytes.Clone(data))
+		case "pHYs":
+			m.Resolution = pngResolution(data)
 		case "iTXt":
 			if xmp, ok := bytes.CutPrefix(data, []byte(pngXMP+"\x00")); ok {
 				m.XMP = pngText(xmp)
@@ -151,16 +162,7 @@ func inflate(b []byte) ([]byte, bool) {
 // webpMeta reads the ICCP, EXIF and XMP chunks of an extended WebP.
 func webpMeta(b []byte) Meta {
 	var m Meta
-	if len(b) < 12 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WEBP" {
-		return m
-	}
-	for pos := 12; pos+8 <= len(b); {
-		typ := string(b[pos : pos+4])
-		n := int(binary.LittleEndian.Uint32(b[pos+4:]))
-		if n < 0 || pos+8+n > len(b) {
-			break
-		}
-		data := b[pos+8 : pos+8+n]
+	webpChunks(b, func(typ string, data []byte) {
 		switch typ {
 		case "ICCP":
 			m.ICC = bytes.Clone(data)
@@ -170,9 +172,26 @@ func webpMeta(b []byte) Meta {
 		case "XMP ":
 			m.XMP = bytes.Clone(data)
 		}
+	})
+	return m
+}
+
+// webpChunks calls f for each chunk of a WebP, up to the first damaged one, and returns where that begins. The
+// size in the header isn't looked at: metadata behind it is there all the same.
+func webpChunks(b []byte, f func(typ string, data []byte)) (end int) {
+	if len(b) < 12 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WEBP" {
+		return 0
+	}
+	pos := 12
+	for pos+8 <= len(b) {
+		n := int(binary.LittleEndian.Uint32(b[pos+4:]))
+		if pos+8+n > len(b) {
+			break
+		}
+		f(string(b[pos:pos+4]), b[pos+8:pos+8+n])
 		pos += 8 + n + n&1
 	}
-	return m
+	return min(pos, len(b))
 }
 
 // --- writing ---------------------------------------------------------------
@@ -202,6 +221,9 @@ func jpegWithMeta(enc []byte, m Meta) (out []byte, dropped []string) {
 		for _, p := range parts {
 			out = append(out, p...)
 		}
+	}
+	if m.Resolution.usable() { // comes first
+		seg(0xE0, jfifSegment(m.Resolution))
 	}
 	if len(m.Exif) > 0 {
 		if len(exifHeader)+len(m.Exif) <= maxSegment {
@@ -252,6 +274,9 @@ func pngWithMeta(enc []byte, m Meta) []byte {
 		zw.Write(m.ICC) //nolint:errcheck // writes to memory
 		zw.Close()
 		chunk("iCCP", append([]byte("ICC Profile\x00\x00"), z.Bytes()...))
+	}
+	if m.Resolution.usable() {
+		chunk("pHYs", pngResolutionChunk(m.Resolution))
 	}
 	if len(m.Exif) > 0 {
 		chunk("eXIf", m.Exif)

@@ -294,14 +294,15 @@ func (p *batchPage) info(usable []*entry) string {
 	if len(p.files) == 0 {
 		return ""
 	}
-	total, signed := int64(0), 0
+	total := int64(0)
+	var l losses
 	for _, e := range usable {
 		total += e.file().Size
-		if e.pdf != nil && e.pdf.Signed {
-			signed++
+		if e.pdf != nil {
+			l.add(e.pdf)
 		}
 	}
-	return join(" · ", plural(len(usable), p.unit), size(total), unreadable(len(p.files)-len(usable)), signedNote(signed))
+	return join(" · ", plural(len(usable), p.unit), size(total), unreadable(len(p.files)-len(usable)), l.note())
 }
 
 func unreadable(n int) string { return when(n > 0, count(n)+" can't be read") }

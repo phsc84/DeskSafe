@@ -228,3 +228,24 @@ func TestRecompressTwoMarkers(t *testing.T) {
 		}
 	}
 }
+
+// TestSharedResources: a drawing without a list of what it uses takes it from the page (SF-84).
+func TestSharedResources(t *testing.T) {
+	in := documentWith(t, map[int]string{21: "<</Type/XObject/Subtype/Form/BBox[0 0 9 9]/Length 26>>stream\nBT/F9 12 Tf(PICTURE)Tj ET  \nendstream",
+		3: "<</Type/Page/Parent 2 0 R/Contents 11 0 R/Resources<</Font<</F1 6 0 R/F9 6 0 R>>/XObject<</X1 21 0 R/X12 24 0 R>>>>>>"})
+	out := filepath.Join(t.TempDir(), "out.pdf")
+	if _, err := Compress(t.Context(), in, out, Lossless, nil); err != nil {
+		t.Fatal(err)
+	}
+	pc, _, err := Read(t.Context(), out, plainConf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _, _, err := pc.PageDict(t.Context(), 1, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fonts := must(pc.DereferenceDict(must(pc.DereferenceDict(d["Resources"]))["Font"])); fonts["F9"] == nil {
+		t.Errorf("the font of the drawing is gone: %v", fonts)
+	}
+}

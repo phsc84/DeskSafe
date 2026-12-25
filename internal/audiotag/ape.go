@@ -35,14 +35,16 @@ func readAPEEndingAt(rd *reader, start, end int64) (*Tag, error) {
 	if size < 32 || size > maxAPE {
 		return nil, damaged("APE tag size")
 	}
+	if size > end-start {
+		return nil, damaged("APE tag is longer than the file")
+	}
 	total := size
-	if ver == 2000 && flags&apeHasHeader != 0 {
+	// Not every footer that says there is a header has one, nor the other way round. What is there counts: else
+	// the end of the audio would go with the tag, or the header would stay in it (SF-33).
+	if ver == 2000 && total+32 <= end-start && isAPEHeader(rd.peek(end-total-32, 32)) {
 		total += 32
 	}
 	pos := end - total
-	if pos < start {
-		return nil, damaged("APE tag is longer than the file")
-	}
 	items, err := rd.read(end-size, size-32)
 	if err != nil {
 		return nil, err
@@ -52,6 +54,10 @@ func readAPEEndingAt(rd *reader, start, end int64) (*Tag, error) {
 		return nil, err
 	}
 	return t, nil
+}
+
+func isAPEHeader(b []byte) bool {
+	return len(b) == 32 && string(b[:8]) == "APETAGEX" && binary.LittleEndian.Uint32(b[20:])&apeIsHeader != 0
 }
 
 // apeItem is one item of a parsed tag, for a write that copies what didn't

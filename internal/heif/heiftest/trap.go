@@ -1,7 +1,7 @@
 package heiftest
 
 // TrapModule returns a tiny WebAssembly module that stands in for libde265:
-// it speaks the shim's ABI version 2 and allocates, but ds_decode executes
+// it speaks the shim's ABI version 3 and allocates, but ds_decode executes
 // `unreachable`, which is how a crash inside the C code shows up in wazero.
 // Tests use it to check that a trap ends as an error for that picture,
 // never as a crash of the exe (SPEC-thirdparty TP-8, SPEC-images section 9).
@@ -49,7 +49,7 @@ func TrapModule() []byte {
 		export("ds_decode", exportFunc, 3),
 	))...)
 	m = append(m, section(10, vec( // code
-		body(opI32Const, 2, opEnd),          // ds_abi_version: 2
+		body(opI32Const, 3, opEnd),          // ds_abi_version: 3
 		body(opI32Const, 0x80, 0x08, opEnd), // ds_alloc: 1024
 		body(opEnd),                         // ds_free
 		body(opUnreachab, opEnd),            // ds_decode: trap

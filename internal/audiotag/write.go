@@ -156,8 +156,8 @@ func (f *File) merged(which func(*Tag) bool) (*Metadata, []Conflict) {
 		for _, fl := range m.Fields {
 			up := upperASCII(fl.Name)
 			have := out.Get(fl.Name)
-			if have == nil {
-				out.Fields = append(out.Fields, Field{Name: fl.Name, Values: slices.Clone(fl.Values)})
+			if isEmpty(have) && (have == nil || !isEmpty(fl.Values)) { // an empty field says nothing (SF-35)
+				out.Set(fl.Name, fl.Values...)
 				from[up] = t.Label()
 				continue
 			}
@@ -175,6 +175,11 @@ func (f *File) merged(which func(*Tag) bool) (*Metadata, []Conflict) {
 		out.Items = append(out.Items, m.Items...)
 	}
 	return out, conflicts
+}
+
+// isEmpty reports whether values has no text.
+func isEmpty(values []string) bool {
+	return !slices.ContainsFunc(values, func(v string) bool { return strings.TrimSpace(v) != "" })
 }
 
 // mergePictures adds the pictures of t whose type no tag before it had; from

@@ -4,9 +4,7 @@ package pdf
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/filter"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
@@ -19,11 +17,13 @@ func init() { model.ConfigPath = "disable" }
 // written to the user profile, where pdfcpu would otherwise make a folder, and nothing goes online for what
 // a PDF links to (SPEC-gui SEC-1). It optimizes losslessly on read and before writing (dedupes resources, drops
 // unused objects) and packs objects into compressed object streams: Compress always wants that, Merge only
-// when asked.
+// when asked. What a page lists stays, though its own content may not name it: a drawing without a list of its own
+// uses that of the page (SF-84).
 func Config() *model.Configuration {
 	conf := model.NewStatelessConfiguration()
 	conf.ValidationMode = model.ValidationRelaxed // real-world PDFs are messy
 	conf.Offline = true
+	conf.OptimizeResourceDicts = false
 	return conf
 }
 
@@ -36,7 +36,6 @@ func plainConf() *model.Configuration {
 	conf := Config()
 	conf.Optimize = false
 	conf.OptimizeBeforeWriting = false
-	conf.OptimizeResourceDicts = false
 	conf.OptimizeDuplicateContentStreams = false
 	conf.WriteObjectStream = false
 	conf.WriteXRefStream = false
@@ -77,17 +76,4 @@ func pageSizes(ctx context.Context, pc *model.Context) ([]Size, error) {
 		}
 	}
 	return sizes, nil
-}
-
-// Merge concatenates inputs (in the given order) into out. With optimize,
-// the result is also optimized losslessly, as Compress does at Lossless.
-func Merge(ctx context.Context, inputs []string, out string, optimize bool) error {
-	if len(inputs) < 2 {
-		return fmt.Errorf("merge needs at least two input files")
-	}
-	conf := plainConf()
-	if optimize {
-		conf = Config()
-	}
-	return api.MergeCreateFile(ctx, inputs, out, false, conf)
 }

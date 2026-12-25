@@ -102,9 +102,11 @@ func TestKeepsVersion(t *testing.T) {
 			t.Errorf("v2.%d becomes v2.%d", v, p.ID3v2Version)
 		}
 	}
-	v22 := parse(t, append(at.ID3Tag(2, 0, 0, at.ID3v22Frame("TT2", at.Text(0, "x"))), at.MP3Audio(5)...))
-	if p := keepPlan(v22, tags, func(*audiotag.Metadata) {}); p.ID3v2Version != 3 {
-		t.Errorf("v2.2 becomes v2.%d, not the chosen version", p.ID3v2Version)
+	tags.ID3v2Version = 4 // lacks the frames of v2.2 for volume and time, and nothing would say so (SF-45)
+	v22 := parse(t, append(at.ID3Tag(2, 0, 0, at.ID3v22Frame("TT2", at.Text(0, "x")), at.ID3v22Frame("TIM", at.Text(0, "1230"))), at.MP3Audio(5)...))
+	p := keepPlan(v22, tags, func(*audiotag.Metadata) {})
+	if l := p.Losses(audiotag.MP3); p.ID3v2Version != 3 || len(l) > 0 {
+		t.Errorf("v2.2 becomes v2.%d and loses %v", p.ID3v2Version, l)
 	}
 }
 

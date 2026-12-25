@@ -102,7 +102,7 @@ type (
 				Note string `json:"note"`
 			} `json:"metadata"`
 			Content json.RawMessage `json:"content"`
-			Extra   []rawExtra      `json:"extraFields"`
+			Extra   json.RawMessage `json:"extraFields"`
 		} `json:"data"`
 	}
 	rawExtra struct {
@@ -217,7 +217,9 @@ func (e *Export) item(r *rawItem) Item {
 	s := &shown{e: e, it: &it}
 	s.add("", "Alias address", Text, r.Alias)
 	s.content(r.Data.Type, r.Data.Content)
-	s.extra("", r.Data.Extra)
+	if !s.fields("extraFields", r.Data.Extra) {
+		s.add("", "Extra fields", Secret, text(r.Data.Extra))
+	}
 	s.add("", "Note", Secret, r.Data.Metadata.Note) // PC-2
 
 	it.Subtitle = subtitle(it.Fields)
@@ -274,12 +276,10 @@ func (s *shown) content(typ string, raw json.RawMessage) {
 		s.add("", k.name, k.kind, v)
 	}
 	if typ == "login" {
-		s.add("", "Websites", Text, strings.Join(urls(content), "\n"))
-		s.add("", "Passkey", Text, passkeys(content["passkeys"]))
-		for _, k := range []string{"urls", "autofillUrls", "passkeys"} {
-			v := bytes.TrimSpace(content[k])
-			done[k] = len(v) == 0 || v[0] == '[' // otherwise a form this version doesn't know
-		}
+		s.add("", "Websites", Text, strings.Join(urls(content, done), "\n"))
+		keys, all := passkeys(content["passkeys"])
+		s.add("", "Passkey", Text, strings.Join(keys, "\n"))
+		done["passkeys"] = all
 	}
 	for _, k := range keys {
 		if !done[k] && !s.fields(k, content[k]) {
@@ -327,7 +327,9 @@ func extraValue(x rawExtra) (kind, value string) {
 		if v, there := x.Data[k.key]; there {
 			value = text(v)
 			if x.Type == "timestamp" {
-				value, _, _ = strings.Cut(value, "T")
+				if day, clock, ok := strings.Cut(value, "T"); ok && strings.HasPrefix(clock, "00:00") { // a date
+					value = day
+				}
 			}
 			return k.kind, value
 		}
@@ -339,35 +341,53 @@ func extraValue(x rawExtra) (kind, value string) {
 	return Secret, string(b)
 }
 
-// urls are the login's addresses, each once. New exports have them twice.
-func urls(content map[string]json.RawMessage) []string {
-	var plain []string
-	var modes []struct{ URL string }
-	json.Unmarshal(content["urls"], &plain)         //nolint:errcheck // none
-	json.Unmarshal(content["autofillUrls"], &modes) //nolint:errcheck // none
-	for _, m := range modes {
-		plain = append(plain, m.URL)
-	}
+// urls are the login's addresses, each once. New exports have them twice. It notes in done which of the two
+// lists has the form that this version knows; the other is shown as it is (PC-1).
+func urls(content map[string]json.RawMessage, done map[string]bool) []string {
 	var out []string
-	for _, u := range plain {
+	add := func(u string) {
 		if u != "" && !slices.Contains(out, u) {
 			out = append(out, u)
 		}
 	}
+	var plain []string
+	done["urls"] = readList(content["urls"], &plain)
+	for _, u := range plain {
+		add(u)
+	}
+	var modes []struct{ URL *string }
+	done["autofillUrls"] = readList(content["autofillUrls"], &modes)
+	for _, m := range modes {
+		if m.URL == nil {
+			done["autofillUrls"] = false
+			continue
+		}
+		add(*m.URL)
+	}
 	return out
 }
 
+// readList reads a list that may be missing. It returns false for something else.
+func readList(raw json.RawMessage, to any) bool {
+	return len(raw) == 0 || json.Unmarshal(raw, to) == nil
+}
+
 // passkeys says for which sites there is one; they can't be used here (PC-3).
-func passkeys(raw json.RawMessage) string {
+// known is false when one of them has a form that this version doesn't know.
+func passkeys(raw json.RawMessage) (out []string, known bool) {
 	var ks []struct{ Domain, RpID, UserName string }
-	if json.Unmarshal(raw, &ks) != nil {
-		return ""
+	if !readList(raw, &ks) {
+		return nil, false
 	}
-	var out []string
+	known = true
 	for _, k := range ks {
 		site := k.Domain
 		if site == "" {
 			site = k.RpID
+		}
+		if site == "" {
+			known = false
+			continue
 		}
 		line := "Stored for " + site
 		if k.UserName != "" {
@@ -375,7 +395,7 @@ func passkeys(raw json.RawMessage) string {
 		}
 		out = append(out, line)
 	}
-	return strings.Join(out, "\n")
+	return out, known
 }
 
 // object reads a JSON object and returns its keys in order.

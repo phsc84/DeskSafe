@@ -8,7 +8,6 @@ import (
 	"image/jpeg"
 	"runtime"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 
@@ -65,17 +64,10 @@ type CompressStats struct {
 // the number of pictures done and to do.
 func Compress(ctx context.Context, in, out string, level Level, progress func(done, total int)) (CompressStats, error) {
 	var st CompressStats
-	conf := Config()
-
-	pc, err := api.ReadContextFile(ctx, in)
+	pc, _, err := Read(ctx, in, Config)
 	if err != nil {
 		return st, err
 	}
-	pc.Configuration = conf
-	if err := api.ValidateContext(ctx, pc); err != nil {
-		return st, err
-	}
-
 	if q, maxDim := level.params(); q > 0 {
 		st = recompressJPEGs(ctx, pc, q, maxDim, progress)
 		if err := ctx.Err(); err != nil {
@@ -83,10 +75,10 @@ func Compress(ctx context.Context, in, out string, level Level, progress func(do
 		}
 	}
 
-	if err := api.OptimizeContext(ctx, pc); err != nil {
+	if err := optimizeContext(ctx, pc); err != nil {
 		return st, err
 	}
-	return st, api.WriteContextFile(ctx, pc, out)
+	return st, writeSame(ctx, pc, out)
 }
 
 // recompressJPEGs re-encodes every eligible DCT image in parallel and keeps

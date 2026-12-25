@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/ghostscript"
+	"github.com/phsc84/desksafe/internal/pdf"
 	"github.com/phsc84/desksafe/internal/wasmrt"
 )
 
@@ -51,16 +52,27 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(work)
-	if err := os.WriteFile(filepath.Join(work, "PDFA_def.ps"), pdfaDef, 0o600); err != nil {
+	before, err := read(ctx, in) // nil if it is broken; Ghostscript repairs many files
+	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err := os.WriteFile(filepath.Join(work, "PDFA_def.ps"), definition(before), 0o600); err != nil {
+		return nil, err
+	}
+	source, letters, err := prepared(ctx, in, work, before)
+	if err != nil {
 		return nil, err
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
+	told := &said{}
 	err = ghostscript.Run(ctx, ghostscript.Job{
+		Said: told,
 		Args: []string{
 			"-sDEVICE=pdfwrite", "-dPDFA=2", "-dPDFACompatibilityPolicy=1",
 			"-sColorConversionStrategy=RGB",
+			"-dAutoRotatePages=/None", // else it turns pages until most of their text is upright (SF-77)
 			// veraPDF rejects pdfwrite's object and xref streams under
 			// PDF/A-2 rule 6.1.7.1-1; without them the output passes.
 			"-dWriteObjStms=false", "-dWriteXRefStm=false",
@@ -68,7 +80,7 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 			"/work/PDFA_def.ps", "/work/in.pdf",
 		},
 		Dir:      work,
-		ReadOnly: map[string]string{"in.pdf": in}, // read in place, never changed (PA-11)
+		ReadOnly: map[string]string{"in.pdf": source},
 	})
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
@@ -77,10 +89,48 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 		return nil, conversionError(err)
 	}
 
-	if err := deliver(filepath.Join(work, "out.pdf"), out); err != nil {
+	result := filepath.Join(work, "out.pdf")
+	if err := pdf.Restore(ctx, result, letters); err != nil {
+		return nil, fmt.Errorf("the letters can't be kept: %w", err)
+	}
+	if err := deliver(result, out); err != nil {
 		return nil, err
 	}
-	return check(ctx, in, out)
+	r, err := check(ctx, before, out)
+	if err == nil && told.incomplete() {
+		r.Failed = append(r.Failed, "the PDF has errors, so something may be missing")
+	}
+	return r, err
+}
+
+// prepared returns the file that Ghostscript reads: a copy in work if it would show in itself something else than
+// other programs, or forget its letters (PA-12, PA-14), else in itself, which is read in place and never changed (PA-11).
+func prepared(ctx context.Context, in, work string, before *facts) (source string, letters pdf.Letters, err error) {
+	if before == nil || !before.layers && !before.form && before.looks.Lost == 0 && before.looks.Mute == 0 {
+		return in, nil, nil
+	}
+	plain := filepath.Join(work, "plain.pdf")
+	written, letters, err := pdf.Plain(ctx, in, plain)
+	if err != nil { // without it, what is hidden could be seen (SF-73), and fields be wrong or missing (SF-74, SF-78)
+		return "", nil, fmt.Errorf("the hidden layers, the form or the letters can't be kept: %w", err)
+	}
+	if !written {
+		return in, nil, nil
+	}
+	return plain, letters, nil
+}
+
+// definition is the definition file for a document. Without its date, the output would say that the document was
+// created today (SF-60).
+func definition(f *facts) []byte {
+	first := withoutLoss
+	if f != nil && !f.lossless {
+		first = goodJPEG
+	}
+	if f != nil && f.created != "" {
+		first += "[ /CreationDate (" + f.created + ") /DOCINFO pdfmark\n"
+	}
+	return append([]byte(first), pdfaDef...)
 }
 
 // conversionError is "Conversion failed (Ghostscript error)" plus
@@ -106,8 +156,8 @@ func lastLine(s string) string {
 	return s
 }
 
-// check runs the basic checks of CK-1 on the output.
-func check(ctx context.Context, in, out string) (*Result, error) {
+// check runs the basic checks of CK-1 on the output of the document before.
+func check(ctx context.Context, before *facts, out string) (*Result, error) {
 	o, err := read(ctx, out)
 	if err != nil {
 		return nil, fmt.Errorf("the converted file can't be read: %w", err)
@@ -125,9 +175,10 @@ func check(ctx context.Context, in, out string) (*Result, error) {
 	fail(!o.javaScript, "no scripts")
 	fail(!o.attachments, "no attachments")
 	fail(!o.objectStreams, "no object streams")
-	if i, err := read(ctx, in); err == nil { // a broken input has no page count to compare
-		fail(i.pages == o.pages, fmt.Sprintf("page count (%d → %d)", i.pages, o.pages))
+	if before != nil { // a broken input has no page count to compare
+		fail(before.pages == o.pages, fmt.Sprintf("page count (%d → %d)", before.pages, o.pages))
 	}
+	fail(o.looks.Unreadable == 0 || before != nil && before.looks.Unreadable > 0, "text that can be searched")
 	return r, nil
 }
 

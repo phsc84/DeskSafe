@@ -114,7 +114,8 @@ func HasGain(f *audiotag.File) bool {
 // ID3v2 version; the Tag options decide only what a file
 // doesn't have yet (the ID3v2 version of an MP3 without ID3v2, an APEv2 or
 // ID3v1 tag to add) and the padding (AU-8). Converting tags is the job of
-// Clean up tags.
+// Clean up tags. v2.2, which nothing writes any more, becomes v2.3: v2.4 lacks
+// some of its frames, and this page names no losses (SF-45).
 func keepPlan(f *audiotag.File, t TagOptions, change func(*audiotag.Metadata)) audiotag.Plan {
 	p := f.PlanKeeping(change)
 	p.Padding = t.Padding
@@ -123,8 +124,8 @@ func keepPlan(f *audiotag.File, t TagOptions, change func(*audiotag.Metadata)) a
 	}
 	p.ID3v2Version = t.ID3v2Version
 	for _, tag := range f.Tags {
-		if tag.Kind == audiotag.ID3v2 && (tag.Version == 3 || tag.Version == 4) {
-			p.ID3v2Version = tag.Version
+		if tag.Kind == audiotag.ID3v2 {
+			p.ID3v2Version = max(tag.Version, 3)
 			break
 		}
 	}

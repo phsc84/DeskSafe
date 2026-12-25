@@ -150,14 +150,15 @@ func TestLosses(t *testing.T) {
 			t.Errorf("%s: %q", name, got)
 		}
 	}
-	if gifFrames(one[:12]) != 0 || gifFrames(one[:len(one)-20]) > 1 {
+	count := func(b []byte) int { n, _, _ := gifContent(b); return n }
+	if count(one[:12]) != 0 || count(one[:len(one)-20]) > 1 {
 		t.Error("frames of a GIF that ends early")
 	}
 	// A descriptor without any width isn't a picture.
 	b := slices.Clone(two)
 	at := bytes.Index(b, []byte{0x2C, 0, 0, 0, 0, 4, 0, 4, 0})
 	b[at+5] = 0
-	if gifFrames(b) != 0 {
+	if count(b) != 0 {
 		t.Error("a frame without width counts")
 	}
 }

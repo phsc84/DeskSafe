@@ -67,6 +67,15 @@ type Image struct {
 	NCLX          *Colour // colr nclx, if present
 	Exif          []byte  // TIFF structure ("II*\0" or "MM\0*"), without the "Exif\0\0" prefix
 	XMP           []byte
+	// Others is how many more pictures the file has to show, as the one for the other eye in a spatial photo.
+	Others int
+	// Unreadable: EXIF or XMP is there that couldn't be read.
+	Unreadable bool
+	// Extra is how many bytes of parts DeskSafe doesn't know the file has beside the picture, Items how many
+	// of such items within its description.
+	Extra, Items int
+	// Damaged is set by Decode: a part of the picture is wrong or missing.
+	Damaged bool
 	// Thumb is the file's own small version of the image (an item with a
 	// thmb reference to it), if there is one DeskSafe can decode. It has no
 	// metadata. Only previews use it (SPEC-preview PI-3).
@@ -144,6 +153,8 @@ func Parse(data []byte) (*Image, error) {
 		return nil, err
 	}
 	im.Thumb = f.thumbnail(im)
+	im.Others = f.others()
+	im.Extra, im.Items = extra(top), f.unknownItems()
 	return im, nil
 }
 
@@ -269,8 +280,8 @@ func (f *file) image(p *item) (*Image, error) {
 				}
 			}
 		}
-		if im.ICC != nil || im.NCLX != nil {
-			break
+		if im.NCLX != nil {
+			break // else a part may name the numbers that a profile doesn't have (SF-87)
 		}
 	}
 
@@ -363,46 +374,6 @@ func (im *Image) readColr(b box) error {
 		}
 	}
 	return r.err
-}
-
-// metadata finds the Exif and XMP items describing the primary image
-// (IM-7). Errors in metadata don't stop decoding: the item is skipped.
-func (f *file) metadata(primary uint32, im *Image) {
-	describes := func(id uint32) bool {
-		tos, ok := f.refs["cdsc"][id]
-		if !ok {
-			return true // no reference: assume it's the primary's
-		}
-		for _, to := range tos {
-			if to == primary {
-				return true
-			}
-		}
-		return false
-	}
-	for _, id := range f.order {
-		it := f.items[id]
-		switch {
-		case it.typ == "Exif" && im.Exif == nil && describes(id):
-			data, err := f.itemData(it)
-			if err != nil || len(data) < 4 {
-				continue
-			}
-			off := uint64(be32(data)) + 4
-			if off+8 > uint64(len(data)) {
-				continue
-			}
-			tiff := data[off:]
-			if !bytes.HasPrefix(tiff, []byte("II*\x00")) && !bytes.HasPrefix(tiff, []byte("MM\x00*")) {
-				continue
-			}
-			im.Exif = bytes.Clone(tiff)
-		case it.typ == "mime" && it.contentType == "application/rdf+xml" && im.XMP == nil && describes(id):
-			if data, err := f.itemData(it); err == nil {
-				im.XMP = bytes.Clone(data)
-			}
-		}
-	}
 }
 
 // makeTile turns an hvcC box and length-prefixed NAL units into the shim's

@@ -116,12 +116,11 @@ func (p *audioPage) undo() {
 					paths[strings.ToLower(r.Path)] = true
 				}
 			}
-			text := plural(good, "file") + " put back as they were."
-			if good == 1 {
-				text = "1 file put back as it was."
-			}
+			text := undoneText(good, cancelled(err), p.canUndo())
 			switch {
-			case err != nil && !cancelled(err):
+			case cancelled(err):
+				p.error(text, lines(bad))
+			case err != nil:
 				p.fail("Undo failed.", err)
 			case len(bad) > 0:
 				p.error(text+" · "+count(len(bad))+" failed", lines(bad))
@@ -138,6 +137,15 @@ func (p *audioPage) undo() {
 			p.listed()
 			p.a.changed(&p.common, paths)
 		}})
+}
+
+// undoneText says how many files Undo put back, and after a cancel that there are more.
+func undoneText(n int, cancelled, more bool) string {
+	text := plural(n, "file") + " put back as they were."
+	if n == 1 {
+		text = "1 file put back as it was."
+	}
+	return when(cancelled, "Cancelled. ") + text + when(cancelled && more, " Undo puts back the others.")
 }
 
 // changes says what the preview or run found in the first selected file (CL-6, RG-10).

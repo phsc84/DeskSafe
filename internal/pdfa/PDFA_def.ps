@@ -1,8 +1,8 @@
 %!
 % PDF/A definition file used by DeskSafe (docs/SPEC-pdfa.md PA-4).
 % Taken from Ghostscript 10.08.1, lib/PDFA_def.ps (AGPL-3.0, see
-% third_party/ghostscript/LICENSE); the only change: the ICC profile
-% comes from the resources built into ghostscript.wasm.
+% third_party/ghostscript/LICENSE); the only changes: an empty title in place of the sample one,
+% and the ICC profile comes from the resources built into ghostscript.wasm.
 %
 % This is a sample prefix file for creating a PDF/A document.
 % Users should modify entries marked with "Customize".
@@ -10,8 +10,7 @@
 % in the current directory unless the user modifies the corresponding line below.
 
 % Define entries in the document Info dictionary :
-[ /Title (Title)       % Customise
-  /DOCINFO pdfmark
+[ /Title () /DOCINFO pdfmark % the document has its own, or none; without this one Ghostscript writes "Untitled"
 
 % Define an ICC profile :
 /ICCProfile (%rom%iccprofiles/srgb.icc) % Customise
