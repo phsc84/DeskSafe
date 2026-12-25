@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Living, last updated 2026-12-24 |
+| Status | Living, last updated 2026-12-25 |
 | Covers | Everything that needs real files or a person, in one go; the rest is covered by automated tests |
 
 ## What is new since your last test
