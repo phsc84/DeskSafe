@@ -35,10 +35,12 @@ func TestReadTable(t *testing.T) {
 		"dictionary":    {"/CIDSystemInfo << /Ordering (UCS) >> def beginbfchar <41><0042> endbfchar", letterTable{"A": "\x00B"}},
 		"of others":     {"/Adobe-Japan1-UCS2 usecmap beginbfchar <41> <0042> endbfchar", nil},
 		"too many":      {"beginbfrange <000000> <FFFFFF> <0042> endbfrange", nil},
+		"again":         {"beginbfrange" + strings.Repeat("<0000><FFFF><0042>", 3) + "endbfrange", nil},
+		"a stray ]":     {"beginbfrange ] <41>] <41><41><0042> endbfrange", letterTable{"A": "\x00B"}},
 	} {
 		got, ok := tableOf(t, c.content)
 		if ok != (c.want != nil) || ok && !maps.Equal(got, c.want) {
-			t.Errorf("%s: %q, %v", name, got, ok)
+			t.Errorf("%s: %.200s, %v", name, fmt.Sprintf("%q", got), ok)
 		}
 	}
 }

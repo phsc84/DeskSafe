@@ -30,6 +30,7 @@ func readTable(sd *types.StreamDict) (t letterTable, ok bool) {
 	t = letterTable{}
 	var section string
 	var args []string // of the entry being read; hexadecimal strings start with "<"
+	codes := 0        // also those that come again
 	for _, w := range tableWords(sd.Content) {
 		switch w {
 		case "usecmap":
@@ -46,16 +47,18 @@ func readTable(sd *types.StreamDict) (t letterTable, ok bool) {
 		args = append(args, w)
 		switch {
 		case section == "beginbfchar" && len(args) == 2:
-			t.add(args[0], args[0], args[1:])
+			codes += t.add(args[0], args[0], args[1])
 		case section == "beginbfrange" && len(args) == 3 && w != "[":
-			t.add(args[0], args[1], args[2:])
+			codes += t.add(args[0], args[1], args[2])
 		case section == "beginbfrange" && w == "]":
-			t.addEach(args[0], args[3:len(args)-1])
+			if len(args) > 3 { // else it is damaged (SF-91)
+				codes += t.addEach(args[0], args[3:len(args)-1])
+			}
 		default:
 			continue
 		}
 		args = nil
-		if len(t) > maxCodes {
+		if codes > maxCodes {
 			return nil, false
 		}
 	}
@@ -110,39 +113,43 @@ func tableBytes(w string) (b []byte, ok bool) {
 	return b, err == nil
 }
 
-// add adds the codes from first to last. The first one stands for text, each further one for the next letter.
-func (t letterTable) add(first, last string, text []string) {
+// add adds the codes from first to last and returns how many, up to more than maxCodes. The first one stands for
+// text, each further one for the next letter.
+func (t letterTable) add(first, last, text string) (n int) {
 	from, ok1 := tableBytes(first)
 	to, ok2 := tableBytes(last)
-	b, ok3 := tableBytes(text[0])
+	b, ok3 := tableBytes(text)
 	if !ok1 || !ok2 || !ok3 || len(from) != len(to) || len(from) == 0 {
-		return
+		return 0
 	}
 	if len(b) == 1 {
 		b = []byte{0, b[0]}
 	}
-	for len(t) <= maxCodes {
+	for n <= maxCodes {
 		t[string(from)] = string(b)
+		n++
 		if bytes.Compare(from, to) >= 0 {
-			return
+			break
 		}
 		next(from)
 		next(b)
 	}
+	return n
 }
 
-// addEach adds the codes from first on, each with its own text.
-func (t letterTable) addEach(first string, texts []string) {
+// addEach adds the codes from first on, each with its own text, and returns how many.
+func (t letterTable) addEach(first string, texts []string) (n int) {
 	code, ok := tableBytes(first)
 	if !ok {
-		return
+		return 0
 	}
 	at := "<" + hex.EncodeToString(code)
 	for _, text := range texts {
-		t.add(at, at, []string{text})
+		n += t.add(at, at, text)
 		next(code)
 		at = "<" + hex.EncodeToString(code)
 	}
+	return n
 }
 
 // next adds 1 to a number.
