@@ -106,6 +106,16 @@ func TestPlainLayers(t *testing.T) {
 	}
 }
 
+// TestEmptyCondition: a condition with an empty list, which pdfcpu lets pass in a page's content, hides nothing (SF-89).
+func TestEmptyCondition(t *testing.T) {
+	for _, list := range []string{"[]", "[/And 28 0 R[]]"} {
+		out := filepath.Join(t.TempDir(), "plain.pdf")
+		if _, err := Plain(t.Context(), withLayers(t, "/OFF[27 0 R]", "", "<</Type/OCMD/VE"+list+">>"), out); err != nil {
+			t.Errorf("%s: %v", list, err)
+		}
+	}
+}
+
 // TestPlainContent: a part of a page's content that depends on a condition names a layer afterwards; what names one
 // already stays, and then there is no copy.
 func TestPlainContent(t *testing.T) {

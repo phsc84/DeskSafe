@@ -1,6 +1,7 @@
 package img
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"os"
@@ -48,5 +49,55 @@ func TestReversedBits(t *testing.T) {
 		if _, err := Load(t.Context(), path); errors.Is(err, errReversed) != tt.refused {
 			t.Errorf("%s: loaded, %v", name, err)
 		}
+	}
+}
+
+// TestTIFFProfile: the colours of a TIFF are only right with its profile (SF-86).
+func TestTIFFProfile(t *testing.T) {
+	profile := make([]byte, 200)
+	copy(profile[16:], "RGB ")
+	copy(profile[36:], "acsp")
+	with := func(tag uint16, size uint32) []byte {
+		b := bitTIFF(1, 1, append([]byte{0x0F, 0x81}, profile...))
+		le := binary.LittleEndian
+		at := int(le.Uint32(b[4:])) + 2 + 5*12 // in the place of FillOrder
+		es := bytes.Clone(b[at+12 : at+5*12])
+		copy(b[at:], es)
+		at += len(es)
+		le.PutUint32(b[at-4:], 2) // the profile isn't part of the picture
+		le.PutUint16(b[at:], tag)
+		le.PutUint16(b[at+2:], 7)
+		le.PutUint32(b[at+4:], size)
+		le.PutUint32(b[at+8:], 10)
+		return b
+	}
+	for name, c := range map[string]struct {
+		file []byte
+		kept bool
+	}{"a profile": {with(0x8773, 200), true}, "something else": {with(0x8774, 200), false}, "beyond the end": {with(0x8773, 1<<31), false}} {
+		path := filepath.Join(t.TempDir(), "a.tif")
+		if err := os.WriteFile(path, c.file, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		p, err := Load(t.Context(), path)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		for _, format := range []string{"png", "jpeg"} {
+			out, err := Process(p, Options{Tool: Convert, Format: format, Quality: 90})
+			if err != nil {
+				t.Fatal(name, err)
+			}
+			meta := pngMeta(out.Data)
+			if format == "jpeg" {
+				meta = jpegMeta(out.Data)
+			}
+			if kept := bytes.Equal(meta.ICC, profile); kept != c.kept {
+				t.Errorf("%s, %s: kept %v", name, format, kept)
+			}
+		}
+	}
+	if tiffProfile([]byte("II")) != nil {
+		t.Error("a profile in no TIFF")
 	}
 }

@@ -109,10 +109,14 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 // definition is the definition file for a document. Without its date, the output would say that the document was
 // created today (SF-60).
 func definition(f *facts) []byte {
-	if f == nil || f.created == "" {
-		return pdfaDef
+	first := withoutLoss
+	if f != nil && !f.lossless {
+		first = goodJPEG
 	}
-	return append([]byte("[ /CreationDate ("+f.created+") /DOCINFO pdfmark\n"), pdfaDef...)
+	if f != nil && f.created != "" {
+		first += "[ /CreationDate (" + f.created + ") /DOCINFO pdfmark\n"
+	}
+	return append([]byte(first), pdfaDef...)
 }
 
 // conversionError is "Conversion failed (Ghostscript error)" plus

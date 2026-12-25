@@ -66,6 +66,7 @@ type facts struct {
 	layers        bool
 	byUse         bool // layers only for the screen or for printing
 	looks         pdf.Looks
+	lossless      bool // it has a picture that isn't a JPEG
 }
 
 // aboutForm adds to a what happens to form fields.
@@ -243,6 +244,7 @@ func walk(o types.Object, f *facts, depth int) {
 	case types.Dict:
 		walkDict(v, f, depth)
 	case types.StreamDict:
+		f.lossless = f.lossless || lossless(v)
 		walkDict(v.Dict, f, depth)
 	case types.Array:
 		for _, x := range v {

@@ -333,6 +333,9 @@ func (l *layerSet) expression(o types.Object, depth int) (shown bool, err error)
 		r, ok := o.(types.IndirectRef)
 		return !ok || !l.off[int(r.ObjectNumber)], nil
 	}
+	if len(list) == 0 { // SF-89
+		return true, nil
+	}
 	op, _ := list[0].(types.Name)
 	for _, x := range list[1:] {
 		is, err := l.expression(x, depth+1)

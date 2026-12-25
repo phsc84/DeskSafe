@@ -15,7 +15,8 @@
     {"date": "2026-12-25", "what": "Eleventh review: output compared with the decoders and the PDF viewer of Windows; folderrun, img, pdf, rename and parts of core read (RF-48)", "serious": 5, "items": "SF-70, SF-71, SF-72, SF-73, SF-74"},
     {"date": "2026-12-25", "what": "Twelfth review: PDFs with rare features compared with the PDF viewer of Windows; audio, audiotag, core, fsutil, protonpass and recycle read (RF-49)", "serious": 2, "items": "SF-77, SF-78"},
     {"date": "2026-12-25", "what": "Thirteenth review: every sentence shown compared with the code, HEIC files compared with the decoder of Windows, what is behind PDF pages compared before and after; core, folderrun, img, pdf and rename read (RF-50)", "serious": 2, "items": "SF-79, SF-81"},
-    {"date": "2026-12-25", "what": "Fourteenth review: all critical packages read; 78 more PDFs with rare features compared with the PDF viewer of Windows after Archive, Compress and Edit pages (RF-51)", "serious": 3, "items": "SF-82, SF-83, SF-84"}
+    {"date": "2026-12-25", "what": "Fourteenth review: all critical packages read; 78 more PDFs with rare features compared with the PDF viewer of Windows after Archive, Compress and Edit pages (RF-51)", "serious": 3, "items": "SF-82, SF-83, SF-84"},
+    {"date": "2026-12-25", "what": "Fifteenth review: all critical packages read; 78 PDFs with rare features compared with the PDF viewer of Windows after Archive, Compress, Edit pages and Merge; pictures in 135 PDFs compared before and after Archive (RF-52)", "serious": 2, "items": "SF-86, SF-88"}
   ],
   "realUseSince": "",
   "defects": [],

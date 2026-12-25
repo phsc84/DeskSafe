@@ -45,7 +45,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
   - the boxes in `meta` in any order (SF-80); `iloc` versions 0 to 2, item data in the file or in `idat`; `infe` versions 2 and 3.
 
   Anything else (overlay `iovl`, crop `clap`, an essential property not listed above, alpha or other auxiliary images that are required for display, 4:2:2 or 4:4:4, codecs other than HEVC, more than 256 tiles) ends as a failed row: "HEIC variant not supported (iPhone photos only)". Damaged structures end as "Damaged or invalid HEIC file".
-- **IM-4b** Pixel conversion: YCbCr to RGB with the matrix and range from `nclx` if present, otherwise from the HEVC stream's VUI; if neither says it, BT.601 with the limited range, as H.265 (E.3.1) says (SF-81; until then the full range, which made such photos pale). Checked against Windows' own decoder with 33 public files of several phones and programs (2026-12-25): unedited iPhone photos differ by 0.5 to 0.7 per channel on average. Chroma upsampling bilinear, with chroma co-sited horizontally and centred vertically (HEVC's default for 4:2:0), in integer arithmetic. The defaults and rounding are confirmed by the reference comparison (HS-3). Against FFmpeg (swscale, bilinear) on the fork's test tiles: mean difference 1.3 per channel; single pixels at hard colour edges differ more, because the two upsample chroma differently.
+- **IM-4b** Pixel conversion: YCbCr to RGB with the matrix and range from `nclx` if present, otherwise from the HEVC stream's VUI; an `nclx` that only the tiles have counts too (SF-87); if neither says it, BT.601 with the limited range, as H.265 (E.3.1) says (SF-81; until then the full range, which made such photos pale). Checked against Windows' own decoder with 33 public files of several phones and programs (2026-12-25): unedited iPhone photos differ by 0.5 to 0.7 per channel on average. Chroma upsampling bilinear, with chroma co-sited horizontally and centred vertically (HEVC's default for 4:2:0), in integer arithmetic. The defaults and rounding are confirmed by the reference comparison (HS-3). Against FFmpeg (swscale, bilinear) on the fork's test tiles: mean difference 1.3 per channel; single pixels at hard colour edges differ more, because the two upsample chroma differently.
 - **IM-4c** The HEIF reader checks every offset and length against the file size before reading; it never reads outside the file, and invalid structures end as a failed row. It doesn't recurse: it only descends the fixed levels `meta`, `iprp`/`ipco` and `iinf`/`iref`, so nesting needs no limit of its own.
 - **IM-4d** `imir` axis 0 mirrors left-right, axis 1 top-bottom (ISO/IEC 23008-12); transforms apply in the order of the primary item's properties. To be confirmed with front-camera and edited photos (HS-2).
 
@@ -70,7 +70,8 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
   | HEIC | `Exif` and `mime` (XMP) items, located via `iinf`/`iloc`, read by `internal/heif`; ICC from `colr` |
   | WebP | `EXIF`, `XMP ` and `ICCP` chunks |
   | PNG | `eXIf`, `iTXt` (`XML:com.adobe.xmp`, also compressed) and `iCCP` chunks |
-  | GIF, BMP, TIFF | nothing is carried over in v1 |
+  | TIFF | the colour profile (tag 34675; SF-86), nothing else in v1 |
+  | GIF, BMP | nothing is carried over in v1 |
 
   | Output | Written as |
   |---|---|

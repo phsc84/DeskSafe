@@ -280,8 +280,8 @@ func (f *file) image(p *item) (*Image, error) {
 				}
 			}
 		}
-		if im.ICC != nil || im.NCLX != nil {
-			break
+		if im.NCLX != nil {
+			break // else a part may name the numbers that a profile doesn't have (SF-87)
 		}
 	}
 

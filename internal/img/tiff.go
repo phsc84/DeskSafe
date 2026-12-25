@@ -1,6 +1,9 @@
 package img
 
-import "errors"
+import (
+	"bytes"
+	"errors"
+)
 
 // errReversed is a TIFF whose bits are in the opposite order.
 var errReversed = errors.New("TIFF variant not supported (bits in reversed order)")
@@ -27,4 +30,20 @@ func tiffReversed(b []byte) bool {
 		return false
 	}
 	return value(tagFillOrder) == 2
+}
+
+// tiffProfile returns the colour profile of a TIFF. Without it, the picture of a scanner or of Photoshop would have
+// other colours in the new file (SF-86).
+func tiffProfile(b []byte) []byte {
+	t, err := parseTIFF(b)
+	if err != nil {
+		return nil
+	}
+	es, _, _ := t.ifd(t.ifd0())
+	e, ok := find(es, 0x8773)
+	off, _ := t.u32(e.at + 8)
+	if end := int64(off) + int64(e.count); ok && e.count > 4 && end <= int64(len(b)) {
+		return bytes.Clone(b[off:end])
+	}
+	return nil
 }

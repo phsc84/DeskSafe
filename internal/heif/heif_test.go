@@ -219,6 +219,24 @@ func TestMetadata(t *testing.T) {
 	}
 }
 
+// TestColourOfParts: the numbers for the colours count, too, when only the parts name them, and the picture a
+// profile (SF-87).
+func TestColourOfParts(t *testing.T) {
+	m := ht.Photo(readTile(t, "tile8"), 1, 1, 512, 512)
+	m.Items[0].Props = append(m.Items[0].Props, m.AddProp(ht.Box("colr", []byte("prof"), []byte("fake icc"))))
+	number := m.AddProp(ht.Nclx(1, 13, 1, true))
+	for _, it := range m.Items[1:] {
+		it.Props = append(it.Props, number)
+	}
+	im, err := Parse(m.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(im.ICC) != "fake icc" || im.NCLX == nil || !im.NCLX.FullRange {
+		t.Errorf("%q, %+v", im.ICC, im.NCLX)
+	}
+}
+
 func TestRefused(t *testing.T) {
 	tile := readTile(t, "tile8")
 	alpha := func() *ht.File {
