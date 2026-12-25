@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/pdfcpu/pdfcpu v0.16.4
-	github.com/phsc84/safekit v0.2.0
+	github.com/phsc84/safekit v0.3.0
 	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
