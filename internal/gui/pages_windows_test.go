@@ -11,10 +11,11 @@ import (
 
 	"github.com/phsc84/desksafe/internal/app"
 	at "github.com/phsc84/desksafe/internal/audiotag/audiotest"
-	"github.com/phsc84/desksafe/internal/gui/guitest"
 	"github.com/phsc84/desksafe/internal/gui/view"
-	"github.com/phsc84/desksafe/internal/gui/widget"
-	"github.com/phsc84/desksafe/internal/gui/win32"
+
+	"github.com/phsc84/safekit/guitest"
+	"github.com/phsc84/safekit/widget"
+	"github.com/phsc84/safekit/win32"
 )
 
 // pageTest is DeskSafe with its real pages in a window.

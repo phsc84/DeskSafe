@@ -12,8 +12,8 @@ github.com/mattn/go-runewidth v0.0.34 h1:/ycPEArDBhLjLY+ftw9LkAbJXvsBNDvDxKDDDHE
 github.com/mattn/go-runewidth v0.0.34/go.mod h1:3qAiGCV4Koz/yuveO58qUefmUTRm8r0IGEXZ9jeHp/8=
 github.com/pdfcpu/pdfcpu v0.16.4 h1:XW7q98xu3vNAimTSX93fIWnTDA2F0zz8mu88wiXoMjU=
 github.com/pdfcpu/pdfcpu v0.16.4/go.mod h1:zMjQF5nYZ6A0yaG2d4GAj1QrzM5U8BZYDFHpuRwPuxQ=
-github.com/phsc84/safekit v0.1.0 h1:5n4lvwT3cn3XLf25XryIhXcsLyGH6PucCSohabj2EZA=
-github.com/phsc84/safekit v0.1.0/go.mod h1:CSyTA9gsVLhAElb8ssGD92wXPnE4LLTNbxlF4MCi7Wk=
+github.com/phsc84/safekit v0.2.0 h1:7D/9YkqdbPIeHDujcLfsgExdybSeX7L49II7rMuOGM0=
+github.com/phsc84/safekit v0.2.0/go.mod h1:KwXg3G1cuxEHvsqqY0UVjGzSPFUimLsxDhe5SL/gm/w=
 github.com/tetratelabs/wazero v1.12.0 h1:DuWcpNu/FzgEXgGBDp8J1Spc+CWOvvtvVyjKlaZopYU=
 github.com/tetratelabs/wazero v1.12.0/go.mod h1:LvKtzl2RqO4gyF27BiXU+nKAjcV8f38U+kP/q2vgxh0=
 github.com/xdg-go/stringprep v1.0.5 h1:Rgri1XSzcg780jOCTQNt/SwPb1ALPZe68IUWLhZec4E=

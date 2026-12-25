@@ -4,10 +4,9 @@ import (
 	"runtime"
 	"sync"
 
+	"github.com/phsc84/safekit/widget"
+	"github.com/phsc84/safekit/win32"
 	"golang.org/x/sys/windows"
-
-	"github.com/phsc84/desksafe/internal/gui/widget"
-	"github.com/phsc84/desksafe/internal/gui/win32"
 )
 
 const (

@@ -3,7 +3,7 @@ package gui
 import (
 	"strings"
 
-	"github.com/phsc84/desksafe/internal/gui/win32"
+	"github.com/phsc84/safekit/win32"
 )
 
 // focused is the control with the focus, or the one that gets it back when the window is active again.

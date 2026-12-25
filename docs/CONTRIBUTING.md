@@ -37,4 +37,4 @@ The standing constraints are in [SPEC-refactoring.md](SPEC-refactoring.md) secti
 - **Nothing of a Proton Pass export** gets into a file, a log, an error text or the settings.
 - **No private files** in the repository, also not in tests: they make their own.
 - Imports point downward only (`TestLayers`). Comments cite the requirement they implement.
-- `internal/gui/win32`, `internal/gui/widget` and `internal/dialog` are copies shared with RestoreSafe and TidySafe; a fix in one is made in the others.
+- The window toolkit (`win32`, `widget`) is in [safekit](https://github.com/phsc84/safekit), shared with RestoreSafe and TidySafe. A change there is a pull request and a new version of safekit, which all three programs then use.

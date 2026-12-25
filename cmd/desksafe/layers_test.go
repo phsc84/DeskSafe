@@ -1,13 +1,18 @@
 package main
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
-const module = "github.com/phsc84/desksafe/"
+const (
+	module  = "github.com/phsc84/desksafe/"
+	toolkit = "github.com/phsc84/safekit/"
+)
 
 // imports lists DeskSafe's own packages, on Windows, with what they import (without their tests).
 func imports(t *testing.T) map[string][]string {
@@ -34,12 +39,10 @@ func imports(t *testing.T) map[string][]string {
 func TestLayers(t *testing.T) {
 	// What these packages may import of DeskSafe; a name that ends with / stands for all below it.
 	only := map[string][]string{
-		"internal/gui/win32":  {},
-		"internal/gui/view":   {},
-		"internal/gui/widget": {"internal/gui/win32"},
-		"internal/gui":        {"internal/gui/", "internal/guard"},
+		"internal/gui/view": {},
+		"internal/gui":      {"internal/gui/", "internal/guard"},
 	}
-	windows := []string{"internal/gui", "internal/gui/win32", "internal/gui/widget", "internal/gui/guitest", "internal/audio", "internal/clipboard",
+	windows := []string{"internal/gui", "internal/audio", "internal/clipboard",
 		"internal/dialog", "internal/folderrun", "internal/fsutil", "internal/recycle", "internal/rename", "internal/testutil/drive"}
 	above := []string{"internal/app", "internal/gui", "internal/gui/", "internal/dialog", "internal/settings", "internal/clipboard", "internal/core"}
 	in := func(list []string, p string) bool {
@@ -55,6 +58,8 @@ func TestLayers(t *testing.T) {
 				t.Errorf("%s imports the test helper %s", path, own)
 			case strings.HasPrefix(imp, "golang.org/x/sys/windows") && !slices.Contains(windows, path):
 				t.Errorf("%s calls Windows itself", path)
+			case strings.HasPrefix(imp, toolkit) && (path != "internal/gui" || imp == toolkit+"guitest"):
+				t.Errorf("%s imports %s; only the window uses the toolkit", path, imp)
 			case !isOwn:
 			case path == "internal/app":
 				if strings.HasPrefix(own, "internal/gui") && own != "internal/gui/view" {
@@ -73,13 +78,33 @@ func TestLayers(t *testing.T) {
 	}
 }
 
+// The toolkit can start other programs, which DeskSafe's window must not do (SEC-1): internal/dialog has the
+// few places that open a file or folder.
+func TestWindowStartsNoProgram(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", "internal", "gui", "*.go"))
+	if err != nil || len(files) < 10 {
+		t.Fatalf("%d files, %v", len(files), err)
+	}
+	for _, f := range files {
+		text, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"ShellOpen", "ShellOpenWith", "ShellRunAs", "ShowInFolder"} {
+			if strings.Contains(string(text), "win32."+name) {
+				t.Errorf("%s calls win32.%s", f, name)
+			}
+		}
+	}
+}
+
 // DeskSafe has few dependencies, all large and maintained; a new one is a decision (SPEC-thirdparty).
 func TestModules(t *testing.T) {
 	out, err := exec.Command("go", "list", "-m", "-f", "{{if not (or .Main .Indirect)}}{{.Path}}{{end}}", "all").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"github.com/ProtonMail/go-crypto", "github.com/pdfcpu/pdfcpu", "github.com/tetratelabs/wazero", "golang.org/x/image", "golang.org/x/sys", "golang.org/x/text"}
+	want := []string{"github.com/ProtonMail/go-crypto", "github.com/pdfcpu/pdfcpu", "github.com/phsc84/safekit", "github.com/tetratelabs/wazero", "golang.org/x/image", "golang.org/x/sys", "golang.org/x/text"}
 	if got := strings.Fields(string(out)); !slices.Equal(got, want) {
 		t.Errorf("direct dependencies %q, want %q", got, want)
 	}

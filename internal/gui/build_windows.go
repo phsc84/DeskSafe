@@ -2,8 +2,9 @@ package gui
 
 import (
 	"github.com/phsc84/desksafe/internal/gui/view"
-	"github.com/phsc84/desksafe/internal/gui/widget"
-	"github.com/phsc84/desksafe/internal/gui/win32"
+
+	"github.com/phsc84/safekit/widget"
+	"github.com/phsc84/safekit/win32"
 )
 
 // builder makes the controls of a list of blocks. A page with the same signature is changed in place
@@ -167,7 +168,7 @@ func (b *builder) button(p *widget.Panel, v view.Button) (cell, func(view.Button
 	c := cell{auto: true, style: widget.TextBody, pad: 28, height: widget.ButtonHeight}
 	switch {
 	case v.Link:
-		c.hwnd, c.pad, c.height = p.LinkButton(v.Text, id), 2*widget.LinkPadding+2, lineHeight
+		c.hwnd, c.pad, c.height = p.AccessLinkButton(v.Text, id), 2*widget.LinkPadding+2, lineHeight
 	case v.Primary:
 		c.hwnd = p.PrimaryButton(v.Text, id)
 	default:
