@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | All tools are built; round 4 (level 3) in progress (2026-12-24) |
+| Status | All tools are built; round 4 done: level 3 (2026-12-25). Next: the test with real files, then 1.0 |
 | Goal | Release 1.0 at level 3 of [SPEC-quality.md](SPEC-quality.md) |
 | Earlier plans | The phases 0 to 6: `git show e945568:docs/PLAN.md`; refactoring rounds 1 to 3: `docs/PLAN-refactoring.md` at `8be5873`, `def3556` and `e945568` |
 
@@ -143,7 +143,7 @@ Next free IDs: SF-92, RF-55.
 
 | Measure | Start | Result |
 |---|---|---|
-| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
+| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 80.6 %, with a new choice of 150 for each package, after RF-54 |
 | Failures without a test | 7 of 16 | 0 |
 | Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47), 5 (RF-48), 2 (RF-49), 2 (RF-50), 3 (RF-51), 2 (RF-52) and 1 (RF-53), all fixed; **0 (RF-54)** |
 
@@ -178,6 +178,7 @@ Acceptance: the review is entered in `quality/evidence.json` with its count.
 | 2026-12-20 | Phase 4: audio tools (PRs #23 to #29) |
 | 2026-12-22 | Phase 5: review, 22 patches (PR #31) |
 | 2026-12-24 | Phase 6: native window (PR #35); refactoring rounds 1 to 3 (PRs #36, #37, #42, #43): level 2 |
+| 2026-12-25 | Refactoring round 4 (PRs #46 to #48): level 3 |
 
 Comments and tests still name the IDs of phase 5. Their rules are now here:
 
