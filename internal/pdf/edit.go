@@ -31,7 +31,7 @@ type PageEdit struct {
 // a new one with its pages is changed instead; lost then names what the new
 // file lacks (PE-4).
 func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []string, err error) {
-	pc, _, err := Read(ctx, in, model.NewDefaultConfiguration)
+	pc, _, err := Read(ctx, in, plainConf)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,6 @@ func Rearrange(ctx context.Context, in, out string, pages []PageEdit) (lost []st
 
 // write is Rearrange for the document pc.
 func write(ctx context.Context, pc *model.Context, out string, pages []PageEdit) error {
-	pc.Configuration = plainConf()
 	if err := rearrange(ctx, pc, pages); err != nil {
 		return err
 	}

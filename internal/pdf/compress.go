@@ -64,14 +64,10 @@ type CompressStats struct {
 // the number of pictures done and to do.
 func Compress(ctx context.Context, in, out string, level Level, progress func(done, total int)) (CompressStats, error) {
 	var st CompressStats
-	conf := Config()
-
-	pc, _, err := Read(ctx, in, model.NewDefaultConfiguration)
+	pc, _, err := Read(ctx, in, Config)
 	if err != nil {
 		return st, err
 	}
-	pc.Configuration = conf
-
 	if q, maxDim := level.params(); q > 0 {
 		st = recompressJPEGs(ctx, pc, q, maxDim, progress)
 		if err := ctx.Err(); err != nil {

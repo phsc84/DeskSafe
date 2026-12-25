@@ -132,6 +132,9 @@ func decodeConfig(f string, b []byte) (image.Config, error) {
 	case BMP:
 		return bmp.DecodeConfig(r)
 	case TIFF:
+		if tiffReversed(b) {
+			return image.Config{}, errReversed
+		}
 		return tiff.DecodeConfig(r)
 	case WebP:
 		return webp.DecodeConfig(r)

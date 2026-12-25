@@ -67,7 +67,7 @@ func metadata(pc *model.Context, root types.Dict) (xmp []byte, ok bool) {
 
 // Open reads a PDF's structure, without checking or drawing pages.
 func Open(ctx context.Context, in string) (Info, error) {
-	pc, damaged, err := Read(ctx, in, model.NewDefaultConfiguration)
+	pc, damaged, err := Read(ctx, in, plainConf)
 	if errors.Is(err, pdfcpu.ErrWrongPassword) {
 		return Info{}, ErrNeedsPassword
 	}

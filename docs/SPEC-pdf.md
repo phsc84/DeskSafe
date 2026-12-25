@@ -58,7 +58,9 @@ asks for it (`optimize`).
      dimension, re-encoded (parallel, one worker per CPU) and replaced only if
      smaller. Filter chain becomes plain `DCTDecode`.
   3. pdfcpu optimise (dedupe resources, drop unused objects, object/xref streams);
-     layers with the same name stay apart (SF-51).
+     layers with the same name stay apart (SF-51). What a page lists as its
+     resources stays, also when its own content doesn't name it: a drawing
+     without a list of its own uses that of the page (SF-84).
 - `PageCount(in)`.
 
 ## Page editing

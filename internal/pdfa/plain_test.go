@@ -152,3 +152,62 @@ func TestFieldsKept(t *testing.T) {
 		}
 	}
 }
+
+// TestPicturesOnLayers: a picture that names its layer itself is seen when the layer is shown, or when the document
+// has no list of layers (SF-83).
+func TestPicturesOnLayers(t *testing.T) {
+	picture := func(layer string) string {
+		return "<</Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceRGB" + layer + "/Length 3>>stream\n\x00\x00\xff\nendstream"
+	}
+	const marks = "q 100 0 0 100 0 0 cm /A Do Q q 100 0 0 100 100 0 cm /B Do Q q 100 0 0 100 200 0 cm /C Do Q"
+	const look = "<</Type/XObject/Subtype/Form/BBox[0 0 100 100]/Length 27>>stream\n0 0 1 rg 0 0 100 100 re f  \nendstream"
+	for name, c := range map[string]struct {
+		list string
+		seen [5]bool
+	}{
+		"listed":   {"/OCProperties<</OCGs[5 0 R 6 0 R]/D<</OFF[5 0 R]>>>>", [5]bool{false, true, true, true, true}},
+		"unlisted": {"", [5]bool{true, true, true, true, true}},
+	} {
+		in := withObjects(t,
+			"<</Type/Catalog/Pages 2 0 R"+c.list+">>", "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+			"<</Type/Page/Parent 2 0 R/MediaBox[0 0 500 100]/Contents 4 0 R/Resources<</XObject<</A 7 0 R/B 8 0 R/C 9 0 R>>>>/Annots[10 0 R 11 0 R]>>",
+			fmt.Sprintf("<</Length %d>>stream\n%s\nendstream", len(marks), marks),
+			"<</Type/OCG/Name(hidden)>>", "<</Type/OCG/Name(shown)>>",
+			picture("/OC 5 0 R"), picture("/OC 6 0 R"), picture(""),
+			"<</Type/Annot/Subtype/Square/F 4/Rect[300 0 400 100]/OC 6 0 R/AP<</N 12 0 R>>>>",
+			"<</Type/Annot/Subtype/Widget/FT/Btn/T(b)/F 4/Rect[400 0 500 100]/OC 6 0 R/AP<</N 12 0 R>>>>", look)
+		dir := t.TempDir()
+		out := filepath.Join(dir, "out.pdf")
+		if r, err := Convert(t.Context(), in, out, dir); err != nil || len(r.Failed) > 0 {
+			t.Fatal(name, r, err)
+		}
+		if err := ghostscript.Run(t.Context(), ghostscript.Job{Dir: dir, ReadOnly: map[string]string{"in.pdf": out},
+			Args: []string{"-sDEVICE=ppmraw", "-r7.2", "-sOutputFile=/work/page.ppm", "/work/in.pdf"}}); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(filepath.Join(dir, "page.ppm"))
+		if err != nil || len(b) < 50*10*3 {
+			t.Fatal(len(b), err)
+		}
+		b = b[len(b)-50*10*3:]
+		for i, seen := range c.seen {
+			at := (5*50 + i*10 + 5) * 3
+			if blue := b[at] == 0 && b[at+2] == 255; blue != seen {
+				t.Errorf("%s, %d: %v", name, i, b[at:at+3])
+			}
+		}
+	}
+}
+
+// TestMaskInGrey: a mask that names the colour around its picture in grey can be converted (SF-85).
+func TestMaskInGrey(t *testing.T) {
+	const marks = "/G gs 1 0 0 rg 0 0 200 200 re f"
+	in := withObjects(t, "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+		"<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<</ExtGState<</G<</SMask<</S/Luminosity/G 5 0 R/BC[0]>>>>>>>>>>",
+		fmt.Sprintf("<</Length %d>>stream\n%s\nendstream", len(marks), marks),
+		"<</Type/XObject/Subtype/Form/BBox[0 0 200 200]/Group<</S/Transparency/CS/DeviceGray>>/Length 25>>stream\n.7 g 50 50 100 100 re f  \nendstream")
+	dir := t.TempDir()
+	if r, err := Convert(t.Context(), in, filepath.Join(dir, "out.pdf"), dir); err != nil || len(r.Failed) > 0 {
+		t.Fatal(r, err)
+	}
+}

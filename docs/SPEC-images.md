@@ -29,7 +29,7 @@ The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1
 
 ## 2. Formats
 
-- **IM-1** Readable: HEIC from the iPhone (IM-4a), WebP, JPEG, PNG, GIF (first frame, at its place in the picture, which is transparent around it when the frame is smaller; SF-59), BMP, TIFF. The format is detected from the file content, not the extension.
+- **IM-1** Readable: HEIC from the iPhone (IM-4a), WebP, JPEG, PNG, GIF (first frame, at its place in the picture, which is transparent around it when the frame is smaller; SF-59), BMP, TIFF. A TIFF with the bits of its bytes in reversed order (`FillOrder` 2) is refused unless it is compressed as a fax (SF-82). The format is detected from the file content, not the extension.
 - **IM-2** Writable: JPEG and PNG (standard library).
 - **IM-1a** The lossy kind of WebP stores brightness from 16 to 235 and colour from 16 to 240 (BT.601), unlike JPEG. It is converted to RGB with these ranges (`internal/img/webp.go`, SF-68); `golang.org/x/image` returns the numbers as if they were those of a JPEG.
 - **IM-3** HEIC is decoded in two parts: `internal/heif` (Go) reads the HEIF container, and libde265, compiled to WASM with wasi-sdk from DeskSafe's own fork (SPEC-thirdparty, `phsc84/wazero-libde265`), decodes the HEVC tiles. It runs through `internal/wasmrt` (wazero, no CGo, no DLLs). libheif is not used. WebP uses `golang.org/x/image/webp`; BMP and TIFF use `golang.org/x/image`.

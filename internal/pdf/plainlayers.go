@@ -10,8 +10,8 @@ import (
 )
 
 // Plain writes a copy of in to out in which Ghostscript shows what other programs show: hidden layers stay hidden,
-// the text of form fields is readable, and no field is missing. written is false, and there is no copy, when nothing
-// has to change.
+// the text of form fields is readable, no field is missing, and it can write each mask. written is false, and there
+// is no copy, when nothing has to change.
 func Plain(ctx context.Context, in, out string) (written bool, err error) {
 	pc, _, err := Read(ctx, in, plainConf)
 	if err != nil {
@@ -21,8 +21,12 @@ func Plain(ctx context.Context, in, out string) (written bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	masks, err := plainMasks(pc)
+	if err != nil {
+		return false, err
+	}
 	fields, looks := plainText(pc), plainLooks(pc)
-	if !layers && !fields && !looks {
+	if !layers && !masks && !fields && !looks {
 		return false, nil
 	}
 	return true, save(ctx, pc, out)
@@ -30,11 +34,18 @@ func Plain(ctx context.Context, in, out string) (written bool, err error) {
 
 // plainLayers makes every layer one that Ghostscript keeps, hidden or not: a part of a page's content that names a
 // layer directly. It would show all others: drawings used in several places (forms), as watermarks are, and what
-// depends on several layers (SF-73).
+// depends on several layers (SF-73); and none of the pictures on a layer (SF-83).
 func plainLayers(ctx context.Context, pc *model.Context) (changed bool, err error) {
 	list, err := layersOf(pc)
-	if err != nil || list == nil {
+	if err != nil {
 		return false, err
+	}
+	if list == nil {
+		pictures := unlisted(pc)
+		for _, d := range pictures {
+			delete(d, "OC")
+		}
+		return len(pictures) > 0, nil
 	}
 	l := &layerSet{Context: pc, off: map[int]bool{}, own: map[bool]types.IndirectRef{}}
 	if err := l.read(list); err != nil {
@@ -65,6 +76,23 @@ func plainLayers(ctx context.Context, pc *model.Context) (changed bool, err erro
 		l.write()
 	}
 	return l.changed, nil
+}
+
+// unlisted returns the pictures that name a layer in a document without a list of them, as programs leave it that
+// take pages out of another one. Everything is seen then, but Ghostscript leaves the pictures out (SF-83).
+func unlisted(pc *model.Context) (pictures []types.Dict) {
+	if list, err := layersOf(pc); err != nil || list != nil {
+		return nil
+	}
+	for _, x := range pc.Table {
+		if x == nil || x.Free {
+			continue
+		}
+		if sd, ok := x.Object.(types.StreamDict); ok && sd.Dict["OC"] != nil && sd.Subtype() != nil && *sd.Subtype() == "Image" {
+			pictures = append(pictures, sd.Dict)
+		}
+	}
+	return pictures
 }
 
 // ScreenOrPrint reports whether a layer is meant only for the screen or only for printing. Ghostscript doesn't keep
@@ -339,13 +367,17 @@ func (l *layerSet) ownGroup(shown bool) (types.IndirectRef, error) {
 	return *r, nil
 }
 
-// marked returns a drawing that is on a layer as one that only has the drawing in it, as marked content.
+// marked returns a drawing or a picture that is on a layer as a drawing that only has it, as marked content.
+// Ghostscript would hide every picture on a layer, also on one that is shown (SF-83).
 func (l *layerSet) marked(sd types.StreamDict) (types.Object, error) {
 	kind, layer := sd.Subtype(), sd.Dict["OC"]
-	if kind == nil || *kind != "Form" || layer == nil {
+	if kind == nil || *kind != "Form" && *kind != "Image" || layer == nil {
 		return sd, nil
 	}
 	box := types.Dict{"Type": types.Name("XObject"), "Subtype": types.Name("Form"), "BBox": sd.Dict["BBox"]}
+	if *kind == "Image" { // which fills a square of the size 1
+		box["BBox"] = types.NewIntegerArray(0, 0, 1, 1)
+	}
 	if m := sd.Dict["Matrix"]; m != nil {
 		box["Matrix"] = m
 	}
