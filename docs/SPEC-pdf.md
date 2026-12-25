@@ -106,6 +106,13 @@ asks for it (`optimize`).
   stream goes. A document is validated only once: the second time, pdfcpu takes
   the stream for missing and removes it. A merged file is a new document with
   today's date and the title and author of the first file.
+- **PE-7** Damaged files (`Read`, SF-69): pdfcpu leaves out what it can't read, and
+  puts a blank page in the place of such a page, without a word. So the file is
+  checked between reading and that: an object that the file lists but that can't be
+  read, or a reference that leads nowhere after pdfcpu had to look for the objects
+  itself, makes it `Damaged`. It can still be used, and Merge, Edit pages and
+  Compress say beforehand that a part will be missing. A file that ends too early
+  isn't opened at all.
 
 Tests build a document with a marker text for each page in all of these places
 and search every object of the output for it.

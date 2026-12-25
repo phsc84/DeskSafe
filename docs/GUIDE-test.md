@@ -97,6 +97,7 @@
 - [ ] Explorer (Properties → Details) and Photos show date, camera and place. With *Remove location (GPS)* the place is gone, the rest stays.
 - [ ] A scanned page (JPEG or PNG with 300 dpi) shows the same resolution in Explorer (Properties → Details) after *Convert* and *Compress*.
 - [ ] No row says that a file is damaged, not kept or has other data that isn't kept, for photos that look right in the Photos app (IM-4c, FC-5). Else send Claude the row's text and the photo's model of phone.
+- [ ] A photo saved from a web page as WebP, converted to JPEG: next to the original, the colours are the same, black is black (SF-68).
 - [ ] Converting a 12 MP photo feels fast enough (target: about 1 s).
 
 ## 3. Archive (PDF/A)

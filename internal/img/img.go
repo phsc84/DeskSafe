@@ -158,7 +158,7 @@ func decode(f string, b []byte) (image.Image, error) {
 	case TIFF:
 		return tiff.Decode(r)
 	case WebP:
-		return webp.Decode(r)
+		return decodeWebP(b)
 	}
 	return nil, ErrUnknownFormat
 }

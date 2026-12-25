@@ -1,8 +1,10 @@
 package pdfa
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -103,5 +105,33 @@ func TestDates(t *testing.T) {
 		if dateRe.MatchString(d) != ok {
 			t.Errorf("%q: %v", d, !ok)
 		}
+	}
+}
+
+// TestDamagedNamed: a damaged file is named, and a folder run keeps it (SF-69).
+func TestDamagedNamed(t *testing.T) {
+	b, err := os.ReadFile("../pdf/testdata/five-pages.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, at := range regexp.MustCompile(`(?m)^\d+ 0 obj`).FindAllIndex(b, -1) {
+		d := bytes.Clone(b)
+		clear(d[at[0]:at[1]])
+		in := filepath.Join(t.TempDir(), "a.pdf")
+		if err := os.WriteFile(in, d, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a, err := Analyze(t.Context(), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(a.Losses) == 0 {
+			t.Errorf("%q destroyed: nothing said", b[at[0]:at[1]])
+		}
+		found = found || slices.Contains(a.Losses, "the file is damaged")
+	}
+	if !found {
+		t.Error("no file was named as damaged")
 	}
 }

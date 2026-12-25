@@ -10,7 +10,8 @@
     {"date": "2026-12-24", "what": "Sixth full review of the critical packages (RF-43)", "serious": 7, "items": "SF-42, SF-43, SF-44, SF-45, SF-46, SF-47, SF-48"},
     {"date": "2026-12-25", "what": "Seventh full review of the critical packages (RF-44)", "serious": 8, "items": "SF-50, SF-51, SF-52, SF-54, SF-55, SF-56, SF-57, SF-58"},
     {"date": "2026-12-25", "what": "Eighth full review of the critical packages (RF-45)", "serious": 2, "items": "SF-59, SF-60"},
-    {"date": "2026-12-25", "what": "Ninth full review of the critical packages (RF-46)", "serious": 4, "items": "SF-63, SF-64, SF-65, SF-66"}
+    {"date": "2026-12-25", "what": "Ninth full review of the critical packages (RF-46)", "serious": 4, "items": "SF-63, SF-64, SF-65, SF-66"},
+    {"date": "2026-12-25", "what": "Tenth full review of the critical packages (RF-47)", "serious": 2, "items": "SF-68, SF-69"}
   ],
   "realUseSince": "",
   "defects": [],

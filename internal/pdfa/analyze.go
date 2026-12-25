@@ -46,6 +46,7 @@ type facts struct {
 	version       string
 	pages         int
 	encrypted     bool
+	damaged       bool // a part can't be read
 	javaScript    bool
 	attachments   bool
 	form          bool
@@ -87,6 +88,10 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 	}
 	a.Version, a.Pages, a.PDFA = f.version, f.pages, f.claim
 	w := &a.Warnings
+	if f.damaged {
+		*w = append(*w, "The file is damaged: a part can't be read and may be missing.")
+		a.Losses = append(a.Losses, "the file is damaged")
+	}
 	if f.encrypted {
 		*w = append(*w, "Encryption is removed (PDF/A doesn't allow it).")
 	}
@@ -167,13 +172,11 @@ func read(ctx context.Context, path string) (*facts, error) {
 		}
 	}
 
-	if _, err := file.Seek(0, 0); err != nil {
-		return nil, err
-	}
-	pc, err := api.ReadAndValidate(ctx, file, pdf.Config())
+	pc, damaged, err := pdf.Read(ctx, path, pdf.Config)
 	if err != nil {
 		return nil, err
 	}
+	f.damaged = damaged
 	var xmp []byte
 	if root := pc.XRefTable.RootDict; root != nil {
 		_, f.outputIntent = root["OutputIntents"]

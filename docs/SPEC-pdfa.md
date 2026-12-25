@@ -60,6 +60,7 @@ Runs with pdfcpu when a file is opened, before anything is converted.
 
   | Found | Warning |
   |---|---|
+  | A part of the file that can't be read (SPEC-pdf PE-7, SF-69) | "The file is damaged: a part can't be read and may be missing." |
   | Encryption (owner password only) | "Encryption is removed (PDF/A doesn't allow it)." |
   | JavaScript (`JS` entries, `JavaScript` actions or name tree) | "Scripts are removed." |
   | Attachments (`EmbeddedFiles`, `EF`) | "Attachments are removed." |

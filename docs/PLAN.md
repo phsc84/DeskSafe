@@ -21,14 +21,15 @@
 | RF-44 | Seventh full review. Questions: are the fixes of SF-42 to SF-49 right themselves; what do the libraries (pdfcpu, Ghostscript, the picture decoders) leave out or change without an error; and what happens when two inputs have the same name, number or key? | Developer | done 2026-12-25: 8 serious, SF-50 to SF-58 |
 | RF-45 | Eighth full review. Questions: are the fixes of SF-50 to SF-58 right themselves; what does DeskSafe say to the user that isn't so (a result line, an info line, a report) or not say; and what happens at the borders: an empty file, one of a page, a frame or a sample, the largest one? | Developer | done 2026-12-25: 2 serious, SF-59 to SF-61 |
 | RF-46 | Ninth full review. Questions: are the fixes of SF-59 to SF-61 right themselves; what happens when the output of one tool is the input of the next, or a run is repeated; and where is a value made up, cut or rounded: a date, a name, a number, a size? | Developer | done 2026-12-25: 4 serious, SF-62 to SF-67 |
-| RF-47 | Tenth full review. Questions: are the fixes of SF-62 to SF-67 right themselves; what does a library do on its own that DeskSafe doesn't ask for (a default, a second pass, a clean-up); and which path, name or text means something else to Windows or to another program than to DeskSafe? | Developer | open |
+| RF-47 | Tenth full review. Questions: are the fixes of SF-62 to SF-67 right themselves; what does a library do on its own that DeskSafe doesn't ask for (a default, a second pass, a clean-up); and which path, name or text means something else to Windows or to another program than to DeskSafe? | Developer | done 2026-12-25: 2 serious, SF-68 and SF-69 |
+| RF-48 | Eleventh full review. Questions: are the fixes of SF-68 and SF-69 right themselves; does another program see the same in the output as in the original (compared with the decoders and the PDF viewer of Windows, not with our own reading); and what do pages, rows and reports say when only a part of the work was done? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-68, RF-48.
+Next free IDs: SF-70, RF-49.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -101,6 +102,8 @@ Next free IDs: SF-68, RF-48.
 | SF-65 | Serious, rare | A genre with brackets of its own, such as "(Neo) Classical", was read as " Classical", and written like that when the tag was converted or the genre edited. | Only a reference to an ID3 genre is taken out (AT-8). | Done |
 | SF-66 | Serious | Convert, Resize and Compress lost the resolution of a scan (300 dpi) without a word: it is printed in another size, and a folder run deletes the original. | It is kept (IM-7e). | Done |
 | SF-67 | Low | Proton Pass: of a date with a time, only the day was shown, which can be another one here. | Only midnight is left out (PC-2). | Done |
+| SF-68 | Serious | Every photo-like (lossy) WebP came out pale: black as dark grey, white as light grey. The format stores brightness from 16 to 235, and the decoder returns these numbers as they are. Convert, Resize, Compress and the preview; a folder run deletes the original. | They are converted as the format says, and the result compared with the decoder of Windows (IM-1a). | Done |
+| SF-69 | Serious | Damaged PDFs: what pdfcpu can't read it leaves out, a whole page becomes a blank one, and nothing said so in Merge, Edit pages and Compress. | The pages say that the file is damaged and that a part will be missing; Archive names it, too, and a folder run keeps the original (PE-7). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -114,7 +117,7 @@ Next free IDs: SF-68, RF-48.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45) and 4 (RF-46), all fixed; RF-47 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46) and 2 (RF-47), all fixed; RF-48 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
@@ -30,6 +29,8 @@ type Info struct {
 	// Described: its metadata (XMP) say something that its properties (Info dictionary) don't, such as a
 	// copyright. They go when pages are deleted (SPEC-pdf PE-2).
 	Described bool
+	// Damaged: a part of the file can't be read, and no new file will have it (SF-69).
+	Damaged bool
 	// Form: the file has form fields. Calculates: their scripts name other fields (SF-52).
 	Form, Calculates bool
 }
@@ -64,14 +65,14 @@ func metadata(pc *model.Context, root types.Dict) (xmp []byte, ok bool) {
 
 // Open reads a PDF's structure, without checking or drawing pages.
 func Open(ctx context.Context, in string) (Info, error) {
-	pc, err := api.ReadContextFile(ctx, in)
+	pc, damaged, err := Read(ctx, in, model.NewDefaultConfiguration)
 	if errors.Is(err, pdfcpu.ErrWrongPassword) {
 		return Info{}, ErrNeedsPassword
 	}
 	if err != nil {
 		return Info{}, err
 	}
-	info := Info{Protected: pc.E != nil}
+	info := Info{Protected: pc.E != nil, Damaged: damaged}
 	if info.Pages, err = pageSizes(ctx, pc); err != nil {
 		return Info{}, err
 	}
