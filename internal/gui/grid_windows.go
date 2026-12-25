@@ -5,8 +5,9 @@ import (
 	"strings"
 
 	"github.com/phsc84/desksafe/internal/gui/view"
-	"github.com/phsc84/desksafe/internal/gui/widget"
-	"github.com/phsc84/desksafe/internal/gui/win32"
+
+	"github.com/phsc84/safekit/widget"
+	"github.com/phsc84/safekit/win32"
 )
 
 // grid shows a view.Table in a list view that asks for the rows in sight only (UI-8).

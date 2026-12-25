@@ -55,7 +55,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 - Functions over about 80 lines with more than one job; more than 6 parameters.
 - The same steps in two tools: the batch tools, the audio tools and folder runs should share them.
 - State of a page: who sets it back after an error, a cancel, a panic, another file, leaving the page?
-- Copies shared with TidySafe and RestoreSafe (`internal/gui/win32`, `internal/gui/widget`, `internal/dialog`): compare them; a fix in one is made in the others.
+- The COM code of `internal/dialog` and `internal/recycle` against that of `win32` in safekit: a fix in one is made in the other.
 
 ### 4.2 Dead and old code
 
@@ -121,7 +121,6 @@ Reopened only if the change named in the last column has happened.
 
 | Item | Why not | Reopened if |
 |---|---|---|
-| Deleting the functions of `gui/win32` and `gui/widget` that only tests use | They are copies; the closer they stay to TidySafe's, the easier a fix is taken over | the toolkit is no longer shared |
 | A shared module for the code copied between RestoreSafe, TidySafe and DeskSafe | Decided for all three: copies with an origin note | — |
 | Splitting long functions that are one list or one sequence (`decodeFrame`, `file.image`, `TileView.message`, `paintTile`, `rename.Plan`) | It moves lines without making a step easier to find or test | one gets a second job |
 | Ghostscript in a process of its own | An endless loop in it could then no longer hold up the window during a garbage collection (SPEC-thirdparty TP-8). But ordinary pages do so for 0.5 s at most, and rarely; a second process needs a protocol, its own start, end and error handling | a real document makes the window stop for more than a second |

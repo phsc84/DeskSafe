@@ -13,10 +13,11 @@ import (
 	"time"
 
 	"github.com/phsc84/desksafe/internal/guard"
-	"github.com/phsc84/desksafe/internal/gui/guitest"
 	"github.com/phsc84/desksafe/internal/gui/view"
-	"github.com/phsc84/desksafe/internal/gui/widget"
-	"github.com/phsc84/desksafe/internal/gui/win32"
+
+	"github.com/phsc84/safekit/guitest"
+	"github.com/phsc84/safekit/widget"
+	"github.com/phsc84/safekit/win32"
 )
 
 // fakeSource shows made-up pages with every kind of block.
@@ -213,7 +214,7 @@ func checkLayout(t *testing.T, n *native, where string) {
 		var texts []string
 		for _, c := range win32.ChildWindows(h) {
 			class := win32.Class(c)
-			if !win32.IsWindowVisible(c) || class == "SysHeader32" || class == "Edit" && win32.Class(h) != "DeskSafePanel" {
+			if !win32.IsWindowVisible(c) || class == "SysHeader32" || class == "Edit" && win32.Class(h) != "SafekitPanel" {
 				continue
 			}
 			r, label := win32.WindowRect(c), class+" "+win32.Text(c)

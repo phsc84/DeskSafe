@@ -5,8 +5,9 @@ import (
 	"slices"
 
 	"github.com/phsc84/desksafe/internal/gui/view"
-	"github.com/phsc84/desksafe/internal/gui/widget"
-	"github.com/phsc84/desksafe/internal/gui/win32"
+
+	"github.com/phsc84/safekit/widget"
+	"github.com/phsc84/safekit/win32"
 )
 
 // control finds a control of the page or the result line.
@@ -39,7 +40,7 @@ func (n *native) panels() error {
 	for _, v := range n.items {
 		items = append(items, widget.SidebarItem{Glyph: widget.Glyph{Code: v.Glyph, Fallback: "▪"}, Text: v.Text, Heading: v.ID == ""})
 	}
-	nav, err := widget.NewSidebar(n.w.theme, n.side.HWND(), 0, items)
+	nav, err := widget.NewSidebar(n.w.theme, n.side.HWND(), 0, widget.SidebarLayout{Row: 26, Glyph: 8, Text: 4}, items)
 	if err != nil {
 		return err
 	}

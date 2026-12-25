@@ -117,7 +117,7 @@ The threat, in addition to SPEC-gui section 4: secrets reaching the disk, the cl
 | `internal/protonpass` | Open ZIP or PGP, decrypt, parse, item model, TOTP |
 | `internal/app` (`passwords.go`) | The page: search, reveal, copy, lock |
 | `internal/clipboard` | Clears the clipboard after a copy, unless it changed (PUI-4) |
-| `internal/gui`, `internal/gui/win32` | The masked field, copying as a secret |
+| `internal/gui`, `win32` of safekit | The masked field, copying as a secret |
 
 ## 9. Performance
 

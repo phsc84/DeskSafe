@@ -3,8 +3,8 @@ package gui
 import (
 	"testing"
 
-	"github.com/phsc84/desksafe/internal/gui/widget"
-	"github.com/phsc84/desksafe/internal/gui/win32"
+	"github.com/phsc84/safekit/widget"
+	"github.com/phsc84/safekit/win32"
 )
 
 // resize gives the window a client area of width×height DIPs at scale s, whatever the scale of the

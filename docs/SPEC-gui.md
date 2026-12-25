@@ -192,8 +192,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 | `internal/core` | What the pages need from the engines: inspecting files, Compress for several files, Rename with Undo, audio runs with Undo, checking saved options, the temp folder. Platform-free |
 | `internal/gui/view` | What a page consists of: plain values |
 | `internal/gui` | The window: draws a `view.Screen`, brings back what the user does |
-| `internal/gui/widget`, `internal/gui/win32` | Controls in the common look; thin wrappers of Windows functions. Copied from TidySafe (`internal/pcgui`), which has them from RestoreSafe; a fix found in one copy is made in the others |
-| `internal/gui/guitest` | Tests with real windows: common controls 6, screenshots |
+| `widget`, `win32`, `guitest` of [safekit](https://github.com/phsc84/safekit) | Controls in the common look; thin wrappers of Windows functions; help for tests with real windows. RestoreSafe, TidySafe and DeskSafe share them (`docs/SPEC-toolkit.md` there) |
 | `internal/pdf`, `internal/fsutil` | PDF operations; atomic writes, output naming, rename without replacing |
 | `internal/dialog` | Open and Save dialogs, Explorer, default programs |
 | `internal/settings` | `settings.json`: load, validate, atomic save |

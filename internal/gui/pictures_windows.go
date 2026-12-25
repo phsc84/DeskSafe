@@ -5,7 +5,8 @@ import (
 	"image"
 
 	"github.com/phsc84/desksafe/internal/guard"
-	"github.com/phsc84/desksafe/internal/gui/widget"
+
+	"github.com/phsc84/safekit/widget"
 )
 
 // pictures loads and keeps the pictures of tiles and picture blocks by their key (SPEC-preview PV-6,
