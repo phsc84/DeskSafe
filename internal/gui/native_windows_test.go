@@ -182,7 +182,7 @@ func newTest(t *testing.T) (*native, *fakeSource) {
 
 func (n *native) until(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	deadline, late := time.Now().Add(10*time.Second), false
+	deadline, late := time.Now().Add(time.Minute), false // the race detector makes it many times slower
 	win32.SetTimer(n.w.hwnd, 99, 20)
 	defer win32.KillTimer(n.w.hwnd, 99)
 	if err := loop(n.preview, func() bool {
