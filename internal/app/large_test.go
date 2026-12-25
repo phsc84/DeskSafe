@@ -15,6 +15,7 @@ import (
 // within runs f a few times; the fastest run counts, as other tests run at the same time.
 func within(t *testing.T, what string, limit time.Duration, f func()) {
 	t.Helper()
+	limit *= slower
 	best := time.Hour
 	for range 3 {
 		began := time.Now()
@@ -27,7 +28,7 @@ func within(t *testing.T, what string, limit time.Duration, f func()) {
 	}
 }
 
-// PERF-3, with room for a slow PC and the race detector: what grows faster than the list fails anyway.
+// PERF-3, with room for a slow PC, and more for the race detector: what grows faster than the list fails anyway.
 func TestLargeLists(t *testing.T) {
 	const n = 20_000
 	w := start(t)
