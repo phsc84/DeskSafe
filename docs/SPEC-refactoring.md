@@ -103,7 +103,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 
 | Measure | How | Record |
 |---|---|---|
-| Quality | `go run ./tools/quality check`; mutants as in SPEC-quality section 7 | the level, and what the report shows as open |
+| Quality | `go tool quality check`; mutants as in SPEC-quality section 7 | the level, and what the report shows as open |
 | Size | tracked files; Go lines of production and tests | also the files over 500 lines |
 | Static analysis | `gofmt -l`, `go vet` (Windows, Linux), `staticcheck` | findings |
 | Dead code | `deadcode ./...` and `deadcode -test ./...` | functions |

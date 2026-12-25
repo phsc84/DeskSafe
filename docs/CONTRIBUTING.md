@@ -14,12 +14,13 @@ Until 1.0, `main` holds the work. Each item or small group gets a branch and a p
 
 ## 3. Checks
 
-CI (`.github/workflows/ci.yml`) runs on every pull request; the README says what in ("Build"). On the PC:
+CI runs on every pull request with the runner that RestoreSafe, TidySafe and DeskSafe share ([safekit](https://github.com/phsc84/safekit), `docs/SPEC-ci.md` there; settings in `scripts/ci/ci.json`). On the PC it runs the same way:
 
 ```powershell
+go tool ci fast                      # static checks, size limits, tests
+go tool ci gui                       # builds dist\DeskSafe.exe, starts it and closes it
 .\build.ps1                          # vet, tests, dist\DeskSafe.exe
 .\scripts\check-start.ps1            # the built program starts, shows its window and ends
-go run ./tools/quality guard         # size limits
 ```
 
 Deliberate bugs (mutants) are only tried on GitHub, never on a PC: they change code that deletes and replaces files (SPEC-quality section 7).

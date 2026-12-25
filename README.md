@@ -153,9 +153,10 @@ go run ./cmd/desksafe -experimental  # also shows tools that aren't released yet
 go run ./cmd/desksafe -experimental-delete  # and Delete originals in folder runs
 ```
 
-CI (`.github/workflows/ci.yml`) runs vet, the tests and short fuzzing on Linux,
-and `build.ps1` with all tests on Windows; the Windows job keeps `DeskSafe.exe` with its
-licence files as an artifact.
+CI (`.github/workflows/ci.yml`) runs the static checks, the tests, the race detector and short
+fuzzing on Windows, and the tests that are not only for Windows on Linux too; the job `gui` builds
+`DeskSafe.exe`, starts it and keeps it with its licence files as an artifact. `go tool ci fast` runs
+the static checks and tests on the PC.
 
 ### Third-party WebAssembly modules
 

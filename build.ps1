@@ -1,15 +1,18 @@
 # Builds a stripped Windows binary into .\dist
 #   DeskSafe.exe  the app (its own window, no console)
-param([string]$Version = (git describe --tags --always --dirty 2>$null))
+# -NoChecks leaves out vet and the tests, which CI runs in jobs of their own.
+param([string]$Version = (git describe --tags --always --dirty 2>$null), [switch]$NoChecks)
 if (-not $Version) { $Version = "dev" }
 
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path dist | Out-Null
 
-go vet ./...
-if ($LASTEXITCODE) { exit $LASTEXITCODE }
-go test ./...
-if ($LASTEXITCODE) { exit $LASTEXITCODE }
+if (-not $NoChecks) {
+    go vet ./...
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    go test ./...
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+}
 
 $ld = "-s -w -X main.version=$Version"
 go build -trimpath -ldflags "$ld -H windowsgui" -o dist\DeskSafe.exe .\cmd\desksafe
