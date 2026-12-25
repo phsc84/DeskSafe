@@ -96,7 +96,7 @@ func (o *pictureOptions) of(tool string) img.Options {
 
 const (
 	gpsText = "Remove location (&GPS)"
-	gpsTip  = "Removes the location from EXIF and XMP, and the camera's own data, as it can have it too (not that of iPhones)."
+	gpsTip  = "Removes the location and the city and country from EXIF and XMP, and the camera's own data, as it can have them too (not that of iPhones). Titles and keywords stay."
 )
 
 func newPictures(c common) page {

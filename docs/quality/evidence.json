@@ -13,7 +13,8 @@
     {"date": "2026-12-25", "what": "Ninth full review of the critical packages (RF-46)", "serious": 4, "items": "SF-63, SF-64, SF-65, SF-66"},
     {"date": "2026-12-25", "what": "Tenth full review of the critical packages (RF-47)", "serious": 2, "items": "SF-68, SF-69"},
     {"date": "2026-12-25", "what": "Eleventh review: output compared with the decoders and the PDF viewer of Windows; folderrun, img, pdf, rename and parts of core read (RF-48)", "serious": 5, "items": "SF-70, SF-71, SF-72, SF-73, SF-74"},
-    {"date": "2026-12-25", "what": "Twelfth review: PDFs with rare features compared with the PDF viewer of Windows; audio, audiotag, core, fsutil, protonpass and recycle read (RF-49)", "serious": 2, "items": "SF-77, SF-78"}
+    {"date": "2026-12-25", "what": "Twelfth review: PDFs with rare features compared with the PDF viewer of Windows; audio, audiotag, core, fsutil, protonpass and recycle read (RF-49)", "serious": 2, "items": "SF-77, SF-78"},
+    {"date": "2026-12-25", "what": "Thirteenth review: every sentence shown compared with the code, HEIC files compared with the decoder of Windows, what is behind PDF pages compared before and after; core, folderrun, img, pdf and rename read (RF-50)", "serious": 2, "items": "SF-79, SF-81"}
   ],
   "realUseSince": "",
   "defects": [],

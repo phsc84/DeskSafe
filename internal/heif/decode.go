@@ -168,16 +168,12 @@ type colour struct {
 }
 
 // colourFor picks matrix and range (IM-4b): the file's nclx box, else the
-// stream's VUI, else BT.601 full range.
+// stream's VUI. A stream without one has the limited range (H.265, E.3.1,
+// SF-81); libde265 reports it so, with the matrix 2 (unspecified).
 func colourFor(nclx *Colour, fr *frame) colour {
-	matrix, full := 2, true // unspecified
-	switch {
-	case nclx != nil:
+	matrix, full := fr.matrix, fr.fullRange != 0
+	if nclx != nil {
 		matrix, full = int(nclx.Matrix), nclx.FullRange
-	case fr.matrix != 2 || fr.primaries != 2 || fr.transfr != 2 || fr.fullRange != 0:
-		// The stream has a colour description (libde265 reports 2, 2, 2, 0
-		// when there is none).
-		matrix, full = fr.matrix, fr.fullRange != 0
 	}
 	c := colour{fullRange: full}
 	switch matrix {

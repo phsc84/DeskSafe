@@ -27,6 +27,8 @@ type File struct {
 	Refs    []Ref
 	Idat    bool // store item data in idat instead of mdat
 	Iloc    int  // iloc version (0..2)
+	// IlocFirst puts iloc before iinf, as libheif and others do.
+	IlocFirst bool
 }
 
 type Ref struct {
@@ -154,6 +156,9 @@ func (m *File) meta(base uint32) []byte {
 		Box("pitm", FullBox(0, 0), u16(uint16(m.Primary))),
 		m.iinf(),
 		iloc,
+	}
+	if m.IlocFirst {
+		parts[3], parts[4] = parts[4], parts[3]
 	}
 	if len(m.Refs) > 0 {
 		parts = append(parts, m.iref())

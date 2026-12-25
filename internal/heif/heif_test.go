@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -94,6 +95,51 @@ func TestSingleTile(t *testing.T) {
 			}
 			compare(t, out, out.Rect, readRef(t, name), 0, 0)
 		})
+	}
+}
+
+// TestIlocFirst: the boxes in meta can have any order (SF-80).
+func TestIlocFirst(t *testing.T) {
+	for version := range 3 {
+		m := ht.Photo(readTile(t, "tile8"), 1, 2, 1000, 512)
+		m.Iloc = version
+		want, err := Parse(m.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.IlocFirst = true
+		got, err := Parse(m.Bytes())
+		if err != nil {
+			t.Fatalf("iloc version %d: %v", version, err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("iloc version %d: a different picture", version)
+		}
+	}
+}
+
+// TestRange: which range the values have, by the file, by the stream, and
+// when neither says it (SF-81).
+func TestRange(t *testing.T) {
+	none := frame{bits: 8, matrix: 2, primaries: 2, transfr: 2}
+	full, bt709 := none, none
+	full.fullRange, bt709.matrix = 1, 1
+	for name, tt := range map[string]struct {
+		nclx *Colour
+		fr   frame
+		full bool
+		kr   float64
+	}{
+		"nothing said":       {nil, none, false, 0.299},
+		"stream: full":       {nil, full, true, 0.299},
+		"stream: BT.709":     {nil, bt709, false, 0.2126},
+		"file: full":         {&Colour{Matrix: 6, FullRange: true}, bt709, true, 0.299},
+		"file: limited":      {&Colour{Matrix: 1}, full, false, 0.2126},
+		"file: BT.2020 full": {&Colour{Matrix: 9, FullRange: true}, none, true, 0.2627},
+	} {
+		if c := colourFor(tt.nclx, &tt.fr); c.fullRange != tt.full || c.kr != tt.kr {
+			t.Errorf("%s: %+v", name, c)
+		}
 	}
 }
 

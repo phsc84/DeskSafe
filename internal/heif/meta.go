@@ -1,5 +1,7 @@
 package heif
 
+import "slices"
+
 // item is one entry of iinf with its location and properties.
 type item struct {
 	id          uint32
@@ -120,8 +122,11 @@ func (f *file) readIinf(b box) error {
 		if r.err != nil {
 			return r.err
 		}
-		if _, dup := f.items[it.id]; !dup {
+		if !slices.Contains(f.order, it.id) {
 			f.order = append(f.order, it.id)
+		}
+		if at := f.items[it.id]; at != nil { // iloc came first, as many programs write it (SF-80)
+			it.method, it.baseOffset, it.extents = at.method, at.baseOffset, at.extents
 		}
 		f.items[it.id] = it
 	}
