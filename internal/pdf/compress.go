@@ -72,9 +72,6 @@ func Compress(ctx context.Context, in, out string, level Level, progress func(do
 		return st, err
 	}
 	pc.Configuration = conf
-	if err := api.ValidateContext(ctx, pc); err != nil {
-		return st, err
-	}
 
 	if q, maxDim := level.params(); q > 0 {
 		st = recompressJPEGs(ctx, pc, q, maxDim, progress)
@@ -86,7 +83,7 @@ func Compress(ctx context.Context, in, out string, level Level, progress func(do
 	if err := optimizeContext(ctx, pc); err != nil {
 		return st, err
 	}
-	return st, api.WriteContextFile(ctx, pc, out)
+	return st, writeSame(ctx, pc, out)
 }
 
 // recompressJPEGs re-encodes every eligible DCT image in parallel and keeps

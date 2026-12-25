@@ -139,14 +139,14 @@ func joinPair(n, m string) string {
 	return n + "/" + m
 }
 
-// genreName resolves ID3 genre references: "(17)", "17", "(17)Rock",
-// "(RX)", "(CR)" (AT-8).
+// genreName resolves an ID3 genre reference: "(17)", "17", "(RX)", "(CR)"
+// (AT-8). Anything else stays as it is.
 func genreName(s string) string {
 	if strings.HasPrefix(s, "(") {
 		ref, rest, ok := strings.Cut(s[1:], ")")
 		if ok {
-			if rest != "" && !strings.HasPrefix(rest, "(") {
-				return rest
+			if rest != "" { // a name in brackets, not a reference
+				return s
 			}
 			switch ref {
 			case "RX":

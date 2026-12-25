@@ -20,14 +20,15 @@
 | RF-43 | Sixth full review. Questions: are the fixes of SF-31 to SF-41 right themselves; what does a file say about itself that the code believes without looking (sizes, numbers, flags, types); and what does a write or a deletion take away that no row names? | Developer | done 2026-12-24: 7 serious, SF-42 to SF-49 |
 | RF-44 | Seventh full review. Questions: are the fixes of SF-42 to SF-49 right themselves; what do the libraries (pdfcpu, Ghostscript, the picture decoders) leave out or change without an error; and what happens when two inputs have the same name, number or key? | Developer | done 2026-12-25: 8 serious, SF-50 to SF-58 |
 | RF-45 | Eighth full review. Questions: are the fixes of SF-50 to SF-58 right themselves; what does DeskSafe say to the user that isn't so (a result line, an info line, a report) or not say; and what happens at the borders: an empty file, one of a page, a frame or a sample, the largest one? | Developer | done 2026-12-25: 2 serious, SF-59 to SF-61 |
-| RF-46 | Ninth full review. Questions: are the fixes of SF-59 to SF-61 right themselves; what happens when the output of one tool is the input of the next, or a run is repeated; and where is a value made up, cut or rounded: a date, a name, a number, a size? | Developer | open |
+| RF-46 | Ninth full review. Questions: are the fixes of SF-59 to SF-61 right themselves; what happens when the output of one tool is the input of the next, or a run is repeated; and where is a value made up, cut or rounded: a date, a name, a number, a size? | Developer | done 2026-12-25: 4 serious, SF-62 to SF-67 |
+| RF-47 | Tenth full review. Questions: are the fixes of SF-62 to SF-67 right themselves; what does a library do on its own that DeskSafe doesn't ask for (a default, a second pass, a clean-up); and which path, name or text means something else to Windows or to another program than to DeskSafe? | Developer | open |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | waits for round 4 |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-62, RF-47.
+Next free IDs: SF-68, RF-48.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -94,6 +95,12 @@ Next free IDs: SF-62, RF-47.
 | SF-59 | Serious, rare | A GIF whose first frame is smaller than the picture came out as that frame alone: another size, without a word. | The frame is at its place in the picture (IM-1). | Done |
 | SF-60 | Serious | A PDF converted to PDF/A lost what its properties say beyond title, author, subject and keywords, such as a copyright, without a word, and a folder run deleted the original. The date of creation became today's, and a document without a title got the title "Title". | The date stays, no title is made up, a warning names the rest, and the original stays (PA-4, AN-3, FP-5). | Done |
 | SF-61 | Low | Some texts weren't true: that ID3v2.3 keeps only the year of a whole date, that *Remove location* keeps everything else, that a cancelled Undo was complete, that a WebP with plain transparency is damaged. The confirmation of a folder run didn't name all reasons to keep an original. | Corrected. | Done |
+| SF-62 | Low | A PDF without a title got the title "Untitled" in its metadata when it was converted to PDF/A, and DeskSafe then warned about properties that would be lost in a file that it had made itself. | No title is made up, and "Untitled" of Ghostscript counts as none (PA-4). | Done |
+| SF-63 | Serious | Compress and Edit pages gave the document today's date as its date of creation, and what only its metadata (XMP) say, such as a copyright, was gone, all without a word. | It stays the same document: only the date of change is new. Where the metadata go, with deleted pages and in merged files, the page names it (SPEC-pdf PE-6, PG-6a, MG-6). | Done |
+| SF-64 | Serious, rare | Rename: Windows leaves out a dot or space at the end of a path. A file called "a." from another system was listed, but its neighbour "a" got the new name. | Such an item isn't renamed, and the row says why (RN-9). | Done |
+| SF-65 | Serious, rare | A genre with brackets of its own, such as "(Neo) Classical", was read as " Classical", and written like that when the tag was converted or the genre edited. | Only a reference to an ID3 genre is taken out (AT-8). | Done |
+| SF-66 | Serious | Convert, Resize and Compress lost the resolution of a scan (300 dpi) without a word: it is printed in another size, and a folder run deletes the original. | It is kept (IM-7e). | Done |
+| SF-67 | Low | Proton Pass: of a date with a time, only the day was shown, which can be another one here. | Only midnight is left out (PC-2). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -107,7 +114,7 @@ Next free IDs: SF-62, RF-47.
 |---|---|---|
 | Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 85.3 %, with a new choice of 150 for each package |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44) and 2 (RF-45), all fixed; RF-46 decides |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45) and 4 (RF-46), all fixed; RF-47 decides |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.

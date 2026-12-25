@@ -221,7 +221,8 @@ type Picture struct {
 }
 
 // Load decodes a picture and applies its orientation (IM-5). Metadata is
-// read as IM-7 lists it; GIF, BMP and TIFF carry none over.
+// read as IM-7 lists it; GIF, BMP and TIFF carry none over but the
+// resolution.
 func Load(ctx context.Context, path string) (*Picture, error) {
 	b, err := readFile(path)
 	if err != nil {
@@ -267,7 +268,12 @@ func Load(ctx context.Context, path string) (*Picture, error) {
 		p.Meta = pngMeta(b)
 	case WebP:
 		p.Meta = webpMeta(b)
+	case BMP:
+		p.Meta.Resolution = bmpResolution(b)
+	case TIFF:
+		p.Meta.Resolution = tiffResolution(b)
 	}
+	p.Meta.Resolution = p.Meta.Resolution.turned(orientationOf(f, b))
 	src, err := decode(f, b)
 	if err != nil {
 		return nil, err

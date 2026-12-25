@@ -1,6 +1,7 @@
 package protonpass
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 )
@@ -46,6 +47,18 @@ func TestUnknownListEntries(t *testing.T) {
 	} {
 		if got := show(t, e, find(t, e, title)); !slices.Equal(got, want) {
 			t.Errorf("%s:\n got %q\nwant %q", title, got, want)
+		}
+	}
+}
+
+// TestDatesNotCut: a date is shown without the midnight that it is stored with; another time could belong to the
+// next day here, so it is shown as a whole (SF-67).
+func TestDatesNotCut(t *testing.T) {
+	for in, want := range map[string]string{"2026-03-04T00:00:00.000Z": "2026-03-04", "2026-03-04": "2026-03-04",
+		"2026-03-04T23:00:00Z": "2026-03-04T23:00:00Z", "2026-03-04T00:30:00Z": "2026-03-04T00:30:00Z"} {
+		kind, value := extraValue(rawExtra{Type: "timestamp", Data: map[string]json.RawMessage{"timestamp": json.RawMessage(`"` + in + `"`)}})
+		if kind != Text || value != want {
+			t.Errorf("%s: %s %q, want %q", in, kind, value, want)
 		}
 	}
 }

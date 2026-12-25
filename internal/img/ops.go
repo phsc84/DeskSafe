@@ -87,7 +87,7 @@ func Process(p *Picture, o Options) (*Output, error) {
 		}
 	}
 
-	meta := Meta{ICC: p.Meta.ICC} // IM-6: unchanged
+	meta := Meta{ICC: p.Meta.ICC, Resolution: p.Meta.Resolution} // IM-6: unchanged
 	if !fitsRGB(meta.ICC) {
 		meta.ICC = nil
 		notes = append(notes, noProfile)

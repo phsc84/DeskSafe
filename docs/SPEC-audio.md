@@ -98,7 +98,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
   | REPLAYGAIN_TRACK_GAIN etc. | TXXX:REPLAYGAIN_… | TXXX:REPLAYGAIN_… | REPLAYGAIN_… |
   | any other NAME | TXXX:NAME | TXXX:NAME | NAME |
 
-  The complete table, with the less common frames, lives in `internal/audiotag` and is tested both ways. Numeric ID3 genres (`(17)`, `17`) are read as their names. ID3v1 fields are only TITLE, ARTIST, ALBUM, DATE, COMMENT, TRACKNUMBER and GENRE.
+  The complete table, with the less common frames, lives in `internal/audiotag` and is tested both ways. Numeric ID3 genres (`(17)`, `17`) are read as their names; other brackets belong to the name (SF-65). ID3v1 fields are only TITLE, ARTIST, ALBUM, DATE, COMMENT, TRACKNUMBER and GENRE.
 - **AT-9** Multiple values: Vorbis comments repeat the field; ID3v2.4 separates values with a null character; APEv2 too. ID3v2.3 has no multiple values: they are written joined with `; `, and when read, a v2.3 value is never split (`AC/DC` stays one value).
 - **AT-9a** Pictures: FLAC PICTURE blocks and ID3v2 APIC frames, with type (front cover, back cover, …), MIME type and description. Pictures in APEv2 (`Cover Art (Front)`) are read and turned into the main tag's picture format when the APEv2 tag is removed or a new ID3v2 tag is written; an APEv2 tag that stays keeps its own. A FLAC PICTURE block can hold at most 16 MB (format limit); a larger picture is refused when added (ED-6).
 

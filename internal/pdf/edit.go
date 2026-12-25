@@ -56,7 +56,7 @@ func write(ctx context.Context, pc *model.Context, out string, pages []PageEdit)
 	if err := rearrange(ctx, pc, pages); err != nil {
 		return err
 	}
-	return api.WriteContextFile(ctx, pc, out)
+	return writeSame(ctx, pc, out)
 }
 
 func checkPages(pages []PageEdit, n int) error {
@@ -92,7 +92,7 @@ func copyPages(ctx context.Context, in, out string, n int, pages []PageEdit) ([]
 	if err := api.Collect(ctx, f, &all, []string{fmt.Sprintf("1-%d", n)}, plainConf()); err != nil {
 		return nil, err
 	}
-	pc, err := api.ReadContext(ctx, bytes.NewReader(all.Bytes()), plainConf())
+	pc, err := api.ReadAndValidate(ctx, bytes.NewReader(all.Bytes()), plainConf())
 	if err != nil {
 		return nil, err
 	}
@@ -125,10 +125,9 @@ type page struct {
 	keep bool
 }
 
+// rearrange is given a document that was validated once. A second time, pdfcpu takes metadata that it has seen
+// for missing and removes them (SF-63).
 func rearrange(ctx context.Context, pc *model.Context, edits []PageEdit) error {
-	if err := api.ValidateContext(ctx, pc); err != nil { // also loads what WriteContext needs
-		return err
-	}
 	root, err := pc.Catalog()
 	if err != nil {
 		return err
@@ -236,8 +235,8 @@ func (e *editor) removeRest(ctx context.Context, root types.Dict) error {
 		delete(root, "OpenAction")
 	}
 	// The structure tree and article threads can hold text of any page, and
-	// PieceInfo and the thumbnail in the metadata pictures of one. (pdfcpu
-	// writes no metadata stream anyway; title and author are kept elsewhere.)
+	// PieceInfo and the thumbnail in the metadata pictures of one. (Title and
+	// author are in the Info dictionary, too, which stays.)
 	// The parts of a document for printing say who their pages are for.
 	for _, k := range []string{"StructTreeRoot", "MarkInfo", "Threads", "PieceInfo", "SpiderInfo", "Metadata", "DPartRoot"} {
 		delete(root, k)

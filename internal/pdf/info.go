@@ -27,6 +27,9 @@ type Info struct {
 	Tagged bool
 	// Archive: the file says that it is PDF/A, which no new file does (SF-50).
 	Archive bool
+	// Described: its metadata (XMP) say something that its properties (Info dictionary) don't, such as a
+	// copyright. They go when pages are deleted (SPEC-pdf PE-2).
+	Described bool
 	// Form: the file has form fields. Calculates: their scripts name other fields (SF-52).
 	Form, Calculates bool
 }
@@ -34,14 +37,29 @@ type Info struct {
 // maxMetadata limits what the description of a PDF may unpack to.
 const maxMetadata = 16 << 20
 
-// archive reports whether the document says that it is PDF/A.
-func archive(pc *model.Context, root types.Dict) bool {
+// pdfaPart is in the metadata of a document that says that it is PDF/A.
+const pdfaPart = "pdfaid:part"
+
+// metadata returns the XMP metadata of the document; ok is false if they can't be read.
+func metadata(pc *model.Context, root types.Dict) (xmp []byte, ok bool) {
+	if root["Metadata"] == nil {
+		return nil, true
+	}
 	sd, _, err := pc.DereferenceStreamDict(root["Metadata"])
-	if err != nil || sd == nil {
-		return false
+	if err != nil {
+		return nil, false
+	}
+	if sd == nil {
+		return nil, true
 	}
 	about := *sd
-	return about.DecodeWithLimit(maxMetadata) == nil && bytes.Contains(about.Content, []byte("pdfaid:part"))
+	if about.DecodeWithLimit(maxMetadata) != nil {
+		return nil, false
+	}
+	if c := about.Content; len(c) > 1 && (c[0] == 0 || c[1] == 0 || c[0] >= 0xFE) { // UTF-16, which PDF doesn't allow
+		return nil, false
+	}
+	return about.Content, true
 }
 
 // Open reads a PDF's structure, without checking or drawing pages.
@@ -64,7 +82,11 @@ func Open(ctx context.Context, in string) (Info, error) {
 	if d, err := pc.DereferenceDict(root["StructTreeRoot"]); err == nil && d["K"] != nil {
 		info.Tagged = true
 	}
-	info.Archive = archive(pc, root)
+	xmp, ok := metadata(pc, root)
+	info.Archive = bytes.Contains(xmp, []byte(pdfaPart))
+	about, err := Properties(pc)
+	more, xerr := MoreInXMP(xmp, about)
+	info.Described = !ok || more || err != nil || xerr != nil
 	if _, info.Form = hasForm(pc); info.Form {
 		info.Calculates = calculates(pc)
 	}

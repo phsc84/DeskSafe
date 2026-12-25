@@ -95,6 +95,7 @@
 - [ ] Photos are upright, also front camera, rotated and edited ones.
 - [ ] Colours look like in the Windows Photos app.
 - [ ] Explorer (Properties → Details) and Photos show date, camera and place. With *Remove location (GPS)* the place is gone, the rest stays.
+- [ ] A scanned page (JPEG or PNG with 300 dpi) shows the same resolution in Explorer (Properties → Details) after *Convert* and *Compress*.
 - [ ] No row says that a file is damaged, not kept or has other data that isn't kept, for photos that look right in the Photos app (IM-4c, FC-5). Else send Claude the row's text and the photo's model of phone.
 - [ ] Converting a 12 MP photo feels fast enough (target: about 1 s).
 
@@ -149,7 +150,7 @@
 - [ ] `Ctrl+Z` and `Ctrl+Y` in Edit pages and Merge; opening another PDF with changes asks; closing the window asks.
 - [ ] Drop a PDF, several PDFs and a photo on the start page: the offered tools make sense.
 - [ ] After Merge: *Open* starts the PDF program; *Use in…* → Compress, then → Archive.
-- [ ] **Compress** with several PDFs at once, next to the originals and into a folder; *Cancel* during a large one.
+- [ ] **Compress** with several PDFs at once, next to the originals and into a folder; *Cancel* during a large one. In the properties, the date of creation is still that of the original.
 - [ ] Compression level, format, quality and percentage are as you left them after a restart; *Remove location* and *Delete originals* are off.
 
 ## 8. Audio (copies only)

@@ -14,6 +14,8 @@ type Meta struct {
 	ICC  []byte
 	Exif Exif   // TIFF structure, without "Exif\0\0"
 	XMP  []byte // the XMP packet
+
+	Resolution Resolution // but what EXIF says
 }
 
 var (
@@ -35,6 +37,8 @@ func jpegMeta(b []byte) Meta {
 			break
 		}
 		switch {
+		case marker == 0xE0 && m.Resolution == (Resolution{}):
+			m.Resolution = jfifResolution(seg)
 		case marker == 0xE1 && bytes.HasPrefix(seg, exifHeader) && m.Exif == nil:
 			m.Exif = Exif(bytes.Clone(seg[len(exifHeader):]))
 		case marker == 0xE1 && bytes.HasPrefix(seg, xmpHeader) && m.XMP == nil:
@@ -110,6 +114,8 @@ func pngMeta(b []byte) Meta {
 			}
 		case "eXIf":
 			m.Exif = Exif(bytes.Clone(data))
+		case "pHYs":
+			m.Resolution = pngResolution(data)
 		case "iTXt":
 			if xmp, ok := bytes.CutPrefix(data, []byte(pngXMP+"\x00")); ok {
 				m.XMP = pngText(xmp)
@@ -216,6 +222,9 @@ func jpegWithMeta(enc []byte, m Meta) (out []byte, dropped []string) {
 			out = append(out, p...)
 		}
 	}
+	if m.Resolution.usable() { // comes first
+		seg(0xE0, jfifSegment(m.Resolution))
+	}
 	if len(m.Exif) > 0 {
 		if len(exifHeader)+len(m.Exif) <= maxSegment {
 			seg(0xE1, exifHeader, m.Exif)
@@ -265,6 +274,9 @@ func pngWithMeta(enc []byte, m Meta) []byte {
 		zw.Write(m.ICC) //nolint:errcheck // writes to memory
 		zw.Close()
 		chunk("iCCP", append([]byte("ICC Profile\x00\x00"), z.Bytes()...))
+	}
+	if m.Resolution.usable() {
+		chunk("pHYs", pngResolutionChunk(m.Resolution))
 	}
 	if len(m.Exif) > 0 {
 		chunk("eXIf", m.Exif)

@@ -64,7 +64,8 @@ asks for it (`optimize`).
 ## Page editing
 
 - **PE-1** `Rearrange` changes the page tree of the document that was read and
-  writes that document, so bookmarks, attachments, forms, title and author stay.
+  writes that document, so bookmarks, attachments, forms, title and author stay
+  (PE-6).
   Every page gets the attributes it inherited (`Resources`, `MediaBox`,
   `CropBox`, `Rotate`), then a new, flat `Pages` node lists the kept pages.
   Links, bookmarks and named destinations of some programs name their page by its
@@ -87,15 +88,24 @@ asks for it (`optimize`).
   - the structure tree (tags for screen readers, may hold the text of any page)
     and the destinations of links and bookmarks that lead into it (`SD`, SF-25),
     article threads, document parts (`DPart`, for whom each page is),
-    `PieceInfo`, captured web content, the metadata stream.
+    `PieceInfo`, captured web content, the metadata stream (XMP, may hold a small
+    picture of a page). What the Info dictionary says stays; the page says when
+    XMP says more, such as a copyright (`Described`, SF-63).
 - **PE-3** Attachments stay: they belong to the document, not to a page.
 - **PE-4** When a document can't be changed this way, all its pages are copied
   into a new one (`pdfcpu` Collect), which is changed then, so that PE-2 holds
   there, too; the result names what the file lacks. If that fails as well, there
   is no new file but an error; nor when the document has layers, as the copy would
   show the hidden ones (SF-43).
-- **PE-5** `PageLabels` go when the order or number of pages changes. pdfcpu writes
-  no metadata stream (XMP) in any case.
+- **PE-5** `PageLabels` go when the order or number of pages changes.
+- **PE-6** After Compress and page editing it is still the same document
+  (`writeSame`, SF-63): the date of creation and all other properties stay; only
+  the date of change and the program (`Producer`) are new. The metadata stream
+  (XMP) stays as well unless pages are deleted, without the mark as PDF/A, which
+  nobody checks the new file for (SF-50); if the mark can't be taken out, the
+  stream goes. A document is validated only once: the second time, pdfcpu takes
+  the stream for missing and removes it. A merged file is a new document with
+  today's date and the title and author of the first file.
 
 Tests build a document with a marker text for each page in all of these places
 and search every object of the output for it.

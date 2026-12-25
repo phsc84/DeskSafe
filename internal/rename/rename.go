@@ -56,6 +56,15 @@ func ValidName(name string) error {
 	return nil
 }
 
+// reachable reports whether Windows takes path as it is. It leaves out a dot or space at the end, which other
+// systems allow in names: the path of "a." leads to its neighbour "a", if there is one (SF-64).
+func reachable(path string) error {
+	if abs, err := filepath.Abs(path); err != nil || abs != filepath.Clean(path) {
+		return errors.New("Windows can't rename it: a name in its path ends with a dot or a space, or is reserved.")
+	}
+	return nil
+}
+
 func key(path string) string { return strings.ToLower(filepath.Clean(path)) }
 
 // Check returns, for each op, why it can't be done, or nil (RN-9): the new
@@ -75,6 +84,8 @@ func Check(ops []Op) []error {
 		if filepath.Dir(op.To) != filepath.Dir(op.From) {
 			errs[i] = errors.New("The new name must stay in the same folder.")
 		} else if err := ValidName(filepath.Base(op.To)); err != nil {
+			errs[i] = err
+		} else if err := reachable(op.From); err != nil {
 			errs[i] = err
 		} else if _, err := os.Lstat(op.From); err != nil {
 			errs[i] = missing(op.From)
@@ -125,6 +136,9 @@ func Execute(ops []Op) (now []string, errs []error) {
 		}
 		for _, i := range level { // phase 1: free names other ops want
 			now[i] = filepath.Base(ops[i].From)
+			if errs[i] = reachable(ops[i].From); errs[i] != nil {
+				continue
+			}
 			if !wanted[key(ops[i].From)] || key(ops[i].From) == key(ops[i].To) {
 				continue
 			}

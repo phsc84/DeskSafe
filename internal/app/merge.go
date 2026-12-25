@@ -223,6 +223,9 @@ func (p *mergePage) info() string { // MG-6
 		if f.Tagged {
 			l.tagged++
 		}
+		if f.Described {
+			l.described++
+		}
 		if form && f.Calculates { // the first form keeps its scripts (SPEC-pdf, Merge)
 			l.calculating++
 		}
@@ -231,8 +234,11 @@ func (p *mergePage) info() string { // MG-6
 	return join(" · ", plural(len(p.list), "file"), plural(pages, "page"), l.note())
 }
 
+// moreProperties are what the metadata of a PDF say beyond its title, author and the like (pdf.Info.Described).
+const moreProperties = "additional properties (XMP), such as a copyright"
+
 // losses counts the files with something that a new file doesn't keep (PG-6a).
-type losses struct{ signed, archives, tagged, calculating int }
+type losses struct{ signed, archives, tagged, described, calculating int }
 
 // add counts what no new file keeps, whatever is done.
 func (l *losses) add(f *core.PDF) {
@@ -247,7 +253,8 @@ func (l *losses) add(f *core.PDF) {
 func (l *losses) note() string {
 	lost := func(n int, what string) string { return when(n > 0, plural(n, "file")+" "+what) }
 	return join(" · ", signedNote(l.signed), lost(l.archives, "marked as PDF/A: the mark is lost"),
-		lost(l.tagged, "with tags for screen readers: the tags are lost"), lost(l.calculating, "with calculations in the form: they are lost"))
+		lost(l.tagged, "with tags for screen readers: the tags are lost"), lost(l.described, "with "+moreProperties+": they are lost"),
+		lost(l.calculating, "with calculations in the form: they are lost"))
 }
 
 // signedNote says that signatures don't survive (PG-6a).
@@ -418,8 +425,7 @@ func (p *editPages) show(s *view.Screen) {
 	if open {
 		name = join(" · ", p.file.Name(), plural(len(p.file.Pages), "page"), size(p.file.Size))
 		path = p.file.Path
-		notes = join(" ", when(n < len(p.file.Pages) && p.file.Tagged, "Deleting pages also removes this PDF's tags for screen readers."),
-			when(p.file.Archive, "Marked as PDF/A: the new file isn't."), when(p.file.Signed, signedOne)) // PG-6a
+		notes = p.notes()
 	}
 	rows := [][]view.Button{{choose}, {}, {up, down},
 		{button("top", "To &top", "Move to the top", none, moveTop[E]), button("bottom", "To &bottom", "Move to the bottom", none, moveBottom[E])}, {},
@@ -461,6 +467,19 @@ func (p *editPages) info(marks []bool) string { // PG-7
 }
 
 // write saves pages as a new file; only is Save selection as… (PG-6, PG-9).
+// notes says what a new file won't have (PG-6a).
+func (p *editPages) notes() string {
+	var gone []string
+	if p.file.Tagged {
+		gone = append(gone, "tags for screen readers")
+	}
+	if p.file.Described {
+		gone = append(gone, moreProperties)
+	}
+	return join(" ", when(len(gone) > 0, "Deleting pages, or saving only some, also removes this PDF's "+and(gone)+"."),
+		when(p.file.Archive, "Marked as PDF/A: the new file isn't."), when(p.file.Signed, signedOne))
+}
+
 func (p *editPages) write(pages []pdf.PageEdit, only bool) {
 	f, title, suffix := p.file, "Save edited PDF", "edited"
 	if only {

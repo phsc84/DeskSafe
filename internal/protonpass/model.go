@@ -327,7 +327,9 @@ func extraValue(x rawExtra) (kind, value string) {
 		if v, there := x.Data[k.key]; there {
 			value = text(v)
 			if x.Type == "timestamp" {
-				value, _, _ = strings.Cut(value, "T")
+				if day, clock, ok := strings.Cut(value, "T"); ok && strings.HasPrefix(clock, "00:00") { // a date
+					value = day
+				}
 			}
 			return k.kind, value
 		}
