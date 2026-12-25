@@ -1,5 +1,5 @@
 {
-  "commit": "61e5cf7",
+  "commit": "4246c1d",
   "date": "2026-12-25",
   "checks": {
     "deadcode": [],
@@ -10,24 +10,9 @@
     "vet": []
   },
   "size": {
-    "files": 225,
-    "functions": 1864,
+    "files": 167,
+    "functions": 1446,
     "over": [
-      {
-        "name": "internal/gui/widget/tiles.go TileView.message",
-        "measure": "complexity",
-        "value": 61
-      },
-      {
-        "name": "internal/gui/widget/tiles.go TileView.message",
-        "measure": "lines",
-        "value": 141
-      },
-      {
-        "name": "internal/gui/widget/tiles_paint.go TileView.paintTile",
-        "measure": "complexity",
-        "value": 27
-      },
       {
         "name": "internal/heif/parse.go file.image",
         "measure": "complexity",
@@ -56,7 +41,7 @@
     },
     "internal/app": {
       "statements": 2688,
-      "reached": 2335
+      "reached": 2332
     },
     "internal/audio": {
       "statements": 555,
@@ -110,21 +95,9 @@
       "statements": 1549,
       "reached": 1304
     },
-    "internal/gui/guitest": {
-      "statements": 64,
-      "reached": 0
-    },
     "internal/gui/view": {
       "statements": 69,
       "reached": 48
-    },
-    "internal/gui/widget": {
-      "statements": 1200,
-      "reached": 622
-    },
-    "internal/gui/win32": {
-      "statements": 691,
-      "reached": 110
     },
     "internal/heif": {
       "statements": 683,
@@ -152,7 +125,7 @@
     },
     "internal/preview": {
       "statements": 283,
-      "reached": 238
+      "reached": 240
     },
     "internal/protonpass": {
       "statements": 290,
@@ -181,14 +154,6 @@
     "internal/wasmrt": {
       "statements": 137,
       "reached": 80
-    },
-    "tools/quality": {
-      "statements": 543,
-      "reached": 168
-    },
-    "tools/quality/measure": {
-      "statements": 435,
-      "reached": 403
     }
   },
   "profiles": null,
