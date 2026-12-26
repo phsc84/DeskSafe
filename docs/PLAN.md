@@ -36,7 +36,7 @@
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-97, RF-58.
+Next free IDs: SF-99, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (SF-92 to SF-94)
 
@@ -140,6 +140,8 @@ Next free IDs: SF-97, RF-58.
 | SF-94 | Serious | *Clean up tags* changed all files of the list, also when only some were selected, as ReplayGain did (SF-93). | It changes the selected files, or all if none is selected; the others keep their preview (CL-7). | Done |
 | SF-95 | Low | Found in the test with real files: the tool *Proton Pass export* sounds as if it made an export. | It is called *Proton Pass viewer*, and the sidebar is wider, so that the name fits (UI-2). | Done |
 | SF-96 | Low | Found in the test with real files: only a grey line said that an export can be dropped on the page. | An area with a dotted border shows it (PIN-1, DND-1a). | Done |
+| SF-97 | Low | Found in the test with real files: the vaults of an export were listed in the order of the file. | They are sorted by name (PUI-2a). | Done |
+| SF-98 | Low | Found in the test with real files: the list of the Proton Pass viewer couldn't be sorted. | A click on a column header sorts it (PUI-2a). | Done |
 
 ## Refactoring: round 4, level 3
 

@@ -16,6 +16,7 @@ import (
 	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/gui/view"
 	"github.com/phsc84/desksafe/internal/pdfa"
+	"github.com/phsc84/desksafe/internal/protonpass"
 )
 
 func TestNavigation(t *testing.T) { // UI-2, UI-3
@@ -1058,6 +1059,54 @@ func TestPasswords(t *testing.T) { // SPEC-passwords
 	if w.labelText("old") == "" { // PIN-4
 		t.Error("no warning about an old export")
 	}
+}
+
+func TestPasswordsSorted(t *testing.T) { // SPEC-passwords PUI-2a
+	w := start(t)
+	zip, err := os.ReadFile("../protonpass/testdata/proton.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := w.a.pages["passwords"].(*passwords)
+	w.a.open("passwords")
+	w.drop(w.put("export.zip", zip))
+	w.secret = "correct horse"
+	w.click("unlock")
+	w.settle()
+	if p.data == nil {
+		t.Fatal("not unlocked")
+	}
+	p.sortCol, p.desc = 0, false
+	p.data.Vaults = []string{"00 Shared", "90 Business", "20 Cards", "10 Leona", "10 Jasmin"}
+	p.data.Items = []protonpass.Item{{Title: "Card 10", Vault: "20 Cards"}, {Title: "card 2", Vault: "20 Cards", Subtitle: "zoe"},
+		{Title: "Zoo", Vault: "00 Shared", Subtitle: "Ann"}, {Title: "Älpler", Vault: "10 Leona", Subtitle: "ann"}}
+	p.hay = map[*protonpass.Item]string{}
+	p.arrange()
+	p.filter()
+	w.rows(0, "Älpler", "card 2", "Card 10", "Zoo")
+	var vaults []string
+	f, _ := w.screen().FieldOf("vault")
+	for _, o := range f.Options {
+		vaults = append(vaults, o.Text)
+	}
+	if got := strings.Join(vaults, "|"); got != "All|00 Shared|10 Jasmin|10 Leona|20 Cards|90 Business" {
+		t.Error(got)
+	}
+	w.pick(1)
+	sort := func(col int, want ...string) {
+		t.Helper()
+		w.table("list").Sort(col)
+		w.rows(0, want...)
+		l := w.table("list")
+		if l.SortCol != col || len(l.Selected) != 1 || l.Row(l.Selected[0]).Cells[0].Text != "card 2" {
+			t.Errorf("column %d, selected %v", l.SortCol, l.Selected)
+		}
+	}
+	sort(0, "Zoo", "Card 10", "card 2", "Älpler")
+	sort(3, "Zoo", "Älpler", "card 2", "Card 10") // equal ones by title
+	sort(3, "card 2", "Card 10", "Älpler", "Zoo")
+	sort(1, "Zoo", "Älpler", "card 2", "Card 10") // without a value last
+	sort(1, "card 2", "Älpler", "Zoo", "Card 10")
 }
 
 func TestSettingsFile(t *testing.T) { // AR-8

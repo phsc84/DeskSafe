@@ -94,6 +94,7 @@ Every item shows its title, type, vault, folder, date of the last change and the
 
 - **PUI-1** A page like the others (SPEC-gui UI-1, UI-2): sidebar, breadcrumb. Unlike theirs, its decrypted state doesn't outlast leaving the page (PW-2); the chosen file does.
 - **PUI-2** Search filters as you type, with DB-3's matching rules, over every value that isn't secret (title, email, username, URLs, vault, …). Secrets are never searched.
+- **PUI-2a** The list is sorted by title. A click on a column header sorts by that column, another one reverses; items with the same value are by title, those without a value last. The vaults in **Vault** are sorted by name. Sorting ignores case and accents, and puts 2 before 10 (SF-97, SF-98).
 - **PUI-3** Reveal: one secret at a time. It is masked again after 30 s, when another one is revealed, when another item is selected, and on Lock. Not on window blur, because the point is often to read it and type it elsewhere.
 - **PUI-4** Copy puts the value on the clipboard. For a secret, the line below shows "Copied. The clipboard is cleared in 30 s."; it is cleared then, on Lock, when leaving the page and when DeskSafe ends, but only if it still holds what DeskSafe copied: `internal/clipboard` compares the clipboard's sequence number and never reads its content. A copied secret carries Windows' marks that keep it out of the clipboard history (Win+V), the cloud clipboard and clipboard monitors (`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory`, `CanUploadToCloudClipboard`).
 - **PUI-5** URLs are plain text, never links.
@@ -140,7 +141,7 @@ The threat, in addition to SPEC-gui section 4: secrets reaching the disk, the cl
 
 ## 12. Changes
 
-**2026-12-26**, from the test with real files: the tool is called **Proton Pass viewer** instead of Proton Pass export (SF-95); the drop area (PIN-1, SF-96).
+**2026-12-26**, from the test with real files: the tool is called **Proton Pass viewer** instead of Proton Pass export (SF-95); the drop area (PIN-1, SF-96); vaults sorted by name, the list sortable by each column (PUI-2a, SF-97, SF-98).
 
 **Draft 3 (2026-12-24)**, from the viewer in Chrome to a page of the window. Ended: PW-5 (build of the WebAssembly module), section 3a (engines compared), PS-4 (checks in Chrome), PSEC-1 (shape of the API), PSEC-3 (headers and Content-Security-Policy), PSEC-5 and PSEC-6 (browser extensions), section 10. New meaning: PW-1 to PW-4, PIN-2, PUI-1, PUI-4, PUI-6, PUI-7, PSEC-2, PSEC-4. The old text is in the Git history.
 
