@@ -5,7 +5,7 @@ package recycle
 
 import "errors"
 
-// ErrNotRecycled: the file couldn't be moved to the Recycle Bin and is still
+// ErrNotRecycled says that the file couldn't be moved to the Recycle Bin and is still
 // where it was. Recycle never falls back to deleting permanently.
 var ErrNotRecycled = errors.New("couldn't be moved to the Recycle Bin")
 

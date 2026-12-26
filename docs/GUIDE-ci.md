@@ -12,8 +12,8 @@ GitHub runs these jobs on every push to a branch ([.github/workflows/ci.yml](../
 
 | Job | Checks | On the PC | Section |
 |---|---|---|---|
-| `static` | formatting, `go vet`, the build, staticcheck, known vulnerabilities, dead code, size of functions and files | `go tool ci static` | 3 |
-| `test` | `go test` | `go tool ci test` | 4 |
+| `static` | formatting, `go vet`, the build, staticcheck, known vulnerabilities, dead code, the list of third-party code, size of functions and files | `go tool ci static` | 3 |
+| `test` | `go test`, the coverage floor of each package, every benchmark once | `go tool ci test` | 4 |
 | `race` | `go test -race` on Windows | `go tool ci race` | 5 |
 | `linux` | the same on Linux, for the code that is not only for Windows | – | 5 |
 | `fuzz` | every fuzz target for 60 seconds | `go tool ci fuzz` | 6 |
@@ -29,14 +29,18 @@ Find the failing step, reproduce it on the PC, fix the cause and not the check: 
 
 ## 3. static: format, vet, build, analysis
 
-- **The tools** have their versions in `docs/quality/project.json` and are installed on first use.
+- **The tools** are pinned in the `tool` block of `go.mod`. One package alone: `go tool staticcheck ./internal/<package>`; more about a vulnerability: `go tool govulncheck -show verbose ./...`.
 - **staticcheck:** the checks that are turned off, and why, are in [staticcheck.conf](../staticcheck.conf).
 - `third_party/` is left out: it is the code of others.
+- **licences:** a new Go module in the program also gets its line in [THIRD_PARTY_LICENSES](../THIRD_PARTY_LICENSES), and one that is gone loses it. The programs of a release are in `scripts/licences.json`.
 - **size:** the limits are in [SPEC-quality.md](SPEC-quality.md) section 3, the exceptions with their reasons in `docs/quality/project.json`.
 
 ## 4. test: tests and coverage
 
-DeskSafe has no coverage floors. Tests make their own files; none may need a real document or picture. The tests of the window need Windows; what isn't only for Windows runs on Linux too (section 5).
+- **Coverage floors** are in [scripts/ci/test-coverage-floors.txt](../scripts/ci/test-coverage-floors.txt), one line per package. A lower floor needs a reason in the plan ([PLAN.md](PLAN.md)).
+- **Benchmarks** are in `audiodec`, `heif`, `img`, `loudness` and `rename`; CI runs each once. How to compare them: [GUIDE-development.md](GUIDE-development.md) section 4.
+
+Tests make their own files; none may need a real document or picture. The tests of the window need Windows; what isn't only for Windows runs on Linux too (section 5).
 
 ## 5. race: race detector
 

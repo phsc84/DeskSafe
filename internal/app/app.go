@@ -363,7 +363,7 @@ func (a *App) Used() {
 	}
 }
 
-// Hidden: see Used.
+// Hidden tells the pages that the window is hidden or shown again; see Used.
 func (a *App) Hidden(hidden bool) {
 	if p, ok := a.pages["passwords"].(*passwords); ok {
 		p.hide(hidden)

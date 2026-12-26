@@ -20,7 +20,7 @@ const MaxFiles = 20000
 
 var maxFiles = MaxFiles // tests lower it
 
-// ErrTooMany: the folder has more than MaxFiles matching files.
+// ErrTooMany says that the folder has more than MaxFiles matching files.
 var ErrTooMany = errors.New("More than 20,000 files. Choose a smaller folder.")
 
 // Options are the choices that decide which files a run has.

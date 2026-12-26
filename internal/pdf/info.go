@@ -10,7 +10,7 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-// ErrNeedsPassword: the file can't be opened without its password.
+// ErrNeedsPassword says that the file can't be opened without its password.
 var ErrNeedsPassword = errors.New("This PDF needs a password to open. Remove the password first.")
 
 // Info is what the page shows of a PDF before anything is written.

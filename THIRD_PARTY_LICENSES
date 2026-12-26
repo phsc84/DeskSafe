@@ -3,8 +3,9 @@ Third-party code in DeskSafe
 
 DeskSafe is licensed under the GNU General Public License v3.0 (LICENSE).
 It includes the following third-party code. Licence texts that aren't
-reproduced here are in the files named; those of all Go modules, as built, in
-licenses/Go-modules.txt of a release (made by tools/licences).
+reproduced here are in the files named; those of all Go modules, as built, and
+of Go itself are in the file Go-modules.txt in the folder licenses of a
+release (made by "go tool licences").
 
 
 Ghostscript 10.08.1 (compiled to WebAssembly)
@@ -72,25 +73,20 @@ Source:   https://github.com/adobe-type-tools/agl-aglfn
 Copyright: 2002-2019 Adobe
 
 
-wazero (WebAssembly runtime for Go)
------------------------------------
-Licence:  Apache License 2.0
-Source:   https://github.com/tetratelabs/wazero
-Copyright: the wazero authors
+Go modules
+----------
+Each line begins with the module; CI compares the list with what is built.
 
-
-pdfcpu (PDF processing)
------------------------
-Licence:  Apache License 2.0
-Source:   https://github.com/pdfcpu/pdfcpu
-Copyright: the pdfcpu authors
-
-
-Go modules golang.org/x/crypto, x/image, x/sys, x/text
-------------------------------------------------------
-Licence:  BSD 3-Clause
-Source:   https://go.googlesource.com/
-Copyright: the Go Authors
+github.com/pdfcpu/pdfcpu            Apache License 2.0, Copyright the pdfcpu
+                                    authors; PDF processing
+github.com/phsc84/safekit           GPL-3.0, the window toolkit, shared with
+                                    RestoreSafe and TidySafe
+github.com/tetratelabs/wazero       Apache License 2.0, Copyright the wazero
+                                    authors; WebAssembly runtime for Go
+golang.org/x/crypto                 BSD 3-Clause, Copyright the Go Authors
+golang.org/x/image                  BSD 3-Clause, Copyright the Go Authors
+golang.org/x/sys                    BSD 3-Clause, Copyright the Go Authors
+golang.org/x/text                   BSD 3-Clause, Copyright the Go Authors
 
 
 Go modules of the Proton Pass export viewer (OpenPGP)
@@ -103,7 +99,7 @@ github.com/cloudflare/circl         BSD 3-Clause, Copyright Cloudflare
 Other Go modules (indirect, through pdfcpu)
 -------------------------------------------
 github.com/hhrutter/tiff            BSD 3-Clause
-github.com/clipperhouse/uax29       MIT
+github.com/clipperhouse/uax29/v2    MIT
 github.com/mattn/go-runewidth       MIT
 github.com/xdg-go/stringprep        Apache License 2.0
 go.yaml.in/yaml/v3                  MIT and Apache License 2.0

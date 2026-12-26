@@ -12,7 +12,7 @@ import (
 	"os"
 )
 
-// SameFormatError: the picture already has the target format, whatever its
+// SameFormatError says that the picture already has the target format, whatever its
 // extension says (SPEC-folders FC-2).
 type SameFormatError struct{ Format string }
 

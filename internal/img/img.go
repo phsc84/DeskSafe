@@ -73,7 +73,7 @@ type Info struct {
 	Width, Height int // as displayed, after orientation
 }
 
-// ErrUnknownFormat: not a picture DeskSafe reads.
+// ErrUnknownFormat says that the file is not a picture DeskSafe reads.
 var ErrUnknownFormat = errors.New("Not a supported picture (HEIC, WebP, JPEG, PNG, GIF, BMP, TIFF)")
 
 func tooLarge(w, h int) error {

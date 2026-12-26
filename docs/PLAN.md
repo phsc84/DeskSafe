@@ -36,7 +36,7 @@
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-104, RF-58.
+Next free IDs: SF-105, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (SF-92 to SF-94)
 
@@ -147,6 +147,7 @@ Next free IDs: SF-104, RF-58.
 | SF-101 | Low | Asked for by the user 2026-12-26: the dot folders of the three programs differed, and GitHub allowed a merge into `main` with red checks. | The same `.github`, `.vscode` and `.editorconfig` in all three; `main` requires green checks (`.github/rulesets`). | Done |
 | SF-102 | Low | Asked for by the user 2026-12-26: `main` was not protected in `wazero-libflac`, `wazero-mpg123` and safekit, and the rules of the other two forks were on GitHub only. | The same rules in all four forks, as files in each repository (SPEC-thirdparty TP-1d); safekit also protects its version tags. | Done |
 | SF-103 | Low | Asked for by the user 2026-12-26: DeskSafe had no guide for development and none for CI, and its CONTRIBUTING had other sections than RestoreSafe's. | GUIDE-development and GUIDE-ci as in RestoreSafe and TidySafe; CONTRIBUTING has the same seven sections in all three. | Done |
+| SF-104 | Low | Asked for by the user 2026-12-26: differences to RestoreSafe and TidySafe without a reason. Nothing compared THIRD_PARTY_LICENSES with what is built: safekit was missing in it, and one module had an old path. Coverage could fall unnoticed. | `go tool licences` of safekit 0.7.0 checks the list; coverage floors, and every benchmark once, in CI; all checks of staticcheck but ST1005; the tools pinned in `go.mod`; a SECURITY.md, with private reports turned on at GitHub. | Done |
 
 ## Refactoring: round 4, level 3
 
