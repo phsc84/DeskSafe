@@ -4,3 +4,9 @@ dist/
 /desksafe
 /sandbox/
 *.syso
+
+# Settings of the editor: only the shared ones
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
