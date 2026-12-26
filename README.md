@@ -135,54 +135,19 @@ over from versions before the native window and can be deleted. So can `%APPDATA
 older versions made, unless you use the program pdfcpu yourself.)
 **Settings file** at the bottom of the sidebar shows the file in Explorer.
 
-## Build
+## Development setup
 
-Requires Go 1.27. `go.mod` names the exact version, the oldest one that may build DeskSafe; an older Go downloads it by itself. On Windows:
+Requires [Go](https://go.dev/dl/) 1.27; `go.mod` names the exact version. On Windows:
 
-```
+```powershell
 go tool ci fast                  # static checks and tests
 .\scripts\build-dev.ps1          # builds sandbox\DeskSafe.exe
 ```
 
-Development (window and dialogs need Windows, everything else runs anywhere). `go run` needs
-`scripts\build-dev.ps1` once before: it writes the manifest that the window needs.
-
-```
-go test -race ./...
-go run ./cmd/desksafe                # the released tools
-go run ./cmd/desksafe -experimental  # also shows tools that aren't released yet
-go run ./cmd/desksafe -experimental-delete  # and Delete originals in folder runs
-```
-
-CI (`.github/workflows/ci.yml`) runs the static checks, the tests, the race detector and short
-fuzzing on Windows, and the tests that are not only for Windows on Linux too; the job `gui` builds
-`DeskSafe.exe`, starts it and keeps it with its licence files as an artifact. `go tool ci fast` runs
-the static checks and tests on the PC.
-
-### Third-party WebAssembly modules
-
-Ghostscript and libde265 are compiled to WebAssembly in DeskSafe's own
-forks ([wazero-ghostscript](https://github.com/phsc84/wazero-ghostscript),
-[wazero-libde265](https://github.com/phsc84/wazero-libde265)) and embedded
-from `third_party/`; [wazero](https://wazero.io) runs them, without CGo,
-DLLs or files unpacked to disk. To update one:
-
-```
-third_party/update.sh ghostscript v0.3.0   # downloads, checks SHA-256
-go test ./...
-```
-
-Rules for the forks, updates and security: [docs/SPEC-thirdparty.md](docs/SPEC-thirdparty.md).
-
-### Version and releases
-
-`winres/winres.json` has the version, the only place where it is set, and what Windows shows about
-the program. Each build makes the manifest, the icon and the version information from it with the
-tool `winres` of [safekit](https://github.com/phsc84/safekit); a plain `go build` has none of them.
-`scripts\build-dev.ps1` names the time and the commit in the version, for example
-`1.0.0+dev.20261226T1010Z.5c924b2`. `scripts\build-release.ps1` builds `main` and writes the ZIP,
-its checksum and the release notes (from `release-notes\`) to `dist\`. RestoreSafe and TidySafe
-are built with the same scripts; what differs is in `scripts\build-app.ps1`.
+Setting up a machine, the builds, the start options for tools that aren't released yet, and the
+WebAssembly modules: [docs/GUIDE-development.md](docs/GUIDE-development.md). Branches, commits, pull
+requests and releases: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md). The CI jobs:
+[docs/GUIDE-ci.md](docs/GUIDE-ci.md).
 
 ## Layout
 
