@@ -197,23 +197,11 @@ func (w *window) drop(paths ...string) {
 	w.settle()
 }
 
-// step runs the next posted function.
-func (w *window) step() {
-	w.t.Helper()
-	select {
-	case f := <-w.posts:
-		f()
-	case <-time.After(20 * time.Second):
-		w.t.Fatal("nothing happens")
-	}
-}
-
 // choosing presses a button whose dialog returns these paths.
 func (w *window) choosing(id string, paths ...string) {
 	w.t.Helper()
 	w.dlg.paths = paths
 	w.click(id)
-	w.step()
 	w.settle()
 }
 
@@ -222,7 +210,6 @@ func (w *window) saving(id, path string) {
 	w.t.Helper()
 	w.dlg.save = path
 	w.click(id)
-	w.step()
 	w.settle()
 }
 
