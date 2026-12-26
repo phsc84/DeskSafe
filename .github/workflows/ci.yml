@@ -80,4 +80,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: DeskSafe
-          path: dist/
+          path: |
+            sandbox/DeskSafe.exe
+            sandbox/licenses/

@@ -7,14 +7,14 @@ import (
 	"testing"
 )
 
-// TP-7: every embedded module is in THIRD_PARTY_LICENSES, and build.ps1 puts
+// TP-7: every embedded module is in THIRD_PARTY_LICENSES, and build-app.ps1 puts
 // its licence text next to the exe.
 func TestModulesHaveLicences(t *testing.T) {
 	list, err := os.ReadFile("../THIRD_PARTY_LICENSES")
 	if err != nil {
 		t.Fatal(err)
 	}
-	build, err := os.ReadFile("../build.ps1")
+	build, err := os.ReadFile("../scripts/build-app.ps1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestModulesHaveLicences(t *testing.T) {
 			t.Errorf("%s isn't in THIRD_PARTY_LICENSES", dir)
 		}
 		if !strings.Contains(string(build), `third_party\`+dir+`\`) {
-			t.Errorf("build.ps1 doesn't copy the licence of %s", dir)
+			t.Errorf("build-app.ps1 doesn't copy the licence of %s", dir)
 		}
 	}
 }

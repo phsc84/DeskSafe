@@ -46,7 +46,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 
 - **TP-5** The DeskSafe repository holds each module in `third_party/<name>/`: the `.wasm` file, `VERSION`, `SHA256SUMS` and the licence texts, plus `embed.go`, a Go package of the same name that embeds them (`Wasm []byte`, `Version string`). Only packages that import it put the module into the exe.
 - **TP-6** `embed_test.go` checks that the embedded module matches its `SHA256SUMS`. Updating a module: `third_party/update.sh <name> <tag>` downloads the fork's release, checks the checksum and replaces the three files; then run the tests and the regression sets (SPEC-pdfa section 12, SPEC-images section 9), and update the licence texts if they changed.
-- **TP-7** The release notes of each DeskSafe release name every embedded module with its upstream version and fork tag, linked to the fork repository. This is the "corresponding source" for LGPL-3.0 and AGPL-3.0. `THIRD_PARTY_LICENSES` lists all third-party code; `build.ps1` copies it and the licence texts to `dist\licenses`.
+- **TP-7** The release notes of each DeskSafe release name every embedded module with its upstream version and fork tag, linked to the fork repository. This is the "corresponding source" for LGPL-3.0 and AGPL-3.0. `THIRD_PARTY_LICENSES` lists all third-party code; `scripts\build-release.ps1` puts it and the licence texts into the ZIP.
 
 ## 4. Runtime (`internal/wasmrt`)
 

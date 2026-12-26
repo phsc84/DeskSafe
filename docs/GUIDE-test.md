@@ -67,7 +67,7 @@
 2. **Start DeskSafe** with the experimental tools and *Delete originals*:
 
    ```
-   C:\dev\DeskSafe\dist\DeskSafe.exe -experimental-delete
+   C:\dev\DeskSafe\sandbox\DeskSafe.exe -experimental-delete
    ```
 
 3. **Work through** sections 2 to 9, on **copies** of your files throughout.

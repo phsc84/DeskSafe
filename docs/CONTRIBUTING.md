@@ -20,8 +20,8 @@ CI runs on every pull request with the runner that RestoreSafe, TidySafe and Des
 
 ```powershell
 go tool ci fast                      # static checks, size limits, tests
-go tool ci gui                       # builds dist\DeskSafe.exe, starts it and closes it
-.\build.ps1                          # vet, tests, dist\DeskSafe.exe
+go tool ci gui                       # builds sandbox\DeskSafe.exe, starts it and closes it
+.\scripts\build-dev.ps1              # sandbox\DeskSafe.exe
 .\scripts\check-start.ps1            # the built program starts, shows its window and ends
 ```
 
@@ -38,3 +38,4 @@ The standing constraints are in [SPEC-refactoring.md](SPEC-refactoring.md) secti
 - **No private files** in the repository, also not in tests: they make their own.
 - Imports point downward only (`TestLayers`). Comments cite the requirement they implement.
 - The window toolkit (`win32`, `widget`) is in [safekit](https://github.com/phsc84/safekit), shared with RestoreSafe and TidySafe. A change there is a pull request and a new version of safekit, which all three programs then use.
+- All three are built with the same scripts: `build-common.ps1`, `build-dev.ps1` and `build-release.ps1` in `scripts/`. A change is made in all of them; what differs is in `build-app.ps1`.

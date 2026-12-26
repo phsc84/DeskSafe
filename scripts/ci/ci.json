@@ -2,7 +2,7 @@
   "out": "sandbox/ci",
   "fuzztime": "60s",
   "steps": [
-    {"job": "gui", "name": "build", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "build.ps1", "-NoChecks"]},
+    {"job": "gui", "name": "build", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/build-dev.ps1", "-Licenses"]},
     {"job": "gui", "name": "start check", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/check-start.ps1"]}
   ]
 }
