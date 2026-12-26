@@ -137,7 +137,7 @@ older versions made, unless you use the program pdfcpu yourself.)
 
 ## Build
 
-Requires Go 1.27. On Windows:
+Requires Go 1.27. `go.mod` names the exact version, the oldest one that may build DeskSafe; an older Go downloads it by itself. On Windows:
 
 ```
 go mod tidy

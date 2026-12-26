@@ -1,6 +1,6 @@
 module github.com/phsc84/desksafe
 
-go 1.27
+go 1.27.5
 
 require (
 	github.com/ProtonMail/go-crypto v1.5.2
