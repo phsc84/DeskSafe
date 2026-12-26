@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -36,6 +37,9 @@ type passwords struct {
 	query   string
 	vault   string
 	trash   bool
+	order   []*protonpass.Item // all, as sorted (PUI-2a)
+	sortCol int
+	desc    bool
 	shown   []*protonpass.Item
 	item    *protonpass.Item
 
@@ -135,6 +139,7 @@ func (p *passwords) unlock() {
 			}
 			p.hay[it] = fold(strings.Join(l, "\n"))
 		}
+		p.arrange()
 		p.filter()
 		p.a.front.Focus("find")
 		p.tick()
@@ -146,7 +151,7 @@ func (p *passwords) lock(why string) {
 	if p.data == nil {
 		return
 	}
-	p.data, p.hay, p.shown, p.item, p.revealed, p.query, p.vault = nil, nil, nil, nil, nil, "", ""
+	p.data, p.hay, p.order, p.shown, p.item, p.revealed, p.query, p.vault = nil, nil, nil, nil, nil, nil, "", ""
 	if c := p.a.env.Clipboard; c != nil {
 		c.Clear()
 	}
@@ -207,10 +212,49 @@ func (p *passwords) tick() {
 	})
 }
 
+// itemColumns are the columns of the list with what they are sorted by.
+var itemColumns = []struct {
+	view.Column
+	text func(*protonpass.Item) string
+}{
+	{view.Column{Title: "Title", Width: 110, Grow: 2, Sort: true}, func(it *protonpass.Item) string { return it.Title }},
+	{view.Column{Title: "Username / email", Width: 136, Grow: 2, Sort: true}, func(it *protonpass.Item) string { return it.Subtitle }},
+	{view.Column{Title: "Type", Width: 78, Sort: true}, func(it *protonpass.Item) string { return it.Type }},
+	{view.Column{Title: "Vault", Width: 70, Sort: true}, func(it *protonpass.Item) string { return it.Vault }},
+}
+
+// arrange sorts the vaults by name and the items by the chosen column, equal ones by title (PUI-2a).
+func (p *passwords) arrange() {
+	slices.SortStableFunc(p.data.Vaults, natural)
+	p.order = make([]*protonpass.Item, len(p.data.Items))
+	for i := range p.data.Items {
+		p.order[i] = &p.data.Items[i]
+	}
+	text := itemColumns[p.sortCol].text
+	slices.SortStableFunc(p.order, func(a, b *protonpass.Item) int {
+		x, y := text(a), text(b)
+		if x == "" || y == "" { // those without a value come last either way
+			return cmp.Or(cmp.Compare(btoi(x == ""), btoi(y == "")), natural(a.Title, b.Title))
+		}
+		c := natural(x, y)
+		if p.desc {
+			c = -c
+		}
+		return cmp.Or(c, natural(a.Title, b.Title))
+	})
+}
+
+// sort sorts by a column; a second click reverses.
+func (p *passwords) sort(col int) {
+	p.desc = p.sortCol == col && !p.desc
+	p.sortCol = col
+	p.arrange()
+	p.filter()
+}
+
 func (p *passwords) filter() {
 	p.shown = nil
-	for i := range p.data.Items {
-		it := &p.data.Items[i]
+	for _, it := range p.order {
 		if (p.trash || !it.Trashed) && (p.vault == "" || it.Vault == p.vault) && matches(p.query, p.hay[it]) {
 			p.shown = append(p.shown, it)
 		}
@@ -344,8 +388,11 @@ func (p *passwords) show(s *view.Screen) {
 		sel = []int{i}
 	}
 	shown := p.shown
-	list := view.Table{ID: "list", Name: "Items", Single: true, Count: len(shown), Selected: sel, SortCol: -1, Empty: "No matches.",
-		Columns: []view.Column{{Title: "Title", Width: 130, Grow: 2}, {Title: "Username / email", Width: 120, Grow: 2}, {Title: "Type", Width: 80}, {Title: "Vault", Width: 80}},
+	var columns []view.Column
+	for _, c := range itemColumns {
+		columns = append(columns, c.Column)
+	}
+	list := view.Table{ID: "list", Name: "Items", Single: true, Count: len(shown), Selected: sel, Columns: columns, Sort: p.sort, SortCol: p.sortCol, Desc: p.desc, Empty: "No matches.",
 		Row: func(i int) view.Rec {
 			it := shown[i]
 			return view.Rec{Cells: []view.Cell{{Text: it.Title + when(it.Trashed, " (in trash)")}, {Text: it.Subtitle, Quiet: true}, {Text: it.Type, Quiet: true}, {Text: it.Vault, Quiet: true}}}
@@ -368,7 +415,7 @@ func (p *passwords) show(s *view.Screen) {
 	if len(shown) != all {
 		number = count(len(shown)) + " of " + number
 	}
-	s.Blocks = append(s.Blocks, view.Row{ID: "tools", Items: items}, view.Beside{Width: 380, Main: []view.Block{list}, Side: p.details()},
+	s.Blocks = append(s.Blocks, view.Row{ID: "tools", Items: items}, view.Beside{Width: 360, Main: []view.Block{list}, Side: p.details()},
 		view.Text{ID: "count", Text: number + " · " + plural(len(p.data.Vaults), "vault"), Quiet: true})
 }
 

@@ -192,6 +192,7 @@ Export and passphrase stay with you: nothing of them goes to Claude or into the 
 
 - [ ] Before a file is open, a dotted border shows where to drop an export; dropping one there opens it.
 - [ ] *Open export…* with your own export: it unlocks, in under 5 s, and the number of items fits Proton Pass (count the trash with *Show trash*).
+- [ ] The vaults are sorted by name; a click on a column header sorts the list, another one reverses it.
 - [ ] Spot checks against Proton Pass: a login with 2FA (same code), a card, a note, an item with extra fields.
 - [ ] Copy a password, paste it into Notepad and stay there: after 30 s Ctrl+V pastes nothing. Copy a password, then other text: that text is still there after 30 s.
 - [ ] Copy a password and close the window: the clipboard is empty.
