@@ -174,7 +174,7 @@ go test ./...
 Rules for the forks, updates and security: [docs/SPEC-thirdparty.md](docs/SPEC-thirdparty.md).
 
 `cmd/desksafe/rsrc_windows_*.syso` (manifest, icon, version info) are
-generated from `winres/` and committed. To regenerate:
+generated from `winres/` and `assets/icon/DeskSafe_light.ico` and committed. To regenerate:
 
 ```
 go run github.com/tc-hib/go-winres@latest make --in winres/winres.json --out cmd/desksafe/rsrc --arch amd64
@@ -203,7 +203,8 @@ internal/folderrun/  folder runs: scan, run, deleting originals, report
 internal/recycle/    Recycle Bin, drives without one, sleep prevention (Windows)
 internal/wasmrt/     wazero runtime shared by the WebAssembly modules
 third_party/         embedded WebAssembly modules (Ghostscript, libde265)
-winres/              manifest, icon, version info
+assets/icon/         the program icon: drawing (SVG), .ico, pictures (PNG)
+winres/              manifest, version info
 docs/                specifications, plan, guides; docs/README.md is the index
 ```
 
