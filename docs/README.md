@@ -5,7 +5,9 @@ What the names mean, how work is planned and where a fact belongs: [SPEC-docs.md
 | Document | Covers | Status |
 |---|---|---|
 | [PLAN.md](PLAN.md) | The work on 1.0: what is open, changes (SF items), the refactoring round (RF items) | Living |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Rules of the project: branches, checks, rules of the code | Living |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Rules of the project: branches, commits, pull requests, checks, rules of the code, releases | Living |
+| [GUIDE-development.md](GUIDE-development.md) | Setting up a machine, the icon, building, manual tests | Living |
+| [GUIDE-ci.md](GUIDE-ci.md) | The CI jobs: what each checks, what is DeskSafe's own; the general part is in safekit | Living |
 | [GUIDE-test.md](GUIDE-test.md) | The manual checklist: the test with real files | Living |
 | [SPEC-gui.md](SPEC-gui.md) | The window: architecture, security, dialogs, pages, packages and layers | Living |
 | [SPEC-pdf.md](SPEC-pdf.md) | The PDF tools: merge, edit pages, compress | Living |

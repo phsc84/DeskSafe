@@ -36,7 +36,7 @@
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-103, RF-58.
+Next free IDs: SF-104, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (SF-92 to SF-94)
 
@@ -143,9 +143,10 @@ Next free IDs: SF-103, RF-58.
 | SF-97 | Low | Found in the test with real files: the vaults of an export were listed in the order of the file. | They are sorted by name (PUI-2a). | Done |
 | SF-98 | Low | Found in the test with real files: the list of the Proton Pass viewer couldn't be sorted. | A click on a column header sorts it (PUI-2a). | Done |
 | SF-99 | Low | Asked for by the user 2026-12-26: DeskSafe, TidySafe and RestoreSafe should look like one family. The icon had one size only, which Windows scaled. | A new icon, a desk, in the style of RestoreSafe's, with seven sizes from 16 to 256 px; it is in `assets/icon/`. | Done |
-| SF-100 | Low | Asked for by the user 2026-12-26: the three programs were built in different ways. The version in the properties of the exe was typed by hand and stayed at 0.5.0. | The same scripts and the same resources in all three (README *Version and releases*); the version is set in `winres/winres.json` only. Test builds are in `sandbox/`, releases in `dist/`. safekit 0.6.0 replaces `go-winres`. | Done |
+| SF-100 | Low | Asked for by the user 2026-12-26: the three programs were built in different ways. The version in the properties of the exe was typed by hand and stayed at 0.5.0. | The same scripts and the same resources in all three (GUIDE-development section 3); the version is set in `winres/winres.json` only. Test builds are in `sandbox/`, releases in `dist/`. safekit 0.6.0 replaces `go-winres`. | Done |
 | SF-101 | Low | Asked for by the user 2026-12-26: the dot folders of the three programs differed, and GitHub allowed a merge into `main` with red checks. | The same `.github`, `.vscode` and `.editorconfig` in all three; `main` requires green checks (`.github/rulesets`). | Done |
 | SF-102 | Low | Asked for by the user 2026-12-26: `main` was not protected in `wazero-libflac`, `wazero-mpg123` and safekit, and the rules of the other two forks were on GitHub only. | The same rules in all four forks, as files in each repository (SPEC-thirdparty TP-1d); safekit also protects its version tags. | Done |
+| SF-103 | Low | Asked for by the user 2026-12-26: DeskSafe had no guide for development and none for CI, and its CONTRIBUTING had other sections than RestoreSafe's. | GUIDE-development and GUIDE-ci as in RestoreSafe and TidySafe; CONTRIBUTING has the same seven sections in all three. | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -212,5 +213,5 @@ Comments and tests still name the IDs of phase 5. Their rules are now here:
 | WN-4 | Leftovers of a crash | DLG-2a |
 | WN-5 | Checks on Windows | GUIDE-test 7, 7a |
 | AC-1 to AC-4 | One batch engine, jobs with a reporter, handles by kind, files released | SPEC-gui section 7 |
-| AC-6 | `govulncheck`, fuzzing, tests of the window in CI | CONTRIBUTING section 3 |
+| AC-6 | `govulncheck`, fuzzing, tests of the window in CI | CONTRIBUTING section 4 |
 | AC-7 | Licence texts of the Go modules in a release | THIRD_PARTY_LICENSES |
