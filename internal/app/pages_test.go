@@ -711,6 +711,46 @@ func TestTagClean(t *testing.T) { // SPEC-audio 5.1
 	}
 }
 
+// TestTagCleanOfSelection: only the selected files are cleaned; the others keep their preview and can be
+// cleaned afterwards (CL-7, SF-94).
+func TestTagCleanOfSelection(t *testing.T) {
+	w := start(t)
+	a, b := w.put("a.mp3", messy()), w.put("b.mp3", messy())
+	w.a.open("tagclean")
+	w.drop(a, b, w.put("bad.mp3", []byte("no")))
+	w.until("the preview", func() bool { return w.a.pages["tagclean"].(*tagClean).stop == nil })
+	preview := w.column(5)[0]
+	w.pick(1)
+	if !strings.Contains(w.labelText("info"), "1 to change · only the 1 selected") {
+		t.Error(w.labelText("info"))
+	}
+	w.click("run")
+	w.settle()
+	w.foot(view.OK, "1 changed · ")
+	cleaned := w.column(5)[1]
+	if l := w.column(5); l[0] != preview || !strings.HasPrefix(cleaned, "changed · ") {
+		t.Errorf("results: %q", l)
+	}
+	if now, _ := os.ReadFile(a); string(now) != string(messy()) {
+		t.Error("a file that isn't selected was written")
+	}
+	for _, row := range []int{1, 2} { // cleaned already, can't be read: no reason to take all
+		if w.pick(row); w.enabled("run") {
+			t.Error("nothing to do for row", row)
+		}
+	}
+	w.pick()
+	if !strings.Contains(w.labelText("info"), "1 to change") {
+		t.Error(w.labelText("info"))
+	}
+	w.click("run")
+	w.settle()
+	w.foot(view.OK, "1 changed · ")
+	if l := w.column(5); !strings.HasPrefix(l[0], "changed · ") || l[1] != cleaned || w.enabled("run") {
+		t.Errorf("results: %q", l)
+	}
+}
+
 func TestReplayGain(t *testing.T) { // SPEC-audio 5.2
 	w := start(t)
 	loud := at.EncodeFLAC(at.Sine(44100, 2, 16, 1, 0.5), 2, 16, 44100, true)

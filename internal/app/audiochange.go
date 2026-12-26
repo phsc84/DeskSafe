@@ -59,7 +59,7 @@ func (p *audioPage) change(files []*track, failed string, run func(ctx context.C
 					f.Audio = fresh[i]
 				}
 				if i < len(r.Rows) && r.Rows[i].Done {
-					if f.row = &r.Rows[i]; f.row.Changed {
+					if f.row, f.ran = &r.Rows[i], true; f.row.Changed {
 						paths[strings.ToLower(f.Path)] = true
 						if first == "" {
 							first = f.Path
@@ -67,7 +67,6 @@ func (p *audioPage) change(files []*track, failed string, run func(ctx context.C
 					}
 				}
 			}
-			p.ran = true
 			line := text(r, took) + when(r.Failed > 0, " · "+count(r.Failed)+" failed")
 			lost := when(r.Changed > 0 && p.a.core.CanUndo(p.tool.id) == 0, " · Undo isn't available for this run (too much metadata).")
 			switch {
@@ -133,7 +132,6 @@ func (p *audioPage) undo() {
 				}
 				f.tags = nil
 			}
-			p.ran = false
 			p.listed()
 			p.a.changed(&p.common, paths)
 		}})

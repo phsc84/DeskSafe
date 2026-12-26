@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,14 +41,6 @@ func newReplayGain(c common) page {
 	p.isEmpty = func(f *track) bool { return math.IsNaN(value(f)) }
 	p.compare = func(a, b *track) int { return cmp.Compare(value(a), value(b)) }
 	return p
-}
-
-// targets are the files both actions change: the selected ones, or all if none is selected (RG-1a).
-func (p *replayGain) targets() []*track {
-	if len(p.sel) == 0 {
-		return p.usable()
-	}
-	return slices.DeleteFunc(p.selected(), func(f *track) bool { return f.Error != "" })
 }
 
 func (p *replayGain) scan() {
@@ -113,7 +104,7 @@ func (p *replayGain) show(s *view.Screen) {
 	s.Blocks = []view.Block{view.Row{ID: "options", Items: []view.Item{view.Field{ID: "skip", Kind: view.Check, Text: "Skip files that already &have ReplayGain", Value: view.Checked(p.skip), Set: func(v string) { p.skip = v == view.On }}}},
 		p.tagOptions(onlyNewTags),
 		view.Beside{Main: main, Side: p.side(s, "Puts the files of the last run back as they were", p.canUndo())},
-		p.bar(s, p.info(join(" · ", when(have > 0, count(have)+" with ReplayGain"), when(len(p.sel) > 0, "only the "+count(len(p.sel))+" selected"))),
+		p.bar(s, p.info(join(" · ", when(have > 0, count(have)+" with ReplayGain"), p.onlySelected())),
 			view.Button{ID: "remove-gain", Text: "Remo&ve ReplayGain", Tip: "Deletes the REPLAYGAIN_* fields and the RVA2 and RGAD frames of the selected files, or of all if none is selected", Do: p.removeGain, Disabled: none},
 			view.Button{ID: "run", Text: "Scan and &write", Tip: "Ctrl+S; the selected files, or all if none is selected", Primary: true, Do: p.scan, Disabled: none})}
 }
