@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 3 (2026-12-24): the viewer is a page of the native window (SPEC-gui decision 14); before, it was a WebAssembly module in Chrome. Implemented behind `-experimental` (SPEC-gui decision 12). Open: Philip's own export (PS-1). Section 12 lists what changed. |
+| Status | Draft 3 (2026-12-24): the viewer is a page of the native window (SPEC-gui decision 14); before, it was a WebAssembly module in Chrome. Implemented behind `-experimental` (SPEC-gui decision 12). Tested with Philip's own export on 2026-12-26 (PS-1). Section 12 lists what changed. |
 | Builds on | [SPEC-gui.md](SPEC-gui.md): shell, security, dialogs. |
 
 ## 0. How to use this document
@@ -38,7 +38,7 @@ Same rules as SPEC-gui section 0. Requirement IDs (`PW-1`, `PS-1`, `PIN-1`, `PC-
 
 ## 3. Spike (gate before release)
 
-- **PS-1** Format, from Proton's published source (ProtonMail/WebClients, 2026-12) and test exports made with the libraries Proton uses (OpenPGP.js 6.3.3, client-zip) *(done)*: the ZIP holds `Proton Pass/data.pgp`, and attachments in `Proton Pass/files/`; the message is armored, AES-256, passphrase hashed with iterated and salted SHA-256 (S2K 3, 65,011,712 bytes), integrity-protected. No Argon2 yet; a comment in Proton's source announces it, and the viewer reads it already. Section 5 is corrected from this. **Open:** Philip's own export, with his passphrase, once on his PC.
+- **PS-1** Format, from Proton's published source (ProtonMail/WebClients, 2026-12) and test exports made with the libraries Proton uses (OpenPGP.js 6.3.3, client-zip) *(done)*: the ZIP holds `Proton Pass/data.pgp`, and attachments in `Proton Pass/files/`; the message is armored, AES-256, passphrase hashed with iterated and salted SHA-256 (S2K 3, 65,011,712 bytes), integrity-protected. No Argon2 yet; a comment in Proton's source announces it, and the viewer reads it already. Section 5 is corrected from this. Philip's own export, on his PC: works *(2026-12-26)*.
 - **PS-2**, **PS-3** Cost *(measured in WebAssembly, draft 2)*: iterated S2K and Argon2 (OpenPGP.js defaults, with AEAD) unlocked in under 1 s, 5,009 items (8.3 MB encrypted) in 2.9 s. Native code is faster. Limit: 1,000 items in under 5 s on the reference PC (Ryzen 5 PRO 3400GE).
 
 ## 4. Opening a file

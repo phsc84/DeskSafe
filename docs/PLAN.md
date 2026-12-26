@@ -32,7 +32,7 @@
 | RF-55 | The checks and the quality measurement come from the shared module [safekit](https://github.com/phsc84/safekit). New in CI: the race detector on Windows, a fixed version of govulncheck, all fuzz targets without a list | Developer | done 2026-12-25 |
 | RF-56 | The window toolkit (`gui/win32`, `gui/widget`) comes from safekit too, instead of a copy; then a complete measurement again | Developer | done 2026-12-25: level 3 again |
 | RF-57 | Tests of the pages wait for the end of the work instead of taking the next event: `TestPictures` failed on a busy PC when a timer of an earlier job came first | Developer | done 2026-12-26 |
-| — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; section 8 (audio) passed |
+| — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; sections 8 (audio) and 9 (Proton Pass) passed |
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
