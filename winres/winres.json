@@ -1,6 +1,6 @@
 {
   "RT_GROUP_ICON": {
-    "#1": { "0000": "icon.png" }
+    "#1": { "0000": "../assets/icon/DeskSafe_light.ico" }
   },
   "RT_MANIFEST": {
     "#1": {
