@@ -88,7 +88,7 @@ The rules for the forks, updates and security are in [SPEC-thirdparty.md](SPEC-t
 
 ### Go benchmarks
 
-Benchmarks are in the packages `audiodec`, `heif`, `img`, `loudness` and `rename`. CI doesn't run them. How to compare them before and after a change: the [general CI guide](https://github.com/phsc84/safekit/blob/main/docs/GUIDE-ci.md), section 4.
+Benchmarks are in the packages `audiodec`, `heif`, `img`, `loudness` and `rename`. CI runs each once, to see that it works, and compares no numbers. How to compare them before and after a change: the [general CI guide](https://github.com/phsc84/safekit/blob/main/docs/GUIDE-ci.md), section 4.
 
 ### Fuzzing
 

@@ -72,7 +72,7 @@ go get -u tool            # the tools in go.mod and what they use
 go mod tidy
 ```
 
-DeskSafe's exceptions: wazero is updated only after the check of [SPEC-thirdparty.md](SPEC-thirdparty.md) TP-8a, and the versions of staticcheck, govulncheck and deadcode are in `docs/quality/project.json`.
+DeskSafe's exception: wazero is updated only after the check of [SPEC-thirdparty.md](SPEC-thirdparty.md) TP-8a.
 
 The steps of a release, with version 1.0.0 as the example:
 

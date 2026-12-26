@@ -121,7 +121,6 @@ Reopened only if the change named in the last column has happened.
 
 | Item | Why not | Reopened if |
 |---|---|---|
-| A shared module for the code copied between RestoreSafe, TidySafe and DeskSafe | Decided for all three: copies with an origin note | — |
 | Splitting long functions that are one list or one sequence (`decodeFrame`, `file.image`, `TileView.message`, `paintTile`, `rename.Plan`) | It moves lines without making a step easier to find or test | one gets a second job |
 | Ghostscript in a process of its own | An endless loop in it could then no longer hold up the window during a garbage collection (SPEC-thirdparty TP-8). But ordinary pages do so for 0.5 s at most, and rarely; a second process needs a protocol, its own start, end and error handling | a real document makes the window stop for more than a second |
 | Ghostscript with wazero's cancel checks | They would end that as well, but make it three to five times slower (SPEC-thirdparty decision 13) | wazero makes them cheaper |

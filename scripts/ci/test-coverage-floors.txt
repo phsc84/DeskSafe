@@ -1,0 +1,28 @@
+# Coverage floors per package, in % of statements (SF-104).
+# CI fails when a package falls below its floor. Raise a floor when a
+# package's coverage has risen for good; never lower one to let a change
+# through without a reason in docs/PLAN.md.
+# They began on 2026-12-26, about 3 points below what GitHub measured.
+internal/app                     84
+internal/audio                   95
+internal/audiodec                75
+internal/audiotag                97
+internal/batch                   93
+internal/core                    93
+internal/folderrun               91
+internal/fsutil                  93
+internal/ghostscript             97
+internal/guard                   97
+internal/gui                     81
+internal/gui/view                65
+internal/heif                    79
+internal/img                     95
+internal/loudness                90
+internal/pdf                     88
+internal/pdfa                    83
+internal/preview                 82
+internal/protonpass              93
+internal/recycle                 94
+internal/rename                  93
+internal/rename/regex            93
+internal/settings                67

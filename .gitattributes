@@ -6,9 +6,14 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
+# Pictures and Windows resources. The icons as SVG are text, although Git
+# takes them for binary files.
 *.png  binary
 *.ico  binary
 *.syso binary
+*.svg  text
+
+# Only in DeskSafe: files of the tests and the WebAssembly modules
 *.pdf  binary
 *.wasm binary
 *.hevc binary

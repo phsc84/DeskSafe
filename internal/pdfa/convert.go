@@ -33,7 +33,7 @@ type Result struct {
 	Failed []string // basic checks that failed (CK-1); empty: all passed
 }
 
-// ErrTimeout: the conversion took longer than Timeout (PA-9).
+// ErrTimeout says that the conversion took longer than Timeout (PA-9).
 var ErrTimeout = errors.New("stopped after 10 minutes")
 
 // Convert writes in as PDF/A-2b to out (PA-3). workRoot is where a private
