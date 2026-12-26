@@ -191,7 +191,6 @@ func TestMerge(t *testing.T) { // MG-1 to MG-7
 	out := filepath.Join(w.dir, "out.pdf")
 	w.dlg.save = ""
 	w.click("run")
-	w.step()
 	w.settle()
 	if w.screen().Foot != nil || w.dlg.suggested != filepath.Join(w.dir, "sub", "merged.pdf") {
 		t.Error("cancelled dialog:", w.screen().Foot, w.dlg.suggested)
@@ -210,15 +209,14 @@ func TestMerge(t *testing.T) { // MG-1 to MG-7
 
 	// UI-5a
 	w.click("open-out")
-	w.step()
+	w.settle()
 	w.click("reveal")
-	w.step()
+	w.settle()
 	if strings.Join(w.dlg.opened, "|") != "open "+out+"|show "+out {
 		t.Error(w.dlg.opened)
 	}
 	w.choose = "Edit pages"
 	w.click("use-in")
-	w.step() // is the file there?
 	w.settle()
 	if strings.Join(w.menu, ",") != "Edit pages,Compress,Archive (PDF/A)" || w.a.cur != "pages" || !strings.HasPrefix(w.labelText("file"), "out.pdf · ") {
 		t.Error(w.menu, w.a.cur, w.labelText("file"))
@@ -226,7 +224,7 @@ func TestMerge(t *testing.T) { // MG-1 to MG-7
 	w.a.open("merge")
 	os.Remove(out)
 	w.click("use-in")
-	w.step() // is the file there?
+	w.settle() // is the file there?
 	w.foot(view.Problem, "The file isn't there any more.")
 
 	w.drop(w.put("y.txt", nil))
@@ -412,10 +410,9 @@ func TestPictures(t *testing.T) { // SPEC-images section 5
 	w.foot(view.OK, "1 converted · ")
 	w.choose = "Compress"
 	w.click("use-in")
-	if w.step(); w.a.cur != "imgcompress" {
+	if w.settle(); w.a.cur != "imgcompress" {
 		t.Error(w.menu, w.a.cur)
 	}
-	w.settle()
 	w.rows(1, "a.jpg")
 	w.click("run")
 	w.settle()
@@ -980,11 +977,11 @@ func TestPasswords(t *testing.T) { // SPEC-passwords
 func TestSettingsFile(t *testing.T) { // AR-8
 	w := start(t)
 	w.a.showSettings()
-	w.step()
+	w.settle()
 	w.foot(view.Problem, "Nothing has been saved yet.")
 	w.put("settings/settings.json", []byte("{}"))
 	w.a.showSettings()
-	w.step()
+	w.settle()
 	if len(w.dlg.opened) != 1 || !strings.HasSuffix(w.dlg.opened[0], "settings.json") {
 		t.Error(w.dlg.opened)
 	}
@@ -996,7 +993,7 @@ func TestDialogFails(t *testing.T) {
 	w.dlg.err = errors.New("no such interface")
 	w.click("add")
 	w.click("add") // one dialog at a time
-	w.step()
+	w.settle()
 	w.foot(view.Problem, "The file dialog couldn't be shown. No such interface.")
 	if len(w.dlg.titles) != 1 {
 		t.Error(w.dlg.titles)

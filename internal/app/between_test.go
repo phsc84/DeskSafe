@@ -88,7 +88,7 @@ func TestLatePDF(t *testing.T) { // PG-1, UI-10b
 	p := w.a.pages["pages"].(*editPages)
 	p.open(w.pdf("second.pdf", "photo.pdf"))
 	w.click("reverse")
-	w.step()
+	w.settle()
 	if len(w.asked) != 1 || p.file.Name() != "first.pdf" || p.unsaved() == "" {
 		t.Error("the changes are gone:", p.file.Name(), w.asked)
 	}
@@ -175,7 +175,7 @@ func TestUseGoneFile(t *testing.T) { // UI-5a
 	if w.click("use-in"); !slices.Contains(w.menu, w.choose) {
 		t.Fatal(w.menu)
 	}
-	w.step()
+	w.settle()
 	if w.foot(view.Problem, "The file isn't there any more."); w.a.cur != "merge" || !strings.HasSuffix(c.foot.Tip, "gone.pdf") {
 		t.Error(w.a.cur, c.foot.Tip)
 	}
