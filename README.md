@@ -144,7 +144,8 @@ go tool ci fast                  # static checks and tests
 .\scripts\build-dev.ps1          # builds sandbox\DeskSafe.exe
 ```
 
-Development (window and dialogs need Windows, everything else runs anywhere):
+Development (window and dialogs need Windows, everything else runs anywhere). `go run` needs
+`scripts\build-dev.ps1` once before: it writes the manifest that the window needs.
 
 ```
 go test -race ./...

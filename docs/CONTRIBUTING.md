@@ -12,11 +12,13 @@ DeskSafe is a Windows program for one person: tools for PDFs, pictures, music an
 
 Until 1.0, `main` holds the work. Each item or small group gets a branch and a pull request, which is merged with a merge commit once CI is green. RestoreSafe works the same way, with `dev` instead of `main` as the target, because its `main` holds the latest release. TidySafe and DeskSafe change to that once both have reached 1.0.
 
+GitHub enforces for `main` what [.github/rulesets/release-branch.json](../.github/rulesets/release-branch.json) says, for the owner too: no direct push, no force push, and a merge only when every CI job of the newest commit is green. To change a rule, edit the file, commit it and run `scripts\apply-rulesets.ps1`; the names of the checks there are the names of the jobs in `ci.yml`. The three programs have the same dot folders, `.github` and `.vscode`, and a change to a shared file is made in all three.
+
 A commit has one purpose, builds and passes the tests. Its message says what and why, and names the item. Commits written with an AI assistant end with its `Co-Authored-By:` line.
 
 ## 3. Checks
 
-CI runs on every pull request with the runner that RestoreSafe, TidySafe and DeskSafe share ([safekit](https://github.com/phsc84/safekit), `docs/SPEC-ci.md` there; settings in `scripts/ci/ci.json`). On the PC it runs the same way:
+CI runs on every push to a branch with the runner that RestoreSafe, TidySafe and DeskSafe share ([safekit](https://github.com/phsc84/safekit), `docs/SPEC-ci.md` there; settings in `scripts/ci/ci.json`). On the PC it runs the same way:
 
 ```powershell
 go tool ci fast                      # static checks, size limits, tests
