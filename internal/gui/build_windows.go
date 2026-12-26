@@ -107,6 +107,8 @@ func (b *builder) blocks(st *stack, list []view.Block) {
 			b.buttons(st, gap, bl)
 		case view.Box:
 			b.box(st, gap, bl)
+		case view.Drop:
+			b.drop(st, gap, bl)
 		case view.Fold:
 			b.fold(st, gap, bl)
 		case view.Progress:

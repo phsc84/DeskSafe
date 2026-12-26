@@ -305,6 +305,10 @@ type Box struct {
 	Blocks []Block
 }
 
+// Drop shows where files can be dropped: Text and, below it, Note. The page takes them anywhere on the
+// window (Screen.Drop).
+type Drop struct{ ID, Text, Note string }
+
 // Fold is a part that opens and closes.
 type Fold struct {
 	ID, Title string
@@ -330,6 +334,7 @@ func (Cards) block()    {}
 func (Beside) block()   {}
 func (Buttons) block()  {}
 func (Box) block()      {}
+func (Drop) block()     {}
 func (Fold) block()     {}
 func (Progress) block() {}
 

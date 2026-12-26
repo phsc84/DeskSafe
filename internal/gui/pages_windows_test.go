@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/phsc84/desksafe/internal/app"
@@ -168,6 +169,57 @@ func (p *pageTest) pictures(folder string) []string {
 		l = append(l, p.put(filepath.Join(folder, fmt.Sprintf("Photo %d & more.png", i+1)), b.Bytes()))
 	}
 	return append(l, p.put(filepath.Join(folder, "broken.jpg"), []byte("no")))
+}
+
+// The names of the tools aren't cut off in the sidebar, and all of them are in sight (UI-2, SF-95).
+func TestNavFits(t *testing.T) {
+	p := newPages(t)
+	for _, c := range allSizes {
+		p.w.setScale(c.dpi)
+		resize(p.t, p.w, c.dpi, c.w, c.h)
+		p.layout()
+		px, nav := c.dpi.Px, win32.ClientRect(p.nav.HWND())
+		room := nav.Width() - px(8+8+20+4) - px(2+8) // what safekit's Sidebar leaves for the text
+		high := px(2 * 8)
+		for _, i := range p.items {
+			if i.ID == "" {
+				high += px(22)
+				continue
+			}
+			high += px(26)
+			if w, _ := p.w.theme.Fonts.Measure(i.Text, widget.TextBody); w > room {
+				t.Errorf("%d%%: %q needs %d px and has %d", c.dpi*100/96, i.Text, w, room)
+			}
+		}
+		if high > nav.Height() {
+			t.Errorf("%d%%, %d high: the entries need %d px and have %d", c.dpi*100/96, c.h, high, nav.Height())
+		}
+	}
+}
+
+// A drop area has dots along all its edges, also in the corners (DND-1a).
+func TestDots(t *testing.T) {
+	r := win32.Rect{Left: 3, Top: 5, Right: 104, Bottom: 55}
+	l := dots(r, 2, 6)
+	for _, c := range []win32.Rect{{Left: 3, Top: 5, Right: 5, Bottom: 7}, {Left: 102, Top: 5, Right: 104, Bottom: 7},
+		{Left: 3, Top: 53, Right: 5, Bottom: 55}, {Left: 102, Top: 53, Right: 104, Bottom: 55}} {
+		if !slices.Contains(l, c) {
+			t.Errorf("no dot at %v", c)
+		}
+	}
+	for i, d := range l {
+		if d.Left < r.Left || d.Top < r.Top || d.Right > r.Right || d.Bottom > r.Bottom {
+			t.Errorf("%v is outside", d)
+		}
+		for _, o := range l[:i] {
+			if d.Left < o.Right && o.Left < d.Right && d.Top < o.Bottom && o.Top < d.Bottom {
+				t.Errorf("%v and %v overlap", d, o)
+			}
+		}
+	}
+	if dots(win32.Rect{Right: 2, Bottom: 50}, 2, 6) != nil {
+		t.Error("dots without room")
+	}
 }
 
 func TestEmptyPagesFit(t *testing.T) {

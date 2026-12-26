@@ -130,6 +130,8 @@ func idOf(b Block) string {
 		return b.ID
 	case Box:
 		return b.ID
+	case Drop:
+		return b.ID
 	case Fold:
 		return b.ID
 	case Progress:
