@@ -172,6 +172,7 @@
 - [ ] Note whether foobar2000 writes a positive gain with `+` (e.g. `+2.10 dB`); DeskSafe writes `2.10 dB`.
 - [ ] Scan about an hour of music and note the time on the result line (targets: FLAC 15 s, MP3 25 s).
 - [ ] foobar2000 shows DeskSafe's values; songs play at similar volume with ReplayGain on.
+- [ ] Select two files, *Scan and write*: only these two are written. With nothing selected, all are.
 - [ ] *Remove ReplayGain*, then *Undo*.
 
 **Edit tags**
