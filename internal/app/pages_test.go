@@ -837,6 +837,32 @@ func TestEditTags(t *testing.T) { // SPEC-audio 5.3
 	}
 }
 
+// TestEditTagsWithoutSelection: the panel goes when no selected file can be edited any more (SF-92).
+func TestEditTagsWithoutSelection(t *testing.T) {
+	for name, leave := range map[string]func(w *window){
+		"nothing selected":   func(w *window) { w.pick() },
+		"an unreadable file": func(w *window) { w.pick(1) },
+		"only problems":      func(w *window) { w.set("only", view.On) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := start(t)
+			w.a.open("tags")
+			w.drop(w.put("a.mp3", messy()), w.put("bad.mp3", []byte("no")))
+			w.pick(0)
+			w.set("tag-TITLE", "One")
+			leave(w)
+			if _, ok := w.screen().FieldOf("tag-TITLE"); ok {
+				t.Error("the panel is still there")
+			}
+			w.set("only", "")
+			w.pick(0)
+			if f, _ := w.screen().FieldOf("tag-TITLE"); f.Value != "One" { // ED-7
+				t.Errorf("the change is lost: %q", f.Value)
+			}
+		})
+	}
+}
+
 func TestPasswords(t *testing.T) { // SPEC-passwords
 	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
 	clip := &noClipboard{}
