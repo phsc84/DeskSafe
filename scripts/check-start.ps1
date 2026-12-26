@@ -1,6 +1,6 @@
 # Checks a built DeskSafe.exe (SPEC-gui section 9): it shows its window, answers, ends when the window is
 # closed, and leaves no temp folder. It runs with settings and temp folder of its own.
-param([string]$Exe = "dist\DeskSafe.exe")
+param([string]$Exe = "sandbox\DeskSafe.exe")
 
 $ErrorActionPreference = "Stop"
 Add-Type @"

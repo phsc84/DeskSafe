@@ -15,7 +15,7 @@ The goal of the rounds is level 3 of [SPEC-quality.md](SPEC-quality.md) for 1.0.
 Start a round
 
 - before 1.0, and then after each minor or major release;
-- earlier if a signal says so: `build.ps1` got noticeably slower, a file passed the limit of 4.1, a click takes longer than PERF-3 allows, or a new tool took much longer because of the code around it.
+- earlier if a signal says so: the build got noticeably slower, a file passed the limit of 4.1, a click takes longer than PERF-3 allows, or a new tool took much longer because of the code around it.
 
 At most one round is open. A new round replaces the refactoring part of `PLAN.md`; git keeps the earlier ones. Item IDs (`RF-n`) count on across rounds and are never reused.
 
@@ -32,7 +32,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 7. **The window's thread never waits** for a file, a dialog or a job (AR-3), and only it touches the state of a page.
 8. **The layers get stricter, never looser** (`TestLayers`).
 9. **`settings.json` of every earlier version loads.** Unknown or implausible values mean the default.
-10. **Green after every commit:** `build.ps1`, `go vet` for Linux too, `staticcheck`; the race detector runs in CI.
+10. **Green after every commit:** `go tool ci fast`, `scripts\build-dev.ps1`, `go vet` for Linux too, `staticcheck`; the race detector runs in CI.
 11. **Delete, don't keep.** Replaced code goes in the same commit.
 12. **Measure before claiming.** A performance item records numbers before and after, with made-up files, never with the user's.
 
@@ -111,7 +111,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 | Tests | `go test -cover ./...` | coverage per package, slowest packages |
 | Races, fuzzing | CI | findings |
 | Speed | start of the built exe; `TestLargeLists` | ms |
-| Size of the exe | `build.ps1` | MB |
+| Size of the exe | `scripts\build-dev.ps1` | MB |
 
 The window tests may not run in parallel in one process, but well in two: build them with `go test -c` and run them with `-test.run` and `-test.skip` side by side.
 

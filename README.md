@@ -140,8 +140,8 @@ older versions made, unless you use the program pdfcpu yourself.)
 Requires Go 1.27. `go.mod` names the exact version, the oldest one that may build DeskSafe; an older Go downloads it by itself. On Windows:
 
 ```
-go mod tidy
-.\build.ps1        # vet, test, build dist\DeskSafe.exe
+go tool ci fast                  # static checks and tests
+.\scripts\build-dev.ps1          # builds sandbox\DeskSafe.exe
 ```
 
 Development (window and dialogs need Windows, everything else runs anywhere):
@@ -173,12 +173,15 @@ go test ./...
 
 Rules for the forks, updates and security: [docs/SPEC-thirdparty.md](docs/SPEC-thirdparty.md).
 
-`cmd/desksafe/rsrc_windows_*.syso` (manifest, icon, version info) are
-generated from `winres/` and `assets/icon/DeskSafe_light.ico` and committed. To regenerate:
+### Version and releases
 
-```
-go run github.com/tc-hib/go-winres@latest make --in winres/winres.json --out cmd/desksafe/rsrc --arch amd64
-```
+`winres/winres.json` has the version, the only place where it is set, and what Windows shows about
+the program. Each build makes the manifest, the icon and the version information from it with the
+tool `winres` of [safekit](https://github.com/phsc84/safekit); a plain `go build` has none of them.
+`scripts\build-dev.ps1` names the time and the commit in the version, for example
+`1.0.0+dev.20261226T1010Z.5c924b2`. `scripts\build-release.ps1` builds `main` and writes the ZIP,
+its checksum and the release notes (from `release-notes\`) to `dist\`. RestoreSafe and TidySafe
+are built with the same scripts; what differs is in `scripts\build-app.ps1`.
 
 ## Layout
 
@@ -204,7 +207,7 @@ internal/recycle/    Recycle Bin, drives without one, sleep prevention (Windows)
 internal/wasmrt/     wazero runtime shared by the WebAssembly modules
 third_party/         embedded WebAssembly modules (Ghostscript, libde265)
 assets/icon/         the program icon: drawing (SVG), .ico, pictures (PNG)
-winres/              manifest, version info
+winres/              the version, and what Windows shows about the program
 docs/                specifications, plan, guides; docs/README.md is the index
 ```
 
@@ -220,8 +223,8 @@ WebAssembly runtime: [wazero](https://github.com/tetratelabs/wazero) (Apache-2.0
 ### Third-party code and patents
 
 All third-party code and its licences are listed in
-[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); a build puts it and the
-licence texts into `dist\licenses`.
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); the ZIP of a release has it and the
+licence texts in `licenses`.
 
 To convert PDFs to PDF/A, DeskSafe includes Ghostscript (AGPL-3.0), compiled
 to WebAssembly from [phsc84/wazero-ghostscript](https://github.com/phsc84/wazero-ghostscript).

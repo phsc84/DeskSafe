@@ -52,7 +52,7 @@ func TestLayers(t *testing.T) {
 		for _, imp := range list {
 			own, isOwn := strings.CutPrefix(imp, module)
 			switch {
-			case imp == "os/exec" && path != "cmd/licences":
+			case imp == "os/exec" && path != "tools/licences":
 				t.Errorf("%s can start programs", path)
 			case strings.HasPrefix(own, "internal/testutil"):
 				t.Errorf("%s imports the test helper %s", path, own)

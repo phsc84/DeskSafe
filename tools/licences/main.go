@@ -4,7 +4,7 @@
 // the module cache, so they are those of the versions built. Run it in the
 // repository's root:
 //
-//	go run ./cmd/licences dist/licenses/Go-modules.txt
+//	go run ./tools/licences dist/licenses/Go-modules.txt
 package main
 
 import (

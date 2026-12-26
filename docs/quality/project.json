@@ -7,7 +7,7 @@
     "deadcode": "golang.org/x/tools/cmd/deadcode@v0.54.0"
   },
   "skip": ["third_party"],
-  "support": ["cmd/licences", "internal/audiotag/audiotest", "internal/heif/heiftest"],
+  "support": ["tools/licences", "internal/audiotag/audiotest", "internal/heif/heiftest"],
   "critical": [
     "internal/audio",
     "internal/audiotag",
