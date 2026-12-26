@@ -742,6 +742,45 @@ func TestReplayGain(t *testing.T) { // SPEC-audio 5.2
 	}
 }
 
+// TestReplayGainOfSelection: only the selected files are changed; all if none is selected (RG-1a, SF-93).
+func TestReplayGainOfSelection(t *testing.T) {
+	w := start(t)
+	flac := at.EncodeFLAC(at.Sine(44100, 2, 16, 1, 0.5), 2, 16, 44100, true).File()
+	a, b := w.put("a.flac", flac), w.put("b.flac", flac)
+	w.a.open("replaygain")
+	w.drop(a, b, w.put("bad.flac", []byte("no")))
+	gains := func(wantA, wantB bool) {
+		t.Helper()
+		if l := w.column(gainCol); (l[0] != "") != wantA || (l[1] != "") != wantB {
+			t.Errorf("gains: %q", l)
+		}
+	}
+	w.pick(1)
+	if !strings.Contains(w.labelText("info"), "only the 1 selected") {
+		t.Error(w.labelText("info"))
+	}
+	w.click("run")
+	w.settle()
+	w.foot(view.OK, "1 written · ")
+	gains(false, true)
+	if now, _ := os.ReadFile(a); string(now) != string(flac) {
+		t.Error("a file that isn't selected was written")
+	}
+	w.pick(2) // can't be read: no reason to take all
+	if w.enabled("run") || w.enabled("remove-gain") {
+		t.Error("nothing to do for this selection")
+	}
+	w.pick()
+	w.click("run")
+	w.settle()
+	gains(true, true)
+	w.pick(0)
+	w.click("remove-gain")
+	w.settle()
+	w.foot(view.OK, "ReplayGain removed from 1")
+	gains(false, true)
+}
+
 func TestEditTags(t *testing.T) { // SPEC-audio 5.3
 	w := start(t)
 	a, b := w.put("a.mp3", messy()), w.put("b.mp3", messy())

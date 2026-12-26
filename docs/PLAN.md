@@ -36,9 +36,9 @@
 | PX-4 | The tools that passed lose their `experimental` mark; *Delete originals* last | Developer | after the test |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-93, RF-58.
+Next free IDs: SF-94, RF-58.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (SF-92)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (SF-92, SF-93)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -136,6 +136,7 @@ Next free IDs: SF-93, RF-58.
 | SF-90 | Serious | The text of many archived PDFs couldn't be searched or copied any more, and nothing said so: Ghostscript forgets which letters a TrueType font shows if only its encoding says it, as Word and macOS write it. It also cut the text of a glyph for several letters, as in "ffi". | Each such font gets a table of its letters first, and the text of such glyphs is put back afterwards; a result whose text can't be searched is told (PA-14, CK-1). | Done |
 | SF-91 | Low | A damaged or prepared PDF whose table of letters repeats large ranges could keep *Archive* busy for a very long time; one with a stray `]` in such a table was refused with an internal error. | The codes read are counted, also those that come again, and a damaged entry is skipped. | Done |
 | SF-92 | Serious | Found in the test with real files: DeskSafe crashed on *Edit tags* when the last selected file was deselected, or when only a file that can't be read was selected after another. Changes that weren't saved were lost. | The panel closes; the changes stay (ED-2, ED-7). | Done |
+| SF-93 | Serious | Found in the test with real files: *Scan and write* and *Remove ReplayGain* changed all files of the list, also when only some were selected. | They change the selected files, or all if none is selected (RG-1a). | Done |
 
 ## Refactoring: round 4, level 3
 
