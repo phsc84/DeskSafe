@@ -44,9 +44,8 @@ func (p *tagClean) preview(wait time.Duration) {
 		p.stop()
 		p.stop = nil
 	}
-	p.ran = false
 	for _, f := range p.files {
-		f.row = nil
+		f.row, f.ran = nil, false
 	}
 	files := p.usable()
 	if len(files) == 0 {
@@ -85,17 +84,25 @@ func (p *tagClean) preview(wait time.Duration) {
 	})
 }
 
+// todo are the files that Clean up changes now (CL-7).
+func (p *tagClean) todo() []*track {
+	return slices.DeleteFunc(p.targets(), func(f *track) bool { return f.ran || f.row == nil || !f.row.Changed })
+}
+
 func (p *tagClean) run() {
-	files := slices.DeleteFunc(p.usable(), func(f *track) bool { return f.row == nil || !f.row.Changed })
+	files, rows := p.todo(), map[*track]*core.AudioRow{}
+	for _, f := range p.files {
+		rows[f] = f.row
+	}
 	o, keep := p.options(), p.keep
 	p.change(files, "Cleaning up failed.", func(ctx context.Context, l []*core.Audio, report func(core.Progress)) (core.AudioResult, error) {
 		return p.a.core.Clean(ctx, l, o, keep, report)
 	}, func(r core.AudioResult, took time.Duration) string {
 		return join(" · ", count(r.Changed)+" changed", size(r.Before)+" → "+size(r.After), duration(took))
 	}, func() {
-		for _, f := range p.usable() { // the others needed nothing
-			if f.row == nil && !slices.Contains(files, f) {
-				f.row = &core.AudioRow{Done: true}
+		for _, f := range p.files { // the others keep their preview or earlier result
+			if f.row == nil {
+				f.row = rows[f]
 			}
 		}
 	})
@@ -112,7 +119,7 @@ func (p *tagClean) result(f *track) view.Cell {
 		return view.Cell{Text: r.Error, Tone: view.Problem}
 	case !r.Changed:
 		return view.Cell{Text: "unchanged", Quiet: true}
-	case !p.ran:
+	case !f.ran:
 		return view.Cell{Text: plural(max(len(r.Changes), 1), "change")}
 	}
 	text := "same size"
@@ -152,15 +159,13 @@ func (p *tagClean) show(s *view.Screen) {
 			check("version", "Con&vert ID3v2 to the chosen version", "", &o.ConvertVersion),
 			check("smallest", "Sma&llest file", "No padding: the smallest file. Every later tag change then rewrites the whole file; on local disks that takes a moment, on the NAS longer.", &o.Smallest)}}}},
 		p.tagOptions("")}
-	todo := 0
-	for _, f := range p.usable() {
-		if f.row != nil && f.row.Changed {
-			todo++
-		}
-	}
+	todo := len(p.todo())
 	title, more := "What Clean up changes in ", count(todo)+" to change"
-	if p.ran {
-		title, more = "What was changed in ", ""
+	if l := p.selected(); len(l) > 0 && l[0].ran {
+		title = "What was changed in "
+	}
+	if todo == 0 && slices.ContainsFunc(p.files, func(f *track) bool { return f.ran }) {
+		more = ""
 	}
 	if p.stop != nil {
 		more = "working out what changes…"
@@ -173,5 +178,5 @@ func (p *tagClean) show(s *view.Screen) {
 			return view.Rec{Tip: f.tip(), Cells: []view.Cell{{Text: count(f.pos + 1)}, {Text: f.Name()}, {Text: f.Format}, f.tagsCell(), {Text: size(f.Size)}, p.result(f), {Text: f.Folder(), Quiet: true, Path: true}}}
 		}})}, p.changes(title)...)
 	s.Blocks = append(s.Blocks, view.Beside{Main: main, Side: p.side(s, "Puts the files of the last clean-up back as they were", p.canUndo())},
-		p.bar(s, p.info(more), view.Button{ID: "run", Text: "Clea&n up", Tip: "Ctrl+S", Primary: true, Do: p.run, Disabled: p.ran || p.stop != nil || todo == 0}))
+		p.bar(s, p.info(join(" · ", more, p.onlySelected())), view.Button{ID: "run", Text: "Clea&n up", Tip: "Ctrl+S; the selected files, or all if none is selected", Primary: true, Do: p.run, Disabled: p.stop != nil || todo == 0}))
 }

@@ -19,6 +19,7 @@ type track struct {
 	*core.Audio
 	pos   int            // in the list
 	row   *core.AudioRow // of the last preview or run
+	ran   bool           // row is from a run, not a preview
 	tags  *core.Tags     // on Edit tags, nil until they are read
 	edit  *tagEdit       // on Edit tags, what isn't saved yet
 	asked int            // on Edit tags, the last reading of its tags
@@ -34,7 +35,6 @@ type audioPage struct {
 	only     bool // Only problems
 	keep     bool // Keep modification date
 	optsOpen bool // Tag options are shown
-	ran      bool // the rows are from a run, not a preview
 	cleared  bool // the list was cleared, which ends Undo (AU-9)
 
 	sortCol int // -1 for the order of the list
@@ -88,7 +88,6 @@ func (p *audioPage) add(paths []string) {
 		case added == 0:
 			p.error("These files are listed already.", "")
 		}
-		p.ran = false
 		p.listed()
 	})
 }
@@ -98,6 +97,19 @@ func (p *audioPage) usable() []*track {
 }
 
 func (p *audioPage) selected() []*track { return pick(p.shown, p.sel) }
+
+// targets are the files a run changes: the selected ones, or all if none is selected (CL-7, RG-1a).
+func (p *audioPage) targets() []*track {
+	if len(p.sel) == 0 {
+		return p.usable()
+	}
+	return slices.DeleteFunc(p.selected(), func(f *track) bool { return f.Error != "" })
+}
+
+// onlySelected says below the list that a run leaves out the others.
+func (p *audioPage) onlySelected() string {
+	return when(len(p.sel) > 0, "only the "+count(len(p.sel))+" selected")
+}
 
 // problem: the file counts for Only problems (AU-14).
 func (f *track) problem() bool {
@@ -156,12 +168,12 @@ func (p *audioPage) remove() {
 		gone[f] = true
 	}
 	p.files = slices.DeleteFunc(slices.Clone(p.files), func(f *track) bool { return gone[f] })
-	p.sel, p.ran = nil, false
+	p.sel = nil
 	p.listed()
 }
 
 func (p *audioPage) empty() {
-	p.files, p.sel, p.ran, p.cleared = nil, nil, false, true
+	p.files, p.sel, p.cleared = nil, nil, true
 	p.clear()
 	p.listed()
 }
@@ -196,7 +208,6 @@ func (p *audioPage) touched(paths map[string]bool) {
 		for i, f := range old {
 			f.Audio, f.row, f.tags = fresh[i], nil, nil
 		}
-		p.ran = false
 		p.listed()
 	})
 }

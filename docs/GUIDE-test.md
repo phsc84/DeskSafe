@@ -162,6 +162,7 @@
 **Clean up tags**
 
 - [ ] *Add folder…* lists every MP3 and FLAC; the *Tags* column and the warnings (⚠) make sense for the messy files.
+- [ ] Select two files, *Clean up*: only these two are changed, the others keep their preview and can be cleaned next.
 - [ ] The preview's changes are plausible; after *Clean up*, Explorer (Details view and Properties) shows title, artist, album and track of ID3v2.4 and ID3v2.3 MP3s and of FLACs.
 - [ ] foobar2000 and a second program (Mp3tag or MusicBee) show the same fields; the files still play, and a gapless album stays gapless.
 - [ ] *Undo* puts the files back (same size and date as before).
