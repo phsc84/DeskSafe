@@ -949,11 +949,18 @@ func TestPasswords(t *testing.T) { // SPEC-passwords
 	}
 	p := w.a.pages["passwords"].(*passwords)
 	w.a.open("passwords")
+	area := func() bool { _, ok := view.BlockOf[view.Drop](w.screen(), "drop"); return ok }
+	if !area() { // PIN-1
+		t.Error("nothing shows where to drop an export")
+	}
 	w.drop(w.put("a.zip", []byte("no")))
 	w.foot(view.Problem, "damaged or isn't a Proton Pass export")
 	w.drop(w.put("export.zip", zip))
 	if w.label("name", "export.zip"); w.focus != "passphrase" {
 		t.Error(w.focus)
+	}
+	if area() {
+		t.Error("the drop area is still there")
 	}
 	unlock := func(phrase string) {
 		t.Helper()

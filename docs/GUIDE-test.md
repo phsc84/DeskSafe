@@ -186,10 +186,11 @@
 - [ ] The same on the NAS copy (slower is fine).
 - [ ] *Keep modification date* keeps the date in Explorer; without it the date is now.
 
-## 9. Proton Pass export
+## 9. Proton Pass viewer
 
 Export and passphrase stay with you: nothing of them goes to Claude or into the repository.
 
+- [ ] Before a file is open, a dotted border shows where to drop an export; dropping one there opens it.
 - [ ] *Open export…* with your own export: it unlocks, in under 5 s, and the number of items fits Proton Pass (count the trash with *Show trash*).
 - [ ] Spot checks against Proton Pass: a login with 2FA (same code), a card, a note, an item with extra fields.
 - [ ] Copy a password, paste it into Notepad and stay there: after 30 s Ctrl+V pastes nothing. Copy a password, then other text: that text is still there after 30 s.
@@ -202,4 +203,4 @@ Export and passphrase stay with you: nothing of them goes to Claude or into the 
 
 If 2 and 3 pass, the tools lose their *experimental* mark. *Delete originals*
 follows when 5 and 6 pass, too. The audio tools lose theirs when 8 passes,
-Proton Pass export when 9 passes.
+Proton Pass viewer when 9 passes.

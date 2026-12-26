@@ -297,8 +297,8 @@ func (p *passwords) banners() []view.Block { // PUI-7
 
 func (p *passwords) show(s *view.Screen) {
 	p.check()
-	s.Title, s.Desc = "Proton Pass export", "Read an encrypted Proton Pass export offline. Nothing that is decrypted leaves this window."
-	name, about := "No file open.", "Drop an export here, or click Open export…"
+	s.Title, s.Desc = "Proton Pass viewer", "Read an encrypted Proton Pass export offline. Nothing that is decrypted leaves this window."
+	name, about := "No file open.", ""
 	if p.msg != nil {
 		name, about = p.name, ""
 		if !p.made.IsZero() {
@@ -316,6 +316,7 @@ func (p *passwords) show(s *view.Screen) {
 	s.Blocks = append(p.banners(), view.Row{ID: "file", Items: []view.Item{view.Label{ID: "name", Text: view.Escape(name), Tip: name, Strong: true, Fill: true}, open}},
 		view.Text{ID: "about", Text: about, Quiet: true})
 	if p.msg == nil {
+		s.Blocks = append(s.Blocks, view.Drop{ID: "drop", Text: "Drop a Proton Pass export here", Note: "The encrypted .zip or .pgp file, or click Open export…"}) // PIN-1
 		return
 	}
 	if p.data == nil {
@@ -327,7 +328,7 @@ func (p *passwords) show(s *view.Screen) {
 	}
 	s.Focus = "find"
 	s.Keys["/"] = func() { p.a.front.Focus("find"); p.a.front.Render() }
-	items := []view.Item{view.Field{ID: "find", Kind: view.Edit, Name: "Search", Cue: "Search titles, names, websites", Tip: "/", Value: p.query, Width: 260,
+	items := []view.Item{view.Field{ID: "find", Kind: view.Edit, Name: "Search", Cue: "Search titles, names, websites", Tip: "/", Value: p.query, Width: 240,
 		Set: func(v string) { p.query = v; p.filter() }, Enter: func() { p.a.front.Focus("list") }}}
 	if len(p.data.Vaults) > 1 {
 		vaults := []view.Option{{Value: "", Text: "All"}}

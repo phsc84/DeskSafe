@@ -24,7 +24,7 @@ var version = "dev" // set via -ldflags "-X main.version=..."
 
 func main() {
 	experimental := flag.Bool("experimental", os.Getenv("DESKSAFE_EXPERIMENTAL") == "1",
-		"show tools that aren't released yet: Archive (PDF/A), images, audio, Proton Pass export (also DESKSAFE_EXPERIMENTAL=1)")
+		"show tools that aren't released yet: Archive (PDF/A), images, audio, Proton Pass viewer (also DESKSAFE_EXPERIMENTAL=1)")
 	experimentalDelete := flag.Bool("experimental-delete", os.Getenv("DESKSAFE_EXPERIMENTAL_DELETE") == "1",
 		"as -experimental, and offer Delete originals in folder runs (also DESKSAFE_EXPERIMENTAL_DELETE=1)")
 	flag.Parse()

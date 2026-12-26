@@ -1,4 +1,4 @@
-# Specification: DeskSafe Proton Pass export viewer
+# Specification: DeskSafe Proton Pass viewer
 
 | | |
 |---|---|
@@ -15,7 +15,7 @@ Same rules as SPEC-gui section 0. Requirement IDs (`PW-1`, `PS-1`, `PIN-1`, `PC-
 
 **Input:** Proton Pass exports either a ZIP with a PGP-encrypted JSON file, an unencrypted ZIP, or a CSV file. Only the first is supported: a ZIP containing `Proton Pass/data.pgp`, OpenPGP encrypted symmetrically with the passphrase chosen at export (not the Proton account password).
 
-**In scope (v1):** a new tool **Proton Pass export** (category **Passwords**): open the encrypted ZIP or an extracted `data.pgp`, unlock with the passphrase, list the items with search, show details, reveal and copy single secrets, show TOTP codes, show the export's age, lock.
+**In scope (v1):** a new tool **Proton Pass viewer** (category **Passwords**): open the encrypted ZIP or an extracted `data.pgp`, unlock with the passphrase, list the items with search, show details, reveal and copy single secrets, show TOTP codes, show the export's age, lock.
 
 **Out of scope, permanently:** editing items; writing decrypted content anywhere (file, export, print view); network access.
 
@@ -43,7 +43,7 @@ Same rules as SPEC-gui section 0. Requirement IDs (`PW-1`, `PS-1`, `PIN-1`, `PC-
 
 ## 4. Opening a file
 
-- **PIN-1** **Open export…** (Ctrl+O) opens the native Open dialog with the filter "Proton Pass export (*.zip;*.pgp)" and "All files (*.*)". A file dropped on the page is opened the same way.
+- **PIN-1** **Open export…** (Ctrl+O) opens the native Open dialog with the filter "Proton Pass export (*.zip;*.pgp)" and "All files (*.*)". A file dropped on the page is opened the same way. While no file is open, an area with a dotted border shows it: "Drop a Proton Pass export here" (SF-96).
 - **PIN-2** Only the encrypted message is read: `data.pgp` taken out of the ZIP, so attachments are never read, or the file itself when it is a `.pgp`. A message above 100 MB is refused, and so is anything that isn't an encrypted export, with the reason (PIN-3, PIN-5).
 - **PIN-3** In a ZIP the viewer uses `Proton Pass/data.pgp` (or `data.pgp` at the top; never one in `files/`). A ZIP with an unencrypted `data.json`, or a CSV file, is refused: "This export isn't encrypted. DeskSafe opens only encrypted Proton Pass exports. Export again with a passphrase, then delete the unencrypted file."
 - **PIN-4** Export age: the modified time of the ZIP entry, otherwise the file's modified time. The file line shows "Exported 12 Oct 2026 (70 days ago)". From 90 days on, there is a warning: "This export is old. Passwords changed since then are missing."
@@ -76,7 +76,7 @@ Every item shows its title, type, vault, folder, date of the last change and the
 
 ```
  All tools › Passwords
- Proton Pass export
+ Proton Pass viewer
  Read an encrypted Proton Pass export offline. Nothing that is decrypted leaves this window.
  Proton Pass_export_2026-10-12.zip                                             [ Open export… ]
  Exported 12 Oct 2026 (70 days ago)
@@ -139,6 +139,8 @@ The threat, in addition to SPEC-gui section 4: secrets reaching the disk, the cl
 | 10 | A page of the native window instead of a document in Chrome (SPEC-gui decision 14). Decisions 1, 2, 3, 6, 7 and 8 no longer apply as far as they are about the browser: one process instead of three (exe, browser, page), no server, no extensions, no clipboard permission, no browser cache. go-crypto stays the engine; OpenPGP.js as the fallback is dropped. | 2026-12-24 |
 
 ## 12. Changes
+
+**2026-12-26**, from the test with real files: the tool is called **Proton Pass viewer** instead of Proton Pass export (SF-95); the drop area (PIN-1, SF-96).
 
 **Draft 3 (2026-12-24)**, from the viewer in Chrome to a page of the window. Ended: PW-5 (build of the WebAssembly module), section 3a (engines compared), PS-4 (checks in Chrome), PSEC-1 (shape of the API), PSEC-3 (headers and Content-Security-Policy), PSEC-5 and PSEC-6 (browser extensions), section 10. New meaning: PW-1 to PW-4, PIN-2, PUI-1, PUI-4, PUI-6, PUI-7, PSEC-2, PSEC-4. The old text is in the Git history.
 

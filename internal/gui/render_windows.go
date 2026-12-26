@@ -20,6 +20,9 @@ func (n *native) control(id string) win32.HWND {
 	return 0
 }
 
+// navWidth is the width of the sidebar in DIPs: the longest name of a tool fits (UI-2).
+const navWidth = 176
+
 // panels creates the parts of the window, empty.
 func (n *native) panels() error {
 	pal := n.w.theme.Palette
@@ -64,7 +67,7 @@ func (n *native) panels() error {
 	n.sideB.always = true
 	for _, bt := range n.src.Foot() {
 		if bt.Do == nil {
-			n.sideSt.add(2, 16, cell{hwnd: n.side.Label(bt.Text, widget.TextCaption, pal.TextSecondary), dip: widget.SidebarWidth - 28})
+			n.sideSt.add(2, 16, cell{hwnd: n.side.Label(bt.Text, widget.TextCaption, pal.TextSecondary), dip: navWidth - 28})
 			continue
 		}
 		c, _ := n.sideB.button(n.side, bt)
@@ -313,7 +316,7 @@ func (n *native) layout() {
 	}
 	sc := n.w.theme.Scale
 	area := widget.NewArea(sc, win32.ClientRect(n.w.hwnd))
-	side := area.Left(widget.SidebarWidth)
+	side := area.Left(navWidth)
 	resized := win32.WindowRect(n.side.HWND()).Height() != side.Height()
 	win32.SetWindowPos(n.side.HWND(), side)
 	h, pad := side.Height(), sc.Px(12)

@@ -83,7 +83,7 @@ Details: [docs/SPEC-passwords.md](docs/SPEC-passwords.md).
 
 | Page | What it does |
 |---|---|
-| **Proton Pass export** | Read an encrypted Proton Pass export offline, for when Proton can't be reached: search, details, reveal and copy single secrets, current 2FA codes. Read-only. |
+| **Proton Pass viewer** | Read an encrypted Proton Pass export offline, for when Proton can't be reached: search, details, reveal and copy single secrets, current 2FA codes. Read-only. |
 
 Make the export in Proton Pass's settings, encrypted with a passphrase;
 unencrypted exports are refused. The file is decrypted in memory; nothing decrypted is
@@ -192,7 +192,7 @@ internal/settings/   settings.json in %LOCALAPPDATA%\DeskSafe
 internal/pdf/        PDF operations (pdfcpu + own JPEG recompression)
 internal/rename/     bulk rename: name checks, safe execution, folder listing
 internal/audio/, internal/audiotag/, internal/audiodec/, internal/loudness/  the audio tools
-internal/protonpass/, internal/clipboard/  Proton Pass export
+internal/protonpass/, internal/clipboard/  Proton Pass viewer
 internal/fsutil/     atomic writes, output naming, rename without replacing
 internal/pdfa/       Archive (PDF/A): analysis, Ghostscript conversion, checks
 internal/heif/       HEIC reader (iPhone): container in Go, tiles via libde265

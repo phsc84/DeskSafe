@@ -70,6 +70,8 @@ func (s *signer) block(b view.Block) {
 		s.WriteString(b.ID + "{")
 		s.blocks(b.Blocks)
 		s.WriteString("}")
+	case view.Drop:
+		fmt.Fprintf(s, "%s%q%q", b.ID, b.Text, b.Note)
 	case view.Fold:
 		fmt.Fprint(s, b.ID, b.Open, "{")
 		if b.Open {
