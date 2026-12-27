@@ -65,12 +65,12 @@ func TestNavigation(t *testing.T) { // UI-2, UI-3
 	}
 }
 
-// Every button and field has its own access key; those that repeat, Undo and Redo, and the ones in Tag
-// options and the panel of Edit tags have none (UI-3).
+// Every button and field has its own access key; those that repeat, Undo and Redo, the ? of Rename, and the
+// ones in Tag options and the panel of Edit tags have none (UI-3).
 func TestAccessKeys(t *testing.T) {
 	w := start(t)
 	five, png, mp3 := w.pdf("a.pdf", "five-pages.pdf"), w.png("a.png", 8, 6), w.put("a.mp3", messy())
-	free := regexp.MustCompile(`^(undo|redo|vars|tag-.*|reveal.*|copy.*|drop-.*|new-field|add-field|cover-.*|first|total|number-.*|open-out|use-in|search|find)$`)
+	free := regexp.MustCompile(`^(undo|redo|vars|examples|tag-.*|reveal.*|copy.*|drop-.*|new-field|add-field|cover-.*|first|total|number-.*|open-out|use-in|search|find)$`)
 	check := func() {
 		t.Helper()
 		s := w.screen()
