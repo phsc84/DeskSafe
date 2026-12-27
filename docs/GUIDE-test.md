@@ -167,7 +167,7 @@ With Archive (PDF/A):
 - [ ] Delete the folder `%LOCALAPPDATA%\DeskSafe\Chrome` (left over from the versions in Chrome): DeskSafe works as before.
 
 - [ ] The line below the page is always there, also empty: nothing jumps when a job starts or ends (SF-111).
-- [ ] Rename: the small *?* at *Use regular expressions* shows examples when the mouse rests on it, and a click shows them on the page (SF-108).
+- [ ] Rename: the small *?* at *Use regular expressions* shows examples in a small panel when the mouse rests on it, and a click shows them on the page, in several columns when the window is wide (SF-108, SF-112, SF-113).
 
 ## 7a. PDFs: pages, several files, next step
 

@@ -134,7 +134,7 @@ type size struct {
 }
 
 var (
-	allSizes = []size{{96, 1000, 760}, {96, 820, 600}, {144, 1000, 760}, {144, 820, 600}, {192, 820, 600}}
+	allSizes = []size{{96, 1000, 760}, {96, 820, 600}, {96, 1700, 900}, {144, 1000, 760}, {144, 820, 600}, {192, 820, 600}}
 	fewSizes = []size{{96, 1000, 760}, {192, 820, 600}}
 )
 
@@ -169,6 +169,46 @@ func (p *pageTest) pictures(folder string) []string {
 		l = append(l, p.put(filepath.Join(folder, fmt.Sprintf("Photo %d & more.png", i+1)), b.Bytes()))
 	}
 	return append(l, p.put(filepath.Join(folder, "broken.jpg"), []byte("no")))
+}
+
+// The examples of regular expressions stand below their ?, which is closer to its option than to the next,
+// and go when the mouse leaves (RN-4).
+func TestHint(t *testing.T) {
+	p := newPages(t)
+	p.open("rename")
+	for _, c := range allSizes {
+		p.w.setScale(c.dpi)
+		resize(p.t, p.w, c.dpi, c.w, c.h)
+		p.layout()
+		h := p.control("examples")
+		at, box, next := win32.WindowRect(h), win32.WindowRect(p.control("regex")), win32.WindowRect(p.control("all"))
+		if next.Top < at.Bottom && next.Left-at.Right < 2*(at.Left-box.Right)+c.dpi.Px(8) {
+			t.Errorf("%v: the ? is at %v between %v and %v", c, at, box, next)
+		}
+		p.until(t, "the examples", func() bool {
+			if p.hint.over != h { // at first, and after the real mouse has moved over the window
+				p.preview(&win32.Msg{Hwnd: h, Message: win32.WM_MOUSEMOVE})
+			}
+			return p.hint.panel != nil
+		})
+		card := p.hint.panel.HWND()
+		r, win := win32.WindowRect(card), win32.WindowRect(p.w.hwnd)
+		if r.Top < at.Bottom || r.Right > win.Right || r.Bottom > win.Bottom {
+			t.Errorf("%v: the examples are at %v, the ? at %v, the window at %v", c, r, at, win)
+		}
+		for _, l := range win32.ChildWindows(card) {
+			lr := win32.WindowRect(l)
+			if w, _ := p.w.theme.Fonts.Measure(win32.Text(l), widget.TextBody); w > lr.Width() || lr.Right > r.Right || lr.Bottom > r.Bottom {
+				t.Errorf("%v: %q is cut off", c, win32.Text(l))
+			}
+		}
+		guitest.Shot(t, p.w.hwnd, fmt.Sprint("hint-", int(c.dpi)*100/96, "-", c.w))
+		p.preview(&win32.Msg{Hwnd: h, Message: win32.WM_MOUSELEAVE})
+		if p.hint.panel != nil || win32.IsWindow(card) {
+			t.Error("the examples stay")
+		}
+	}
+	p.w.setScale(96)
 }
 
 // The names of the tools aren't cut off in the sidebar, and all of them are in sight (UI-2, SF-95).

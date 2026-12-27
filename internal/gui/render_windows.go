@@ -270,6 +270,8 @@ func (n *native) renderBody(c view.Screen, fresh bool) {
 		was = n.bodyB.place(n.focused())
 	}
 	win32.SendMessage(n.body.HWND(), win32.WM_SETREDRAW, 0, 0)
+	n.hideHint()
+	clear(n.hints)
 	n.body.Clear()
 	n.pics.want(nil, 0)
 	n.bodySt = newStack(n.w.theme, n.body)
