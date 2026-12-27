@@ -96,9 +96,9 @@ Details: [docs/SPEC-audio.md](docs/SPEC-audio.md).
 
 | Page | What it does |
 |---|---|
+| **Edit tags** | Change fields and cover of one or many files at once, number tracks. |
 | **Clean up tags** | Tidy the tags of MP3 and FLAC files, as foobar2000 does: trim spaces, remove empty and repeated values, standard field names, split track numbers, remove chosen fields, pictures or binary frames; choose the tag types (ID3v2.3 or 2.4, APEv2, ID3v1; ID3 and APE inside FLAC are removed); smallest file without padding. A preview shows every change first. |
 | **ReplayGain** | Measure each file's loudness (EBU R 128) and write track gain and peak; or remove them. |
-| **Edit tags** | Change fields and cover of one or many files at once, number tracks. |
 
 The audio tools change the files themselves, but never the audio: each file is
 written anew next to the original, read back and checked (same audio bytes,

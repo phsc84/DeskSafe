@@ -17,9 +17,9 @@ Same rules as SPEC-gui section 0: requirement IDs (`AU-1`, `AT-1`, `CL-1`, `RG-1
 
 | Tool | Id | What it does | Phase |
 |---|---|---|---|
+| Edit tags | `#tags` | Shows and changes the tags of one or many files, including cover art | C |
 | Clean up tags | `#tagclean` | Tidies tags by rules, chooses which tag types a file carries, removes padding (foobar2000: *Optimize file layout + minimize file size*) | A |
 | ReplayGain | `#replaygain` | Measures loudness and writes track gain and peak per file; can also remove ReplayGain | B |
-| Edit tags | `#tags` | Shows and changes the tags of one or many files, including cover art | C |
 
 Unlike the PDF and image tools, **all three change the user's files in place** (decision 2). Section 4 makes that safe: the audio data is never touched, every write is checked before it replaces the original, and the last run can be undone.
 
