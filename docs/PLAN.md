@@ -35,7 +35,7 @@
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; sections 8 (audio) and 9 (Proton Pass) passed |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-106, RF-58.
+Next free IDs: SF-108, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (SF-92 to SF-94)
 
@@ -148,6 +148,7 @@ Next free IDs: SF-106, RF-58.
 | SF-103 | Low | Asked for by the user 2026-12-26: DeskSafe had no guide for development and none for CI, and its CONTRIBUTING had other sections than RestoreSafe's. | GUIDE-development and GUIDE-ci as in RestoreSafe and TidySafe; CONTRIBUTING has the same seven sections in all three. | Done |
 | SF-104 | Low | Asked for by the user 2026-12-26: differences to RestoreSafe and TidySafe without a reason. Nothing compared THIRD_PARTY_LICENSES with what is built: safekit was missing in it, and one module had an old path. Coverage could fall unnoticed. | `go tool licences` of safekit 0.7.0 checks the list; coverage floors, and every benchmark once, in CI; all checks of staticcheck but ST1005; the tools pinned in `go.mod`; a SECURITY.md, with private reports turned on at GitHub. | Done |
 | SF-105 | Low | Asked for by the user 2026-12-27: most tools were hidden without `-experimental`, and *Delete originals* without `-experimental-delete`. Nothing is released yet, so this protected nobody. | Both start options and their environment variables are gone. All tools, the thumbnails and *Delete originals* (off by default, FR-8) are always there. Replaces PX-4. | Done |
+| SF-107 | Low | Asked for by the user 2026-12-27: the gap between the pillar and the drawers of the desk in the icon looked wrong. | A dark back panel closes it, in a colour of RestoreSafe's icon. All sizes are made again. | Done |
 
 ## Refactoring: round 4, level 3
 
