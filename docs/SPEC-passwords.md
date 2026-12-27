@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 3 (2026-12-24): the viewer is a page of the native window (SPEC-gui decision 14); before, it was a WebAssembly module in Chrome. Implemented behind `-experimental` (SPEC-gui decision 12). Tested with Philip's own export on 2026-12-26 (PS-1). Section 12 lists what changed. |
+| Status | Draft 3 (2026-12-24): the viewer is a page of the native window (SPEC-gui decision 14); before, it was a WebAssembly module in Chrome. Implemented. Tested with Philip's own export on 2026-12-26 (PS-1). Section 12 lists what changed. |
 | Builds on | [SPEC-gui.md](SPEC-gui.md): shell, security, dialogs. |
 
 ## 0. How to use this document

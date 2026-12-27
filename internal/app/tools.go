@@ -21,8 +21,6 @@ type tool struct {
 	takes                              kind
 	folders                            bool // takes folders, too
 	min, max                           int  // how many files at once; 0 for any number
-	// experimental tools wait for tests and are only shown with -experimental.
-	experimental bool
 }
 
 // kind is what kind of files a page takes.
@@ -62,31 +60,31 @@ var allTools = []*tool{
 	{id: "compress", key: '3', takes: pdfs, category: "pdf", glyph: 0xE73F, name: "Compress",
 		desc:     "Make a PDF smaller by optimizing it and re-encoding photos.",
 		keywords: "shrink reduce size smaller optimize"},
-	{id: "pdfa", key: '4', takes: pdfs, folders: true, max: 1, category: "pdf", glyph: 0xE7B8, name: "Archive (PDF/A)", experimental: true,
+	{id: "pdfa", key: '4', takes: pdfs, folders: true, max: 1, category: "pdf", glyph: 0xE7B8, name: "Archive (PDF/A)",
 		desc:     "Convert a PDF to PDF/A-2b for long-term storage.",
 		keywords: "pdf/a pdfa archive long-term long term version convert iso 19005 ghostscript"},
-	{id: "convert", key: '5', takes: pictures, folders: true, category: "images", glyph: 0xE8AB, name: "Convert", experimental: true,
+	{id: "convert", key: '5', takes: pictures, folders: true, category: "images", glyph: 0xE8AB, name: "Convert",
 		desc:     "Turn iPhone HEIC, WebP and other pictures into JPEG or PNG.",
 		keywords: "heic heif iphone webp jpeg jpg png picture photo image format change"},
-	{id: "resize", key: '6', takes: pictures, category: "images", glyph: 0xE740, name: "Resize", experimental: true,
+	{id: "resize", key: '6', takes: pictures, category: "images", glyph: 0xE740, name: "Resize",
 		desc:     "Make pictures smaller in proportion, by a percentage.",
 		keywords: "scale shrink smaller pixels dimensions picture photo image"},
-	{id: "imgcompress", key: '7', takes: pictures, category: "images", glyph: 0xE73F, name: "Compress", experimental: true,
+	{id: "imgcompress", key: '7', takes: pictures, category: "images", glyph: 0xE73F, name: "Compress",
 		desc:     "Make pictures smaller by saving them again as JPEG.",
 		keywords: "shrink reduce size smaller jpeg quality picture photo image"},
 	{id: "rename", key: '8', takes: anything, folders: true, category: "files", glyph: 0xE8AC, name: "Rename",
 		desc:     "Rename many files and folders at once, with a live preview.",
 		keywords: "bulk batch mass rename powerrename regex replace counter enumerate folder"},
-	{id: "passwords", key: '9', takes: export, max: 1, category: "passwords", glyph: 0xE8D7, name: "Proton Pass viewer", experimental: true,
+	{id: "passwords", key: '9', takes: export, max: 1, category: "passwords", glyph: 0xE8D7, name: "Proton Pass viewer",
 		desc:     "Read an encrypted Proton Pass export offline.",
 		keywords: "password passwords proton pass login secret totp 2fa otp vault emergency offline pgp zip export viewer"},
-	{id: core.ToolClean, takes: music, folders: true, category: "audio", glyph: 0xE8D6, name: "Clean up tags", experimental: true,
+	{id: core.ToolClean, takes: music, folders: true, category: "audio", glyph: 0xE8D6, name: "Clean up tags",
 		desc:     "Tidy MP3 and FLAC tags, choose tag types and make files smaller.",
 		keywords: "mp3 flac id3 id3v1 id3v2 ape vorbis tag tags metadata music sanitize tidy optimize padding foobar"},
-	{id: core.ToolGain, takes: music, folders: true, category: "audio", glyph: 0xE767, name: "ReplayGain", experimental: true,
+	{id: core.ToolGain, takes: music, folders: true, category: "audio", glyph: 0xE767, name: "ReplayGain",
 		desc:     "Measure MP3 and FLAC files and write their track gain and peak.",
 		keywords: "replay gain replaygain loudness volume normalize normalise level ebu r128 lufs peak mp3 flac music foobar"},
-	{id: core.ToolTags, takes: music, folders: true, category: "audio", glyph: 0xE70F, name: "Edit tags", experimental: true,
+	{id: core.ToolTags, takes: music, folders: true, category: "audio", glyph: 0xE70F, name: "Edit tags",
 		desc:     "Show and change the tags and cover art of MP3 and FLAC files.",
 		keywords: "tag tags edit editor metadata title artist album track number cover art picture genre mp3tag id3 vorbis music"},
 }

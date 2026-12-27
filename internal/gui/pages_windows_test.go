@@ -33,7 +33,7 @@ func newPages(t *testing.T) *pageTest {
 	if err := initThread(); err != nil {
 		t.Fatal(err)
 	}
-	a, err := app.New(app.Env{Version: "test", Experimental: true, Delete: true, TempRoot: t.TempDir()})
+	a, err := app.New(app.Env{Version: "test", TempRoot: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}

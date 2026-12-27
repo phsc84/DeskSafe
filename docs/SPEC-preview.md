@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 2 (2026-12-14): spike done, go (PS-6); implemented. Picture previews come with the image tools, PDF previews are experimental with Ghostscript (PD-6). Changes found while implementing: PV-2, PI-2, PD-1 to PD-5, VU-1, VU-5 (decisions 8–11). Draft 1 (2026-12-10). |
+| Status | Draft 2 (2026-12-14): spike done, go (PS-6); implemented. Picture previews come with the image tools, PDF previews with Ghostscript. Changes found while implementing: PV-2, PI-2, PD-1 to PD-5, VU-1, VU-5 (decisions 8–11). Draft 1 (2026-12-10). |
 | Builds on | [SPEC-gui.md](SPEC-gui.md): shell, security, Edit pages (6.2), Merge (6.1). [SPEC-images.md](SPEC-images.md): decoding, HEIC. [SPEC-pdfa.md](SPEC-pdfa.md) and [SPEC-thirdparty.md](SPEC-thirdparty.md): the Ghostscript module and its fork. |
 
 ## 0. How to use this document
@@ -69,7 +69,6 @@ Same rules as SPEC-gui section 0: requirement IDs (`PV-1`, `PS-1`, `PD-1`, `PI-1
 - **PD-3** One run renders a range of up to 8 consecutive pages *(spike)*, so the start cost of an instance (fonts, init files) is shared. A range starts at the first page still missing in PV-6 order and ends before a page that is done, in another run, or of a very different size (more than 1.5 times), since a run has one resolution. Each page is delivered as soon as its file is closed, not at the end of the run. If a run ends early, the page it ended at gets "No preview", and the ones after it are tried again.
 - **PD-4** Limits: memory 1 GB per instance, as for PDF/A, since the compiled module is shared; a run longer than 60 s is stopped, and that file gets no more previews ("The page took too long to draw."); PDFs over PA-7's 200 MB get no previews; PDFs with a user password get none ("Password required").
 - **PD-5** Up to `min(NumCPU, 4)` runs at the same time, across all files; one while a job runs (PV-3). The module is `Uninterruptible` (TP-8), which makes it three to four times faster; a run that no tile waits for any more ends at its next file access, within about 40 ms.
-- **PD-6** As long as Ghostscript is behind `-experimental` (TP-8a, SPEC-pdfa SP-7), PDF previews are too: without the flag, Edit pages and Merge show List view only and no view switch.
 
 ## 5. Pictures
 

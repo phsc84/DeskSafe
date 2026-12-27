@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 6 (2026-12-20): phase C implemented behind `-experimental` (Edit tags; ED-9 added, ED-2, ED-6, ED-7 made precise). Draft 5 (2026-12-20): phase B implemented behind `-experimental` (loudness meter, decoders, ReplayGain page; RG-6a and the failures of RG-8 added). Draft 4 (2026-12-20): decoder spike done, go (AS-7); forks `wazero-libflac` and `wazero-mpg123` released and embedded. Draft 3 (2026-12-20): phase A implemented behind `-experimental` (tag engine, section 4, Clean up tags). Draft 2 (2026-12-20): track gain only, defaults confirmed (decisions 8, 9). Draft 1 (2026-12-20). Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
+| Status | Draft 6 (2026-12-20): phase C implemented (Edit tags; ED-9 added, ED-2, ED-6, ED-7 made precise). Draft 5 (2026-12-20): phase B implemented (loudness meter, decoders, ReplayGain page; RG-6a and the failures of RG-8 added). Draft 4 (2026-12-20): decoder spike done, go (AS-7); forks `wazero-libflac` and `wazero-mpg123` released and embedded. Draft 3 (2026-12-20): phase A implemented (tag engine, section 4, Clean up tags). Draft 2 (2026-12-20): track gain only, defaults confirmed (decisions 8, 9). Draft 1 (2026-12-20). Order: tag engine with Clean up tags (phase A), ReplayGain (phase B, gated by the spike in section 2a), Edit tags (phase C). |
 | Builds on | [SPEC-gui.md](SPEC-gui.md): shell, security, dialogs. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libFLAC and mpg123. [SPEC-folders.md](SPEC-folders.md): the scan rules reused by AU-2. |
 
 ## 0. How to use this document
@@ -22,8 +22,6 @@ Same rules as SPEC-gui section 0: requirement IDs (`AU-1`, `AT-1`, `CL-1`, `RG-1
 | Edit tags | `#tags` | Shows and changes the tags of one or many files, including cover art | C |
 
 Unlike the PDF and image tools, **all three change the user's files in place** (decision 2). Section 4 makes that safe: the audio data is never touched, every write is checked before it replaces the original, and the last run can be undone.
-
-The category is shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) until its tests with real files are done (section 12).
 
 **Never offered** (decision 9): album gain and true peak.
 

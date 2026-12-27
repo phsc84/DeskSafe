@@ -121,39 +121,34 @@ func ids(tools []*tool) string {
 	return strings.Join(l, ",")
 }
 
-func released() []*tool {
-	return slices.DeleteFunc(slices.Clone(allTools), func(t *tool) bool { return t.experimental })
-}
-
 func TestRegistry(t *testing.T) {
-	for query, want := range map[string]string{"": "merge,pages,compress,rename", "shrink": "compress", "DELETE pages": "pages", "Mérge": "merge", "merge nothing": ""} { // DB-3
-		if got := ids(searchTools(released(), query)); got != want {
+	for query, want := range map[string]string{"": ids(allTools), "shrink": "compress,resize,imgcompress", "DELETE pages": "pages", "Mérge": "merge,passwords", "merge nothing": ""} { // DB-3; "emergency" has "merge" in it
+		if got := ids(searchTools(allTools, query)); got != want {
 			t.Errorf("search %q: %s", query, got)
 		}
 	}
 	for _, c := range []struct {
-		tools []*tool
 		files string
 		more  bool
 		want  string
 	}{ // DB-4, UI-5a
-		{released(), "a.PDF", false, "pages,compress,rename"}, {released(), "a.pdf", true, "merge,pages,compress,rename"}, {released(), "a.pdf b.pdf", false, "merge,compress,rename"},
-		{released(), "a.pdf b.jpg", false, "rename"}, {released(), "", false, ""}, {released(), "dir/", false, "rename"},
-		{allTools, "a.heic", false, "convert,resize,imgcompress,rename"}, {allTools, "a.mp3 b.flac", false, "rename,tagclean,replaygain,tags"},
-		{allTools, "dir/", false, "pdfa,convert,resize-,rename,tagclean,replaygain,tags"}, {allTools, "export.zip", false, "rename,passwords"},
+		{"a.PDF", false, "pages,compress,pdfa,rename"}, {"a.pdf", true, "merge,pages,compress,pdfa,rename"}, {"a.pdf b.pdf", false, "merge,compress,rename"},
+		{"a.pdf b.jpg", false, "rename"}, {"", false, ""},
+		{"a.heic", false, "convert,resize,imgcompress,rename"}, {"a.mp3 b.flac", false, "rename,tagclean,replaygain,tags"},
+		{"dir/", false, "pdfa,convert,rename,tagclean,replaygain,tags"}, {"export.zip", false, "rename,passwords"},
 	} {
 		var files []found
 		for _, f := range strings.Fields(c.files) {
 			files = append(files, found{strings.TrimSuffix(f, "/"), strings.HasSuffix(f, "/")})
 		}
 		var fit []*tool
-		for _, x := range c.tools {
+		for _, x := range allTools {
 			if x.takesAll(files, c.more) {
 				fit = append(fit, x)
 			}
 		}
-		if got, want := ids(fit), strings.ReplaceAll(c.want, "resize-,", ""); got != want {
-			t.Errorf("tools for %q: %s, want %s", c.files, got, want)
+		if got := ids(fit); got != c.want {
+			t.Errorf("tools for %q: %s, want %s", c.files, got, c.want)
 		}
 	}
 	keys := map[rune]bool{}

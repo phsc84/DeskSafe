@@ -21,7 +21,6 @@ var levels = []struct{ option, note string }{
 func newCompress(c common) page {
 	p := &batchPage{common: c, noun: "PDFs", unit: "file", runText: "Com&press"}
 	p.init()
-	p.tiles = c.a.env.Experimental // SPEC-preview PD-6
 	level := p.remembered("level", "medium", "lossless", "medium", "high")
 	p.single = func() bool { return len(p.usable()) == 1 }
 	p.top = func(s *view.Screen) []view.Block {
@@ -102,7 +101,6 @@ const (
 func newPictures(c common) page {
 	p := &batchPage{common: c, noun: "pictures", unit: "picture"}
 	p.init()
-	p.tiles = true // SPEC-preview VU-13
 	o := &pictureOptions{format: p.remembered("format", "jpeg", "jpeg", "png"), quality: p.remembered("quality", "90", "90", "80", "70"),
 		percent: "50", level: p.remembered("level", "medium", "light", "medium", "strong")}
 	if v := c.a.env.Options["resize"]["percent"]; validPercent(v) {

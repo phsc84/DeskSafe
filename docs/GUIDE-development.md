@@ -56,9 +56,7 @@ The scripts `build-common.ps1`, `build-dev.ps1` and `build-release.ps1` are the 
 **From the source:** `go run` needs `build-dev.ps1` once before: it writes the manifest that the window needs.
 
 ```powershell
-go run ./cmd/desksafe                        # the released tools
-go run ./cmd/desksafe -experimental          # also shows tools that aren't released yet
-go run ./cmd/desksafe -experimental-delete   # and Delete originals in folder runs
+go run ./cmd/desksafe
 ```
 
 The window and its dialogs need Windows; everything else runs anywhere.
