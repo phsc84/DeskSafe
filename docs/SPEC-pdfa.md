@@ -96,7 +96,7 @@ Runs with pdfcpu when a file is opened, before anything is converted.
 ## 7. Interface
 
 ```
- All tools › PDF
+ Home › PDF
  Archive (PDF/A)
  Convert a PDF to PDF/A-2b for long-term storage. The original stays as it is.
  A newer PDF version alone doesn't make files more durable. …   ‹Hide›

@@ -100,7 +100,7 @@ Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize
 ### 5.0 Common to the three pages
 
 ```
- All tools › Images
+ Home › Images
  Convert pictures
  Turn iPhone HEIC, WebP and other pictures into JPEG or PNG
  ( tool options )

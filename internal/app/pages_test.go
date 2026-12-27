@@ -23,7 +23,7 @@ import (
 
 func TestNavigation(t *testing.T) { // UI-2, UI-3
 	w := start(t)
-	if s := w.screen(); s.Title != "All tools" || s.Focus != "search" {
+	if s := w.screen(); s.Title != "Home" || s.Focus != "search" {
 		t.Error(s.Title, s.Focus)
 	}
 	w.press("Alt+3")

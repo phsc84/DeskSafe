@@ -6,7 +6,7 @@ import (
 	"github.com/phsc84/desksafe/internal/gui/view"
 )
 
-const homeName = "All tools"
+const homeName = "Home"
 
 // home is the dashboard (6.0a): search and the tools by category.
 type home struct {
