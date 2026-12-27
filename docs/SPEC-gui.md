@@ -82,9 +82,9 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 
 ```
 ┌────────────────┬─────────────────────────────────────────────────────┐
-│ DeskSafe       │ All tools › PDF › Merge               (breadcrumb)  │
+│ DeskSafe       │ Home › PDF › Merge                    (breadcrumb)  │
 │                │ Merge PDFs                                          │
-│ ⌂ All tools    │ One-line description                                │
+│ ⌂ Home         │ One-line description                                │
 │ PDF            │ ┌ list ─────────────────────────────┐  [ buttons ]  │
 │ ▸ Merge        │ │                                   │               │
 │   Edit pages   │ │                                   │               │
@@ -97,7 +97,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 ```
 
 - **UI-1** The look of RestoreSafe and TidySafe: their light palette, spacing and Segoe UI Variable. In high contrast the system colors are used and every state also has a sign or a word. The window follows the scale of its monitor (per-monitor DPI v2) and changes of both while it is open.
-- **UI-2** Navigation: the sidebar shows **All tools** (the dashboard) and every tool under its category. It is wide enough for the longest name (SF-95). Tool pages have a breadcrumb `All tools › <Category>`; both lead to the dashboard. Every page keeps its state while DeskSafe runs.
+- **UI-2** Navigation: the sidebar shows **Home** (the dashboard) and every tool under its category. It is not called "All tools", as the sidebar has them all too (SF-116). It is wide enough for the longest name (SF-95). Tool pages have a breadcrumb `Home › <Category>`; both lead to the dashboard. Every page keeps its state while DeskSafe runs.
 - **UI-2a** One registry (`internal/app/tools.go`) lists every tool: id, category, name, one-line description, glyph, search keywords and what files it takes. Dashboard, sidebar, breadcrumbs, shortcuts and *Use in…* are made from it.
 - **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` a tool; the digit belongs to its tool: Merge 1, Edit pages 2, Compress 3, Archive (PDF/A) 4, Convert 5, Resize 6, Compress pictures 7, Rename 8, Proton Pass viewer 9; the audio tools have none. `/` or `Ctrl+K` search, `Alt+←` or the mouse's back button to the page before, `Ctrl+O` open/add, `Ctrl+S` primary action, in lists `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Every button and field of a page has an access key (`Alt`+letter), unique on the page, shown when Windows shows them; except buttons and fields that repeat or belong to a part that opens (Reveal, Copy, the fields of Edit tags with their ✕, Tag options, Number tracks), Undo and Redo on Merge and Edit pages (`Ctrl+Z`, `Ctrl+Y`), the *?* of Rename, which is a single sign, and those of the sidebar and the result line. Every control can be reached with Tab and has a name for screen readers.
 - **UI-5** Result line, below the page: running (with a progress bar, `k of n · name` where known), done (✔), or an error (✖) in one sentence with the details in its tooltip. It belongs to its page. Long lines wrap. Without a result the line is empty but stays, as high as with buttons, so that nothing on the page moves when a job starts or ends (SF-111).

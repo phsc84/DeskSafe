@@ -75,7 +75,7 @@ Every item shows its title, type, vault, folder, date of the last change and the
 ## 6. Interface
 
 ```
- All tools › Passwords
+ Home › Passwords
  Proton Pass viewer
  Read an encrypted Proton Pass export offline. Nothing that is decrypted leaves this window.
  Proton Pass_export_2026-10-12.zip                                             [ Open export… ]

@@ -133,7 +133,7 @@ func newPage(c common) page {
 	panic("no page for " + c.tool.id)
 }
 
-// Nav is the sidebar: All tools, then the tools under their category (UI-2).
+// Nav is the sidebar: Home, then the tools under their category (UI-2).
 func (a *App) Nav() []view.NavItem {
 	items := []view.NavItem{{ID: "home", Text: homeName, Tip: "Alt+0", Glyph: 0xE80F, Do: func() { a.open("home") }}}
 	for _, c := range categories {

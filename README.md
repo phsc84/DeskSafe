@@ -69,7 +69,7 @@ confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
   written atomically, *Show in Explorer* after each job. Rename changes names in
   place, after the preview.
 - Drag and drop: files and folders dropped on the start page ask for the tool; dropped on a tool's page, they are added to it.
-- Keyboard: `Alt+0` all tools, `Alt+1`–`Alt+9` tools, `/` search, `Ctrl+O` open/add, `Ctrl+S` primary
+- Keyboard: `Alt+0` Home, `Alt+1`–`Alt+9` tools, `/` search, `Ctrl+O` open/add, `Ctrl+S` primary
   action, `Ctrl+Z`/`Ctrl+Y` undo and redo in Merge and Edit pages, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
   `Alt` + underlined letter for every button.
 
