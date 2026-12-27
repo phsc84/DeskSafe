@@ -134,8 +134,8 @@ func TestRegistry(t *testing.T) {
 	}{ // DB-4, UI-5a
 		{"a.PDF", false, "pages,compress,pdfa,rename"}, {"a.pdf", true, "merge,pages,compress,pdfa,rename"}, {"a.pdf b.pdf", false, "merge,compress,rename"},
 		{"a.pdf b.jpg", false, "rename"}, {"", false, ""},
-		{"a.heic", false, "convert,resize,imgcompress,rename"}, {"a.mp3 b.flac", false, "rename,tagclean,replaygain,tags"},
-		{"dir/", false, "pdfa,convert,rename,tagclean,replaygain,tags"}, {"export.zip", false, "rename,passwords"},
+		{"a.heic", false, "convert,resize,imgcompress,rename"}, {"a.mp3 b.flac", false, "rename,tags,tagclean,replaygain"},
+		{"dir/", false, "pdfa,convert,rename,tags,tagclean,replaygain"}, {"export.zip", false, "rename,passwords"},
 	} {
 		var files []found
 		for _, f := range strings.Fields(c.files) {

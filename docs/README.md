@@ -15,7 +15,7 @@ What the names mean, how work is planned and where a fact belongs: [SPEC-docs.md
 | [SPEC-images.md](SPEC-images.md) | The image tools and HEIC | Living |
 | [SPEC-preview.md](SPEC-preview.md) | Previews of pictures and PDF pages | Living |
 | [SPEC-folders.md](SPEC-folders.md) | Folder runs of Convert and Archive, *Delete originals* | Living |
-| [SPEC-audio.md](SPEC-audio.md) | The audio tools: Clean up tags, ReplayGain, Edit tags | Living |
+| [SPEC-audio.md](SPEC-audio.md) | The audio tools: Edit tags, Clean up tags, ReplayGain | Living |
 | [SPEC-passwords.md](SPEC-passwords.md) | The viewer for a Proton Pass export | Living |
 | [SPEC-thirdparty.md](SPEC-thirdparty.md) | Third-party code as WebAssembly: forks, updates, sandbox | Living |
 | [SPEC-docs.md](SPEC-docs.md) | Which documents there are, what they are called, how work is planned; the same in RestoreSafe, TidySafe and DeskSafe | Living |

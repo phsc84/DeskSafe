@@ -78,15 +78,15 @@ var allTools = []*tool{
 	{id: "passwords", key: '9', takes: export, max: 1, category: "passwords", glyph: 0xE8D7, name: "Proton Pass viewer",
 		desc:     "Read an encrypted Proton Pass export offline.",
 		keywords: "password passwords proton pass login secret totp 2fa otp vault emergency offline pgp zip export viewer"},
+	{id: core.ToolTags, takes: music, folders: true, category: "audio", glyph: 0xE70F, name: "Edit tags",
+		desc:     "Show and change the tags and cover art of MP3 and FLAC files.",
+		keywords: "tag tags edit editor metadata title artist album track number cover art picture genre mp3tag id3 vorbis music"},
 	{id: core.ToolClean, takes: music, folders: true, category: "audio", glyph: 0xE8D6, name: "Clean up tags",
 		desc:     "Tidy MP3 and FLAC tags, choose tag types and make files smaller.",
 		keywords: "mp3 flac id3 id3v1 id3v2 ape vorbis tag tags metadata music sanitize tidy optimize padding foobar"},
 	{id: core.ToolGain, takes: music, folders: true, category: "audio", glyph: 0xE767, name: "ReplayGain",
 		desc:     "Measure MP3 and FLAC files and write their track gain and peak.",
 		keywords: "replay gain replaygain loudness volume normalize normalise level ebu r128 lufs peak mp3 flac music foobar"},
-	{id: core.ToolTags, takes: music, folders: true, category: "audio", glyph: 0xE70F, name: "Edit tags",
-		desc:     "Show and change the tags and cover art of MP3 and FLAC files.",
-		keywords: "tag tags edit editor metadata title artist album track number cover art picture genre mp3tag id3 vorbis music"},
 }
 
 func (t *tool) categoryName() string {
