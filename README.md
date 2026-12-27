@@ -20,12 +20,11 @@ one registry, `internal/app/tools.go`: a new tool is one entry there plus its pa
 | **Merge** | Combine PDFs: add files (or drop them on the window), set the order, merge. |
 | **Edit pages** | Open a PDF, move, rotate, reverse or delete pages, then *Save as…*, or save only the selected pages. Bookmarks, attachments and forms stay; nothing of a deleted page remains in the file. Nothing is written until you save. |
 | **Compress** | Make one or several PDFs smaller: lossless optimization, or JPEG re-encoding (medium/high). |
-| **Archive (PDF/A)** *(experimental)* | Convert a PDF, or a whole folder of them, to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Hidden until its tests are done: start with `-experimental` or set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
+| **Archive (PDF/A)** | Convert a PDF, or a whole folder of them, to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
 
-### Images *(experimental)*
+### Images
 
-Hidden until tested with real iPhone photos: start with `-experimental` or
-set `DESKSAFE_EXPERIMENTAL=1`. Details: [docs/SPEC-images.md](docs/SPEC-images.md).
+Details: [docs/SPEC-images.md](docs/SPEC-images.md).
 
 | Page | What it does |
 |---|---|
@@ -41,13 +40,12 @@ HEVC tiles decoded by libde265 as WebAssembly.
 
 ### Previews
 
-The image pages can show their files as thumbnails instead of a list, and
-with `-experimental` so can **Edit pages** and **Merge**: drag
-pages into order, press `Enter` for a large view. PDF pages are drawn by the
+The image pages, **Edit pages** and **Merge** can show thumbnails instead of a
+list: drag pages into order, press `Enter` for a large view. PDF pages are drawn by the
 embedded Ghostscript inside its sandbox. Nothing is stored on disk. Details:
 [docs/SPEC-preview.md](docs/SPEC-preview.md).
 
-### Whole folders *(experimental)*
+### Whole folders
 
 Archive (PDF/A) and Convert have a switch **Files / Folder**. A folder run
 goes through all subfolders, writes next to each original or mirrors the
@@ -55,8 +53,7 @@ folders elsewhere, keeps the file dates, skips what is already converted (so
 a second run continues a cancelled one), and ends with a summary and a CSV
 report.
 
-**Delete originals** is off until it has been tested with real files; start
-with `-experimental-delete` to try it, on copies. An original is deleted only
+**Delete originals** is off unless you tick it for a run. An original is deleted only
 after its own output was written and checked, and stays whenever the
 conversion lost something. It goes to the Recycle Bin; on drives without one
 (network shares) it is deleted permanently, but only after a second
@@ -76,9 +73,8 @@ confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
   action, `Ctrl+Z`/`Ctrl+Y` undo and redo in Merge and Edit pages, in tables `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`, Shift/Ctrl+click;
   `Alt` + underlined letter for every button.
 
-### Passwords *(experimental)*
+### Passwords
 
-Hidden until tested with a real export: start with `-experimental`.
 Details: [docs/SPEC-passwords.md](docs/SPEC-passwords.md).
 
 | Page | What it does |
@@ -94,9 +90,8 @@ against: malware on this PC, and people or programs looking at the screen.
 Memory can't be wiped reliably, so parts may reach the page file. Keep the
 passphrase somewhere that doesn't need Proton Pass.
 
-### Audio *(experimental)*
+### Audio
 
-Hidden until tested with real music files: start with `-experimental`.
 Details: [docs/SPEC-audio.md](docs/SPEC-audio.md).
 
 | Page | What it does |

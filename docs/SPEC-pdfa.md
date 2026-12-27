@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 4 (2026-12-10): no longer waits for a wazero fix of #2522; SP-7 is now an own check (SPEC-thirdparty TP-8a, TP-8b). Draft 3 (2026-12-09): implemented behind `-experimental` (section 2a); spike tests with real files (SP-1 to SP-3) and SP-7 still open. Draft 2: engine part of the spike done (SP-4, SP-6). Draft 1 (2026-12-08). |
+| Status | Draft 4 (2026-12-10): no longer waits for a wazero fix of #2522; SP-7 is now an own check (SPEC-thirdparty TP-8a, TP-8b). Draft 3 (2026-12-09): implemented; spike tests with real files (SP-1 to SP-3) and SP-7 still open. Draft 2: engine part of the spike done (SP-4, SP-6). Draft 1 (2026-12-08). |
 | Builds on | [SPEC-gui.md](SPEC-gui.md): shell, security, dialogs. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for Ghostscript. |
 
 ## 0. How to use this document
@@ -34,11 +34,9 @@ Whole folders are converted in folder mode ([SPEC-folders.md](SPEC-folders.md));
   - Ghostscript runs on wazero's compiler engine only, with no fallback to the interpreter, plus the Go test for it (TP-8a) **(done 2026-12-10)**;
   - the check of the exception rooting on every wazero update, as long as #2522 isn't fixed in a release (TP-8a), noted in the update's pull request.
 
-## 2a. Experimental until released
+## 2a. Start
 
-- **PX-1** The tool is shown only when DeskSafe runs with `-experimental` or with the environment variable `DESKSAFE_EXPERIMENTAL=1`. Otherwise it is missing from the registry the pages are made from (UI-2a).
-- **PX-3** With `-experimental`, Ghostscript is compiled in the background right after start, so the first conversion doesn't wait for it.
-- **PX-4** Removing the flag from the tool (`experimental: true` in `internal/app/tools.go`) releases it, once SP-1 to SP-3 and SP-7 are done.
+- **PX-3** Ghostscript is compiled in the background right after start, so the first preview or conversion doesn't wait for it.
 
 ## 3. Engine
 
@@ -140,7 +138,7 @@ Runs with pdfcpu when a file is opened, before anything is converted.
 | `internal/wasmrt` | Shared wazero runtime (SPEC-thirdparty section 4) |
 | `third_party/ghostscript/` | Embedded `ghostscript.wasm`, `VERSION`, `SHA256SUMS`, licence (SPEC-thirdparty TP-5) |
 | `internal/core` (`jobs.go`) | Analysis and conversion for the page |
-| `cmd/desksafe` | Flag `-experimental`, background compile (PX-3) |
+| `cmd/desksafe` | Background compile (PX-3) |
 | `internal/app` (`folder.go`) | The page Archive |
 
 ## 11. Decisions
@@ -155,7 +153,7 @@ Runs with pdfcpu when a file is opened, before anything is converted.
 | 6 | Basic checks with pdfcpu instead of shipping veraPDF (Java); the interface never claims full validation. | 2026-12-08 |
 | 7 | Toolchain wasi-sdk (SPEC-thirdparty decision 7). ~~Release waits for a wazero release with #2522 fixed (SP-7).~~ Replaced by decision 12. | 2026-12-09 |
 | 8 | Write PDF/A without object streams and xref streams (PA-3): with them, veraPDF rejects pdfwrite's output (rule 6.1.7.1-1); without them it passes. Files get slightly larger (6-page sample: 386 → 415 KB). | 2026-12-09 |
-| 9 | Integrated now, but only visible with `-experimental` until the spike (SP-1 to SP-3) and SP-7 are done (section 2a). | 2026-12-09 |
+| 9 | Integrated now, but only visible with `-experimental` until the spike (SP-1 to SP-3) and SP-7 are done. Replaced by SPEC-gui decision 17. | 2026-12-09 |
 | 10 | A private work folder in the instance's temp folder instead of an in-memory file system (PA-1a). | 2026-12-09 |
 | 11 | No command-line tool: DeskSafe has none (the earlier `desksafe-cli` was removed). | 2026-12-09 |
 | 12 | No wait for a wazero fix of #2522: the module's use of `exnref` can't trigger it; guarded by own checks (SP-7, SPEC-thirdparty decision 11). | 2026-12-10 |

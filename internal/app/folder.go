@@ -275,9 +275,7 @@ func (m *folderMode) showOptions(s *view.Screen) {
 		row("also", m.check("also", "Al&so convert files already marked PDF/A", "", &m.also, true))
 	}
 	s.Blocks = append(s.Blocks, output(m.inOut, m.out, "In t&his folder:", "&Choose…", func(in bool) { m.inOut = in; m.rescan() }, m.chooseOut))
-	if m.c.a.env.Delete { // FR-8a
-		row("delete", m.check("delete", "Dele&te originals after successful conversion", "", &m.del, false))
-	}
+	row("delete", m.check("delete", "Dele&te originals after successful conversion", "", &m.del, false)) // FR-8
 	if !m.pictures() {
 		s.Blocks = append(s.Blocks, view.Text{ID: "slow", Text: slowNote, Quiet: true})
 	}

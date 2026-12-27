@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Living, last updated 2026-12-25 |
+| Status | Living, last updated 2026-12-27 |
 | Covers | The test with real files: everything that needs them or a person, in one go; the rest is covered by automated tests |
 
 ## What is new since your last test
@@ -22,8 +22,6 @@
 - *Merge* and the image pages have a *List / Thumbnails* switch.
 - Speed: the first page appears about 0.6 s after opening a PDF; 20 pages take
   about 3 s.
-- Previews only show with the experimental start options, because they need
-  Ghostscript.
 
 **Archive (PDF/A)**
 
@@ -32,7 +30,7 @@
   fonts. In folder runs, their originals were kept for no reason.
 - After *Cancel*, a folder run no longer briefly starts one more file.
 
-**Audio (three new tools, all experimental)**
+**Audio (three new tools)**
 
 - **Clean up tags**: shows what is wrong with the tags of MP3s and FLACs,
   previews the changes and writes them safely, with *Undo*.
@@ -64,10 +62,10 @@
 ## How to go about it
 
 1. **Prepare the files** (section 1).
-2. **Start DeskSafe** with the experimental tools and *Delete originals*:
+2. **Start DeskSafe** (it no longer needs start options):
 
    ```
-   C:\dev\DeskSafe\sandbox\DeskSafe.exe -experimental-delete
+   C:\dev\DeskSafe\sandbox\DeskSafe.exe
    ```
 
 3. **Work through** sections 2 to 9, on **copies** of your files throughout.
@@ -202,6 +200,4 @@ Export and passphrase stay with you: nothing of them goes to Claude or into the 
 
 ## Afterwards
 
-If 2 and 3 pass, the tools lose their *experimental* mark. *Delete originals*
-follows when 5 and 6 pass, too. The audio tools lose theirs when 8 passes,
-Proton Pass viewer when 9 passes.
+When all sections pass, version 1.0 can be released.

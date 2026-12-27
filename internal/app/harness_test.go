@@ -111,7 +111,7 @@ var _ dialog.Dialogs = (*dialogs)(nil)
 func start(t *testing.T, change ...func(*Env)) *window {
 	t.Helper()
 	w := &window{t: t, dir: t.TempDir(), posts: make(chan func(), 1000), dlg: &dialogs{}, options: map[string]map[string]string{}}
-	env := Env{Version: "test", Experimental: true, Delete: true, Dialogs: w.dlg, TempRoot: t.TempDir(), SettingsPath: filepath.Join(w.dir, "settings", "settings.json"),
+	env := Env{Version: "test", Dialogs: w.dlg, TempRoot: t.TempDir(), SettingsPath: filepath.Join(w.dir, "settings", "settings.json"),
 		SaveOptions: func(tool string, o map[string]string) { w.options[tool] = o }}
 	for _, f := range change {
 		f(&env)

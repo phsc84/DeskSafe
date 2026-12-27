@@ -23,11 +23,9 @@ import (
 	"github.com/phsc84/desksafe/internal/settings"
 )
 
-// Env is what DeskSafe gets from Windows, its command line and its settings.
+// Env is what DeskSafe gets from Windows and its settings.
 type Env struct {
-	Version      string
-	Experimental bool // show tools that wait for tests
-	Delete       bool // offer Delete originals in folder runs (SPEC-folders FR-8a)
+	Version string
 
 	Dialogs dialog.Dialogs
 	// Clipboard clears copied secrets; nil where that isn't possible.
@@ -90,16 +88,11 @@ func New(env Env) (*App, error) {
 	if env.Now == nil {
 		env.Now = time.Now
 	}
-	a := &App{env: env, cur: "home", pages: map[string]page{}}
+	a := &App{env: env, tools: allTools, cur: "home", pages: map[string]page{}}
 	a.ctx, a.end = context.WithCancel(context.Background())
 	var err error
 	if a.core, err = core.New(env.TempRoot, a.busy.Load); err != nil {
 		return nil, err
-	}
-	for _, t := range allTools {
-		if env.Experimental || !t.experimental {
-			a.tools = append(a.tools, t)
-		}
 	}
 	return a, nil
 }

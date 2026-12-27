@@ -61,15 +61,6 @@ func TestNavigation(t *testing.T) { // UI-2, UI-3
 	if headings != 5 || len(w.a.Nav()) != 18 {
 		t.Error(headings, len(w.a.Nav()))
 	}
-
-	w = start(t, func(e *Env) { e.Experimental, e.Delete = false, false })
-	if len(w.a.Nav()) != 1+4+2 || w.screen().Keys["Alt+4"] != nil {
-		t.Error("experimental tools are shown")
-	}
-	w.press("Alt+2")
-	if _, ok := w.screen().FieldOf("view"); ok {
-		t.Error("thumbnails are shown without -experimental (PD-6)")
-	}
 }
 
 // Every button and field has its own access key; those that repeat, Undo and Redo, and the ones in Tag

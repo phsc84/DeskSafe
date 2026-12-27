@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 4 (2026-12-14): implemented behind `-experimental`; *Delete originals* additionally behind `-experimental-delete` (FR-8a). Changes found while implementing: FR-2, FR-7, FR-10, FC-5, FP-5, section 8 (decisions 12–15). Open: the manual check in section 11. Draft 3 (2026-12-10): FP-3 naming changed, Delete originals gated (FR-8a), PDF/A duration note (FP-6), package table (section 12), decisions 9–11. Draft 2: open points decided (decisions 6–8). Draft 1 (2026-12-10). |
+| Status | Draft 4 (2026-12-14): implemented. Changes found while implementing: FR-2, FR-7, FR-10, FC-5, FP-5, section 8 (decisions 12–15). Open: the manual check in section 11. Draft 3 (2026-12-10): FP-3 naming changed, Delete originals gated (FR-8a), PDF/A duration note (FP-6), package table (section 12), decisions 9–11. Draft 2: open points decided (decisions 6–8). Draft 1 (2026-12-10). |
 | Builds on | [SPEC-gui.md](SPEC-gui.md): shell, security, dialogs. [SPEC-pdfa.md](SPEC-pdfa.md): Archive (PDF/A). [SPEC-images.md](SPEC-images.md): Convert, batch engine. |
 
 ## 0. How to use this document
@@ -20,7 +20,7 @@ Same rules as SPEC-gui section 0: requirement IDs (`FR-1`, `FP-1`, `FC-1`, …) 
 | Archive (PDF/A) | page Archive | `*.pdf` |
 | Convert (Images) | page Convert | HEIC/HEIF by default, optionally all supported pictures (FC-1) |
 
-Shared by both: choosing a folder, scanning it (with subfolders), output options, **Delete originals**, a **progress** view and a **summary** with a report. Like the two tools, folder mode is visible only with `-experimental` until the tools are released.
+Shared by both: choosing a folder, scanning it (with subfolders), output options, **Delete originals**, a **progress** view and a **summary** with a report.
 
 **Not offered (yet):** folder mode for Resize, image Compress and PDF Compress (deleting originals after a lossy step can't be undone; the shared mechanism allows adding them later); watching a folder; scheduled runs; resuming an interrupted run as such (a new run skips finished files, FR-7).
 
@@ -42,7 +42,6 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 ## 4. Deleting originals
 
 - **FR-8** Checkbox **Delete originals after successful conversion**, off by default and not remembered (it is off every time the page opens and after each run).
-- **FR-8a** While Convert or Archive (PDF/A) is still experimental, **Delete originals** is offered only after their real-file tests have passed (SPEC-pdfa SP-1 to SP-3, SPEC-images HS-2 and HS-3); until then the checkbox is absent. For those tests, `-experimental-delete` (or `DESKSAFE_EXPERIMENTAL_DELETE=1`) offers it; it includes `-experimental`.
 - **FR-9** An original is deleted only when all of these hold:
   1. the output was written completely and renamed into place (IM-11, `fsutil`), and both its content and its new name are on the drive (flushed), so that a power cut can't take either back (SF-1);
   2. the output was opened again and verified (FP-4, FC-4);
@@ -140,13 +139,14 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 | 8 | On drives without a Recycle Bin (NAS shares), originals are deleted permanently, only after a second confirmation per run (FR-12a) whose default keeps them. A file that a drive *with* a bin can't recycle is never deleted permanently. | 2026-12-10 |
 
 | 9 | FP-3: the output is first written as `<name>-pdfa.pdf`, not under a temporary name, so a crash between deleting and renaming leaves a file the next run recognises. | 2026-12-10 |
-| 10 | *Delete originals* waits for the converters' real-file tests (FR-8a), because deleting relies on the converters being right. Folder mode itself can be tried earlier. | 2026-12-10 |
+| 10 | *Delete originals* waits for the converters' real-file tests (FR-8a), because deleting relies on the converters being right. Folder mode itself can be tried earlier. Replaced by decision 17. | 2026-12-10 |
 | 11 | Packages as in section 12: `internal/folderrun` and `internal/recycle`. | 2026-12-10 |
 | 12 | Recycling goes through a progress sink that refuses permanent deletion (FR-10), because the flags alone don't prevent it. | 2026-12-14 |
 | 13 | An original also stays when transparency, an animation, TIFF metadata, XMP or a signature is lost (FC-5, FP-5), or when it was changed during the conversion (FR-9). | 2026-12-14 |
-| 14 | `-experimental-delete` for the tests, so that the converters and *Delete originals* can be tested in one go (FR-8a). | 2026-12-14 |
+| 14 | `-experimental-delete` for the tests, so that the converters and *Delete originals* can be tested in one go (FR-8a). Replaced by decision 17. | 2026-12-14 |
 | 16 | Progress and summary are shown on the page instead of a modal window (decision 5), since every other page stays usable for looking; one list of problems instead of three folding ones with at most 500 rows. | 2026-12-24 |
 | 15 | A run ends as Failed when the folder can't be reached any more or the output drive is full, instead of failing every remaining file. | 2026-12-14 |
+| 17 | *Delete originals* is always offered, off by default (FR-8). FR-8a and `-experimental-delete` are gone (SPEC-gui decision 17). | 2026-12-27 |
 
 ## 11. Test plan
 

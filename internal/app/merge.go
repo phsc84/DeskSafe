@@ -80,7 +80,7 @@ type mergePage struct {
 
 func newMerge(c common) page {
 	p := &mergePage{common: c}
-	p.tiles, p.size = c.a.env.Experimental, "m" // SPEC-preview PD-6
+	p.size = "m"
 	p.optimize = p.remembered("optimize", "false", "true") == "true"
 	return p
 }
@@ -267,8 +267,7 @@ type editPages struct {
 
 func newEditPages(c common) page {
 	p := &editPages{common: c}
-	p.tiles, p.size = c.a.env.Experimental, "m"
-	p.thumbs = p.tiles // PG-2
+	p.size, p.thumbs = "m", true // PG-2
 	return p
 }
 

@@ -2,7 +2,6 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,12 +22,7 @@ import (
 var version = "dev" // set via -ldflags "-X main.version=..."
 
 func main() {
-	experimental := flag.Bool("experimental", os.Getenv("DESKSAFE_EXPERIMENTAL") == "1",
-		"show tools that aren't released yet: Archive (PDF/A), images, audio, Proton Pass viewer (also DESKSAFE_EXPERIMENTAL=1)")
-	experimentalDelete := flag.Bool("experimental-delete", os.Getenv("DESKSAFE_EXPERIMENTAL_DELETE") == "1",
-		"as -experimental, and offer Delete originals in folder runs (also DESKSAFE_EXPERIMENTAL_DELETE=1)")
-	flag.Parse()
-	if err := run(*experimental || *experimentalDelete, *experimentalDelete); err != nil {
+	if err := run(); err != nil {
 		show(err)
 		os.Exit(1)
 	}
@@ -46,17 +40,14 @@ func show(err error) {
 	<-done
 }
 
-func run(experimental, del bool) error {
+func run() error {
 	var window atomic.Uintptr // the owner of the dialogs
-	env := app.Env{Version: version, Experimental: experimental, Delete: del,
-		Dialogs: dialog.New(window.Load), Clipboard: clipboard.NewGuard(clipboard.New())}
+	env := app.Env{Version: version, Dialogs: dialog.New(window.Load), Clipboard: clipboard.NewGuard(clipboard.New())}
 	opt := gui.Options{Handle: window.Store}
 	if dir, err := settings.Dir(); err == nil {
 		remember(filepath.Join(dir, "settings.json"), &env, &opt)
 	}
-	if experimental {
-		go ghostscript.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first conversion; errors show there
-	}
+	go ghostscript.Prepare() //nolint:errcheck // compile Ghostscript now, not at the first use (PX-3); errors show there
 	a, err := app.New(env)
 	if err != nil {
 		return fmt.Errorf("DeskSafe couldn't be started: %w", err)

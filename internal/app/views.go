@@ -10,19 +10,15 @@ import (
 // views is the list of a page, as a table or as thumbnails, with its selection (SPEC-preview section 7).
 type views struct {
 	sel    []int
-	tiles  bool   // thumbnails are offered (PD-6)
-	thumbs bool   // and shown
+	thumbs bool   // shown as thumbnails
 	size   string // of the tiles
 	large  int    // 1 + the tile that is shown large, 0 for none (VU-6)
 }
 
 var tileSizes = map[string]int{"s": 120, "m": 160, "l": 220}
 
-// bar is the switch between both, nil without thumbnails (VU-1, VU-2).
+// bar is the switch between both (VU-1, VU-2).
 func (v *views) bar() []view.Block {
-	if !v.tiles {
-		return nil
-	}
 	now := "list"
 	if v.thumbs {
 		now = "thumbs"

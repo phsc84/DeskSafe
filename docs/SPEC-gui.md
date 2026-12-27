@@ -18,7 +18,7 @@
 
 **Goal:** many small everyday tools (PDF, pictures, files, audio, passwords) in one lean, offline Windows program, without a browser, without a server, without telemetry and without downloading code at run time.
 
-**In scope:** the application shell, the dashboard (6.0a), native file dialogs, Merge (6.1), Edit pages (6.2), Compress (6.3) and Rename (6.4). Behind `-experimental`: Audio ([SPEC-audio.md](SPEC-audio.md)), Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)), Images ([SPEC-images.md](SPEC-images.md)), whole folders ([SPEC-folders.md](SPEC-folders.md)), previews of PDF pages ([SPEC-preview.md](SPEC-preview.md)) and the Proton Pass export ([SPEC-passwords.md](SPEC-passwords.md)).
+**In scope:** the application shell, the dashboard (6.0a), native file dialogs, Merge (6.1), Edit pages (6.2), Compress (6.3), Rename (6.4), Audio ([SPEC-audio.md](SPEC-audio.md)), Archive (PDF/A) ([SPEC-pdfa.md](SPEC-pdfa.md)), Images ([SPEC-images.md](SPEC-images.md)), whole folders ([SPEC-folders.md](SPEC-folders.md)), previews of PDF pages ([SPEC-preview.md](SPEC-preview.md)) and the Proton Pass export ([SPEC-passwords.md](SPEC-passwords.md)).
 
 **Out of scope, permanently:** network access of any kind, telemetry, analytics, an installer, background processes after the window is closed. Local data is limited to `%LOCALAPPDATA%\DeskSafe\settings.json` (AR-7, AR-9).
 
@@ -131,7 +131,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 ### 6.2 Edit pages
 
 - **PG-1** Open PDF… (or a drop) loads one file and lists its pages in order. A file that can't be read leaves the current one in place; the result line says why. If the list was changed while the new file was being read, DeskSafe asks as in UI-10b before replacing it.
-- **PG-2** (Or as thumbnails, the default with `-experimental`, SPEC-preview.) Rows `Position · Page · Change`. Change reads `moved` when the row's page differs from the page at the same position in the remaining pages sorted ascending, so deleting alone marks nothing as moved.
+- **PG-2** (Or as thumbnails, the default, SPEC-preview.) Rows `Position · Page · Change`. Change reads `moved` when the row's page differs from the page at the same position in the remaining pages sorted ascending, so deleting alone marks nothing as moved.
 - **PG-3** Move up/down/top/bottom act on the selection (blocks move together); Reverse all reverses the list; Delete removes the selection; Reset restores the original list. Nothing is written until Save as….
 - **PG-4** Deleting every page is refused ("At least one page must stay.").
 - **PG-5** Enabled: moves and Delete with a selection; Reverse all with two or more pages; Reset when the list differs from the original; **Save as…** when a file is open.
@@ -188,7 +188,7 @@ Bulk renaming with a live preview, as flexible as PowerToys PowerRename (photo m
 
 | Package | Role |
 |---|---|
-| `cmd/desksafe` | Entry point; `-experimental` shows tools that aren't released yet (SPEC-pdfa 2a), `-experimental-delete` also *Delete originals* (SPEC-folders FR-8a) |
+| `cmd/desksafe` | Entry point; compiles Ghostscript in the background (SPEC-pdfa PX-3) |
 | `internal/app` | The pages: state, texts, what a click does; the tool registry; jobs. Platform-free |
 | `internal/core` | What the pages need from the engines: inspecting files, Compress for several files, Rename with Undo, audio runs with Undo, checking saved options, the temp folder. Platform-free |
 | `internal/gui/view` | What a page consists of: plain values |
@@ -240,11 +240,12 @@ Removed with version 2: `internal/server`, `internal/launch`, `web/`, `cmd/passv
 | 9 | Remember the window's size and position (AR-7) in a settings file, `%LOCALAPPDATA%\DeskSafe\settings.json` (local, not roaming: positions depend on the PC's monitors), not the registry, so more settings can follow. Needs an own browser profile (AR-2), about 1 s slower start (PERF-2). Replaces "no settings files" in section 1. | 2026-12-07 |
 | 10 | Aligned with TidySafe (the Mac document agent): same look and shell, browser rule with own profile, request guard and headers, `127.0.0.1`, license, Go version. Lifecycle, authentication, the JS requirement and the window restore (AR-7) stay different. | 2026-12-07 |
 | 11 | Rename (6.4) as flexible as PowerToys PowerRename, photo metadata variables later. The page computes names (JavaScript regular expressions, PowerRename's default flavor) for an instant preview; the server checks again and renames all or nothing as far as the checks go. Folders with their contents and options; Undo for the last rename, which PowerRename lacks. Dropped files can't be renamed (no paths). | 2026-12-07 |
-| 12 | Tools that wait for tests are integrated behind `-experimental` / `DESKSAFE_EXPERIMENTAL=1` and hidden otherwise; first: Archive (PDF/A) (SPEC-pdfa section 2a). CI runs vet, the Go and JS tests on Linux and `build.ps1` on Windows. | 2026-12-09 |
+| 12 | Tools that wait for tests are integrated behind `-experimental` / `DESKSAFE_EXPERIMENTAL=1` and hidden otherwise; first: Archive (PDF/A). Replaced by decision 17. CI runs vet, the Go and JS tests on Linux and `build.ps1` on Windows. | 2026-12-09 |
 | 13 | Aligned with TidySafe's PC app `tidysafe-pc` (TidySafe SPEC §20.8, which lists the details and the differences), the second Windows program of the family: the same browser launcher (`internal/launch`, copied there), `%LOCALAPPDATA%\<Name>` with atomically written JSON files and the browser profiles, the GUI subsystem with start errors in a message box (AR-6), resources from `winres/winres.json` through `go-winres` with the same manifest values, Win32 only through `golang.org/x/sys/windows`, the same build flags, Windows amd64 only. Code is copied with an origin note, not shared as a module; a change to one copy is made to the other. Different by design: TidySafe runs one resident instance with a fixed port (8484, outside the dynamic range DeskSafe's random port comes from) and doesn't remember the window place. | 2026-12-15 |
 | 14 | **A native window instead of the local web interface in Chrome**, as TidySafe since its M6. Replaces decisions 1, 2 (upload), 3, 4 and 10. Why: no browser needed on the PC, no port and token, starts at once, dropped files keep their paths (Rename and the audio tools can take them, nothing is copied), and one toolkit for RestoreSafe, TidySafe and DeskSafe. WebView2 was considered and rejected: it keeps the web interface and its server or bridge, and adds a browser engine that Windows updates by itself. | 2026-12-24 |
 | 15 | The regular expressions of Rename keep JavaScript's syntax with an own small matcher (RN-4), so nothing that worked before stops working. | 2026-12-24 |
 | 16 | Folder runs show progress and summary on the page instead of a modal window (SPEC-folders FR-14); questions are native task dialogs. | 2026-12-24 |
+| 17 | No experimental mode: every tool of the registry is shown. Nothing is released yet, so hiding tools protected nobody. | 2026-12-27 |
 
 ## 11. Requirements that ended with version 2
 

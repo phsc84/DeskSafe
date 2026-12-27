@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft 6 (2026-12-09): implemented behind `-experimental` (SPEC-gui decision 12); libde265 shim ABI 3; HS-4 done; HS-2, HS-3 and the Windows check open. Draft 5: HS-1 done, fork `wazero-libde265` released. Draft 2: metadata is kept (IM-7), licences settled. Draft 3: decoder updates (IM-3a), patent note (section 11). Draft 4: own HEIC decoder for iPhone photos (Go HEIF reader + own libde265 fork), HEIC spike (section 2a). |
+| Status | Draft 6 (2026-12-09): implemented; libde265 shim ABI 3; HS-4 done; HS-2, HS-3 and the Windows check open. Draft 5: HS-1 done, fork `wazero-libde265` released. Draft 2: metadata is kept (IM-7), licences settled. Draft 3: decoder updates (IM-3a), patent note (section 11). Draft 4: own HEIC decoder for iPhone photos (Go HEIF reader + own libde265 fork), HEIC spike (section 2a). |
 | Builds on | [SPEC-gui.md](SPEC-gui.md): shell, dashboard, security, dialogs. [SPEC-thirdparty.md](SPEC-thirdparty.md): fork, toolchain, runtime and update rules for libde265. |
 
 ## 0. How to use this document
@@ -22,8 +22,6 @@ Same rules as SPEC-gui section 0: requirement IDs (`IM-1`, `CV-1`, `RS-1`, `IC-1
 | Compress | `#imgcompress` | Makes pictures smaller by re-encoding them |
 
 Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize and Compress don't (yet).
-
-The three tools are shown only with `-experimental` (or `DESKSAFE_EXPERIMENTAL=1`) until HS-2, HS-3 and the manual check on Windows (section 9) are done.
 
 **Not offered (yet):** HEIC from devices other than the iPhone; writing HEIC, WebP or AVIF; reading AVIF or RAW; cropping, rotating, watermarks; chaining several steps in one run.
 
@@ -189,7 +187,7 @@ A command-line version (`img convert`, …) is left for later: DeskSafe has no C
 | 7 | HEIC from the iPhone only, with an own HEIF reader in Go and libde265 from an own fork (`phsc84/wazero-libde265`, built with wasi-sdk) as WASM, without libheif: smaller, the untrusted container is parsed in memory-safe Go, one C library less to maintain; other devices are out of scope. | 2026-12-08 |
 | 8 | The HEIC tools don't wait for the wazero exception-handling fix (SPEC-thirdparty TP-8a): the libde265 module uses no exception handling (HS-1). | 2026-12-09 |
 | 9 | libde265 runs uninterruptible, with cancel checked between tiles (IPERF-3): three times faster, at the cost of at most one tile's delay on cancel. A tile that never finished would keep one worker busy until DeskSafe ends; libde265's loops are bounded by the tile's data, and the module's memory is limited. | 2026-12-09 |
-| 10 | The image tools are integrated behind `-experimental` before HS-2/HS-3 (SPEC-gui decision 12), so they can be tried with real photos on Windows. | 2026-12-09 |
+| 10 | The image tools are integrated behind `-experimental` before HS-2/HS-3 (SPEC-gui decision 12), so they can be tried with real photos on Windows. Replaced by SPEC-gui decision 17. | 2026-12-09 |
 
 ## 11. README notes
 
