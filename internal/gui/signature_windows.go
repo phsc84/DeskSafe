@@ -98,7 +98,7 @@ func (s *signer) items(list []view.Item) {
 func (s *signer) item(it view.Item) {
 	switch it := it.(type) {
 	case view.Button:
-		fmt.Fprintf(s, "b%s,%t,%t;", it.ID, it.Link, it.Primary)
+		fmt.Fprintf(s, "b%s,%t,%t,%t;", it.ID, it.Link, it.Primary, it.Help)
 	case view.Label:
 		fmt.Fprintf(s, "l%s,%t,%t;", it.ID, it.Fill, it.Strong)
 	case view.Space:

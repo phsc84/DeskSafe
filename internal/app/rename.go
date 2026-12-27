@@ -28,6 +28,7 @@ type renamePage struct {
 	refused  map[string]string // by path: why the last rename didn't rename an item (RN-9)
 	only     bool              // Only changed
 	vars     bool              // Variables are shown
+	examples bool              // examples of regular expressions are shown
 	last     []renamed         // of the last rename (RN-10)
 }
 
@@ -267,6 +268,31 @@ var variables = []view.Fact{
 	{Name: "a literal $", Text: "$$"},
 }
 
+const replaceWith = "   replace with "
+
+// expressions are examples of regular expressions (RN-4): the signs first, then whole ones.
+var expressions = []view.Fact{
+	{Name: "a digit, several, 4", Text: `\d   \d+   \d{4}`},
+	{Name: "any character, text", Text: `.   .*`},
+	{Name: "a, b or c; others", Text: `[abc]   [^abc]`},
+	{Name: "either word", Text: `cat|dog`},
+	{Name: "start, end", Text: `^   $`},
+	{Name: "real dot, brackets", Text: `\.   \(   \)`},
+	{Name: "remove IMG_ at start", Text: `^IMG_` + replaceWith + `nothing`},
+	{Name: "remove (1) at the end", Text: `\s*\(\d+\)$` + replaceWith + `nothing`},
+	{Name: "date as 27.12.2026", Text: `(\d{4})-(\d{2})-(\d{2})` + replaceWith + `$3.$2.$1`},
+	{Name: "swap Artist - Title", Text: `^(.+) - (.+)$` + replaceWith + `$2 - $1`},
+}
+
+// expressionsTip has the same examples.
+func expressionsTip() string {
+	var l []string
+	for _, f := range expressions {
+		l = append(l, f.Text+"   –   "+f.Name)
+	}
+	return strings.Join(append(l, "", "Click to show or hide these examples on the page."), "\n")
+}
+
 func (p *renamePage) show(s *view.Screen) {
 	s.Title, s.Desc, s.Focus = "Rename files", "Rename many files and folders at once. The preview shows every new name before anything changes.", "search"
 	o := &p.opt
@@ -282,6 +308,7 @@ func (p *renamePage) show(s *view.Screen) {
 	s.Blocks = []view.Block{
 		view.Form{ID: "texts", Label: 84, Lines: []view.Line{
 			{Label: "&Search for", Items: []view.Item{text("search", &o.Search), check("regex", "Use regular e&xpressions", "", &o.Regex),
+				view.Button{ID: "examples", Text: "?", Name: "Examples of regular expressions", Help: true, Tip: expressionsTip(), Do: func() { p.examples = !p.examples }},
 				check("all", "Matc&h all occurrences", "", &o.MatchAll), check("case", "Case sens&itive", "", &o.CaseSensitive)}},
 			{Label: "Replace &with", Items: []view.Item{text("replace", &o.Replace), check("enumerate", "&Enumerate items", "${} counters, e.g. ${start=1,padding=3}", &o.Enumerate),
 				check("random", "Random &values", "${rstringalnum=N}, ${rstringalpha=N}, ${rstringdigit=N}, ${uuid}", &o.Random),
@@ -293,6 +320,9 @@ func (p *renamePage) show(s *view.Screen) {
 			view.Label{Text: "&Date/time from"}, choice("date", &o.DateFrom, view.Option{Value: rename.Created, Text: "Created"}, view.Option{Value: rename.Modified, Text: "Modified"})}},
 		view.Row{ID: "which", Items: []view.Item{view.Label{Text: "Include"}, check("files", "&Files", "", &o.Files), check("folders", "Fo&lders", "", &o.Folders),
 			check("inner", "Items i&nside folders", "Everything inside added folders, at all levels", &o.Inner)}},
+	}
+	if p.examples {
+		s.Blocks = append(s.Blocks, view.Facts{ID: "expressions", Items: expressions})
 	}
 	if p.vars {
 		s.Blocks = append(s.Blocks, view.Facts{ID: "variables", Items: variables})

@@ -96,6 +96,7 @@ type Button struct {
 	Do       func()
 	Primary  bool
 	Link     bool // looks like a link
+	Help     bool // a small round button at the top right of the item before it
 	Disabled bool
 }
 
