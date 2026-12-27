@@ -646,6 +646,63 @@ func TestRenamePage(t *testing.T) { // 6.4
 	}
 }
 
+func TestRenameSorted(t *testing.T) { // RN-7a
+	w := start(t)
+	var paths []string
+	for _, n := range []string{"in/b/Photo 10.jpg", "in/b/Älpler.jpg", "in/a/photo 2.jpg", "in/c/Zoo.jpg"} {
+		paths = append(paths, w.put(n, nil))
+	}
+	w.a.open("rename")
+	w.drop(paths...)
+	w.rows(0, "Photo 10.jpg", "Älpler.jpg", "photo 2.jpg", "Zoo.jpg") // as added
+	w.pick(1)
+	sort := func(col int) { w.table("list").Sort(col) }
+	chosen := func(where string) {
+		t.Helper()
+		if l := w.table("list"); len(l.Selected) != 1 || l.Row(l.Selected[0]).Cells[0].Text != "Älpler.jpg" {
+			t.Errorf("%s: selected %v", where, l.Selected)
+		}
+	}
+	sort(colName)
+	w.rows(0, "Älpler.jpg", "photo 2.jpg", "Photo 10.jpg", "Zoo.jpg")
+	chosen("by name")
+	sort(colName)
+	w.rows(0, "Zoo.jpg", "Photo 10.jpg", "photo 2.jpg", "Älpler.jpg")
+	chosen("reversed")
+
+	// Counters follow the order by name or folder; by new name, only the rows move.
+	sort(colFolder)
+	w.rows(0, "photo 2.jpg", "Älpler.jpg", "Photo 10.jpg", "Zoo.jpg")
+	w.set("enumerate", view.On)
+	w.set("search", "photo")
+	w.set("replace", "Holiday ${start=1}")
+	w.rows(1, "Holiday 1 2.jpg", "", "Holiday 2 10.jpg", "")
+	sort(colNewName)
+	w.rows(1, "Holiday 1 2.jpg", "Holiday 2 10.jpg", "", "")
+	sort(colNewName)
+	w.rows(1, "Holiday 2 10.jpg", "Holiday 1 2.jpg", "", "") // what stays as it is comes last either way
+	chosen("by new name")
+	if l := w.table("list"); l.SortCol != colNewName || !l.Desc {
+		t.Error("the header doesn't show it")
+	}
+
+	// What comes later is sorted in, and so are new names after a rename.
+	sort(colName)
+	w.drop(w.put("in/c/Mole.jpg", nil))
+	w.rows(0, "Älpler.jpg", "Mole.jpg", "photo 2.jpg", "Photo 10.jpg", "Zoo.jpg")
+	w.click("run")
+	w.settle()
+	w.foot(view.OK, "Renamed 2 items")
+	w.rows(0, "Älpler.jpg", "Holiday 1 2.jpg", "Holiday 2 10.jpg", "Mole.jpg", "Zoo.jpg")
+	w.click("undo")
+	w.settle()
+	w.rows(0, "Älpler.jpg", "Mole.jpg", "photo 2.jpg", "Photo 10.jpg", "Zoo.jpg")
+	w.click("clear")
+	if w.table("list").SortCol != -1 {
+		t.Error("an empty list is sorted")
+	}
+}
+
 // Compress for pictures starts with Light, unless another level was used last (IC-1, AR-9).
 func TestPictureLevel(t *testing.T) {
 	for last, want := range map[string]string{"": "light", "strong": "strong"} {

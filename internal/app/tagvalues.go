@@ -138,8 +138,18 @@ func (f *track) trackNumber() string {
 }
 
 // natural compares as people sort: without case and accents, and 2 before 10.
-func natural(a, b string) int {
-	x, y := []rune(fold(a)), []rune(fold(b))
+func natural(a, b string) int { return keyOf(a).compare(keyOf(b)) }
+
+// sortKey is a text prepared for natural, for long lists.
+type sortKey struct {
+	text   string
+	folded []rune
+}
+
+func keyOf(s string) sortKey { return sortKey{s, []rune(fold(s))} }
+
+func (k sortKey) compare(l sortKey) int {
+	x, y := k.folded, l.folded
 	for len(x) > 0 && len(y) > 0 {
 		if unicode.IsDigit(x[0]) && unicode.IsDigit(y[0]) {
 			i, j := digits(x), digits(y)
@@ -155,7 +165,7 @@ func natural(a, b string) int {
 		}
 		x, y = x[1:], y[1:]
 	}
-	return cmp.Or(cmp.Compare(len(x), len(y)), cmp.Compare(a, b))
+	return cmp.Or(cmp.Compare(len(x), len(y)), cmp.Compare(k.text, l.text))
 }
 
 func digits(r []rune) int {

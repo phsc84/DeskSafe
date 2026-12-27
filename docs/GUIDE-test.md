@@ -169,6 +169,9 @@ With Archive (PDF/A):
 - [ ] The line below the page is always there, also empty: nothing jumps when a job starts or ends (SF-111).
 - [ ] Rename: the small *?* at *Use regular expressions* shows examples in a small panel when the mouse rests on it, and a click shows them on the page, in several columns when the window is wide (SF-108, SF-112, SF-113).
 
+- [ ] Make a column of a list wider, then open every other tool: nothing crashes, and each list keeps its own widths (SF-114).
+- [ ] Rename: a click on a column header sorts the list, another one reverses it; *Enumerate items* numbers in the order by name (SF-115).
+
 ## 7a. PDFs: pages, several files, next step
 
 - [ ] **Edit pages** with a real document that has bookmarks (e.g. a manual): reorder, delete a chapter, rotate a scan, *Save as…*. In Adobe Reader or Edge the other bookmarks lead to the right pages, the rotation is right, forms can still be filled in.

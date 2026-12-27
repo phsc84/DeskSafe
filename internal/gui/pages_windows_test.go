@@ -262,6 +262,37 @@ func TestDots(t *testing.T) {
 	}
 }
 
+// The widths the user gives the columns of a list stay with its page: another page's list has other columns
+// (SF-114).
+func TestColumnWidths(t *testing.T) {
+	p := newPages(t)
+	list := func() *grid { return p.bodyB.grids[p.bodyB.focus["list"]] }
+	set := map[string]int32{}
+	for round := range 2 {
+		for i, it := range p.a.Nav() {
+			if it.ID == "" {
+				continue
+			}
+			p.open(it.ID)
+			g := list()
+			if g == nil {
+				continue
+			}
+			if round == 0 {
+				win32.ListSetColumnWidth(g.hwnd, 0, int32(200+10*i))
+				g.header(win32.HDN_ENDTRACK)
+				p.until(t, "the widths", func() bool { return p.widths[g.key] != nil })
+				set[it.ID] = int32(200 + 10*i)
+			} else if w := win32.ListColumnWidth(g.hwnd, 0); max(w-set[it.ID], set[it.ID]-w) > 1 { // rounded to DIPs
+				t.Errorf("%s: the first column is %d wide, not %d", it.ID, w, set[it.ID])
+			}
+		}
+	}
+	if len(set) < 5 {
+		t.Errorf("only %d lists", len(set))
+	}
+}
+
 func TestEmptyPagesFit(t *testing.T) {
 	p := newPages(t)
 	for _, i := range p.a.Nav() {

@@ -44,6 +44,11 @@ func TestLargeLists(t *testing.T) {
 	k := 0
 	within(t, "typing in Rename", 1500*time.Millisecond, func() { k++; w.set("search", fmt.Sprintf(`(\w+) (\w{%d,})`, k)); w.screen() })
 	within(t, "Rename shown again", 500*time.Millisecond, func() { w.screen() })
+	for _, col := range []int{colNewName, colFolder, colName} {
+		within(t, fmt.Sprint("Rename sorted by column ", col), 1500*time.Millisecond, func() { r.sort(col) })
+	}
+	r.sort(colNewName)
+	within(t, "typing in Rename, sorted by new name", 2*time.Second, func() { k++; w.set("search", fmt.Sprintf(`(\w+) (\w{%d,})`, k)); w.screen() })
 	moves := core.Moves{}
 	for i, it := range r.items {
 		moves[strings.ToLower(it.Path)] = fmt.Sprint(i)
