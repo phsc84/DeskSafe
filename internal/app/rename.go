@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"math/rand/v2"
 	"path/filepath"
@@ -30,7 +31,17 @@ type renamePage struct {
 	vars     bool              // Variables are shown
 	examples bool              // examples of regular expressions are shown
 	last     []renamed         // of the last rename (RN-10)
+	sortCol  int               // -1 for the order they were added in (RN-7a)
+	desc     bool
+	stale    bool // items have come or changed their names since they were sorted
 }
+
+// The columns of the list.
+const (
+	colName = iota
+	colNewName
+	colFolder
+)
 
 type listed struct {
 	*core.Item
@@ -41,7 +52,7 @@ type listed struct {
 type renamed struct{ path, name string }
 
 func newRename(c common) page {
-	p := &renamePage{common: c, opt: rename.DefaultOptions}
+	p := &renamePage{common: c, opt: rename.DefaultOptions, sortCol: -1}
 	p.preview()
 	return p
 }
@@ -75,6 +86,7 @@ func (p *renamePage) add(paths []string) {
 			known[strings.ToLower(it.Path)] = l
 			p.items = append(p.items, l)
 		}
+		p.stale = true
 		p.preview()
 	})
 }
@@ -83,12 +95,66 @@ func (p *renamePage) add(paths []string) {
 func (p *renamePage) preview() {
 	selected := p.selected()
 	p.refused = nil
+	if p.stale {
+		p.order()
+	}
 	l := make([]rename.Listed, len(p.items))
 	for i, it := range p.items {
 		l[i] = rename.Listed{Entry: it.Entry, Inner: it.Inner, Seed: it.seed}
 	}
 	p.names, p.err = rename.Plan(l, p.opt)
 	p.filter(selected)
+}
+
+// sort sorts by a column; a second click reverses (RN-7a).
+func (p *renamePage) sort(col int) {
+	p.desc = p.sortCol == col && !p.desc
+	p.sortCol = col
+	if col != colNewName {
+		refused := p.refused
+		p.stale = true
+		p.preview()
+		p.refused = refused
+	}
+	p.filter(p.selected())
+}
+
+// order sorts the items by name or folder: counters follow this order. The new names can't change it, as
+// they come from it.
+func (p *renamePage) order() {
+	p.stale = false
+	switch p.sortCol {
+	case colName:
+		p.items = sorted(p.items, p.desc, (*listed).Name, (*listed).Folder)
+	case colFolder:
+		p.items = sorted(p.items, p.desc, (*listed).Folder, (*listed).Name)
+	}
+}
+
+// sorted sorts l by a text, equal ones by a second one. Those without a text come last either way.
+func sorted[T any](l []T, desc bool, by, then func(T) string) []T {
+	type entry struct {
+		v    T
+		a, b sortKey
+	}
+	entries := make([]entry, len(l))
+	for i, v := range l {
+		entries[i] = entry{v, keyOf(by(v)), keyOf(then(v))}
+	}
+	slices.SortStableFunc(entries, func(x, y entry) int {
+		if x.a.text == "" || y.a.text == "" {
+			return cmp.Compare(btoi(x.a.text == ""), btoi(y.a.text == ""))
+		}
+		if desc {
+			x, y = y, x
+		}
+		return cmp.Or(x.a.compare(y.a), x.b.compare(y.b))
+	})
+	out := make([]T, len(l))
+	for i, e := range entries {
+		out[i] = e.v
+	}
+	return out
 }
 
 func (p *renamePage) selected() map[*listed]bool {
@@ -111,12 +177,26 @@ func (p *renamePage) filter(selected map[*listed]bool) {
 			p.changes++
 		}
 		if !p.only || n.Changed || bad {
-			if selected[p.items[i]] {
-				p.sel = append(p.sel, len(p.shown))
-			}
 			p.shown = append(p.shown, i)
 		}
 	}
+	if p.sortCol == colNewName {
+		p.shown = sorted(p.shown, p.desc, func(i int) string { text, _ := p.next(i); return text }, func(i int) string { return p.items[i].Name() })
+	}
+	for r, i := range p.shown {
+		if selected[p.items[i]] {
+			p.sel = append(p.sel, r)
+		}
+	}
+}
+
+// next is what New name says about item i, and whether that is a problem; "" if it stays as it is.
+func (p *renamePage) next(i int) (text string, problem bool) {
+	n := p.names[i]
+	if why := cmp.Or(p.refused[p.items[i].Path], n.Problem); why != "" {
+		return why, true
+	}
+	return when(n.Changed, n.Name), false
 }
 
 func (p *renamePage) moved(moves core.Moves) {
@@ -129,6 +209,7 @@ func (p *renamePage) moved(moves core.Moves) {
 	for i := range p.last {
 		p.last[i].path = moves.Of(p.last[i].path)
 	}
+	p.stale = true
 	p.preview()
 }
 
@@ -144,6 +225,7 @@ func (p *renamePage) remove() {
 
 func (p *renamePage) empty() {
 	p.items, p.shown, p.sel, p.last = nil, nil, nil, nil // RN-10
+	p.sortCol, p.desc = -1, false
 	p.clear()
 	p.preview()
 }
@@ -242,16 +324,14 @@ func reasons(ops []rename.Op, why map[string]string) string {
 
 func (p *renamePage) row(r int) view.Rec {
 	i := p.shown[r]
-	it, n := p.items[i], p.names[i]
+	it := p.items[i]
 	mark := when(it.Dir, "📁 ")
 	name := view.Cell{Text: mark + it.Name()}
 	next := view.Cell{}
-	if why := p.refused[it.Path]; why != "" {
-		next = view.Cell{Text: why, Tone: view.Problem}
-	} else if n.Problem != "" {
-		next = view.Cell{Text: n.Problem, Tone: view.Problem}
-	} else if n.Changed {
-		next = view.Cell{Text: mark + n.Name, Strong: true}
+	if text, problem := p.next(i); problem {
+		next = view.Cell{Text: text, Tone: view.Problem}
+	} else if text != "" {
+		next = view.Cell{Text: mark + text, Strong: true}
 	}
 	return view.Rec{Tip: it.Path, Cells: []view.Cell{name, next, {Text: it.Folder(), Quiet: true, Path: true}}}
 }
@@ -349,9 +429,9 @@ func (p *renamePage) show(s *view.Screen) {
 		tone = view.Problem
 	}
 	s.Blocks = append(s.Blocks, view.Beside{
-		Main: []view.Block{view.Table{ID: "list", Name: "Items to rename", Count: len(p.shown), Row: p.row, SortCol: -1, Selected: p.sel, Select: func(sel []int) { p.sel = slices.Clone(sel) },
+		Main: []view.Block{view.Table{ID: "list", Name: "Items to rename", Count: len(p.shown), Row: p.row, Sort: p.sort, SortCol: p.sortCol, Desc: p.desc, Selected: p.sel, Select: func(sel []int) { p.sel = slices.Clone(sel) },
 			Empty:   "Drop files or folders here, or click Add files…",
-			Columns: []view.Column{{Title: "Name", Width: 180, Grow: 2}, {Title: "New name", Width: 180, Grow: 2}, {Title: "Folder", Width: 120, Grow: 1}}}},
+			Columns: []view.Column{{Title: "Name", Width: 180, Grow: 2, Sort: true}, {Title: "New name", Width: 180, Grow: 2, Sort: true}, {Title: "Folder", Width: 120, Grow: 1, Sort: true}}}},
 		Side: []view.Block{view.Buttons{Rows: [][]view.Button{{add}, {addFolder}, {}, {remove}, {{ID: "clear", Text: "&Clear", Do: p.empty, Disabled: len(p.items) == 0}}, {},
 			{{ID: "undo", Text: "&Undo", Tip: "Gives the items of the last rename their previous names", Do: p.undo, Disabled: len(p.last) == 0}}}}}},
 		view.Row{ID: "bar", Items: []view.Item{view.Label{ID: "info", Text: view.Escape(info), Tip: tip, Tone: tone, Quiet: tone == view.None, Fill: true},
