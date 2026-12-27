@@ -443,7 +443,7 @@ func TestRunImages(t *testing.T) { // FC-1 to FC-5
 func TestRunSmaller(t *testing.T) { // FS-1 to FS-3
 	jpg := encoded(t, func(b *bytes.Buffer) error { return jpeg.Encode(b, picture(255), nil) })
 	alpha := encoded(t, func(b *bytes.Buffer) error { return png.Encode(b, picture(100)) })
-	files := map[string]string{"photo.JPG": jpg, "sub/alpha.png": alpha, "sub/opaque.png": encoded(t, func(b *bytes.Buffer) error { return png.Encode(b, picture(255)) }),
+	files := map[string]string{"photo.jpg": jpg, "sub/alpha.png": alpha, "sub/opaque.png": encoded(t, func(b *bytes.Buffer) error { return png.Encode(b, picture(255)) }),
 		"really-jpeg.png": jpg, "bad.gif": "no", "a.mov": ""}
 	for _, c := range []struct {
 		o     img.Options

@@ -143,8 +143,8 @@ func (t Smaller) Done() string {
 	return "already compressed"
 }
 
-// OutputNames has two names when the content decides: whether it is a PNG depends on the format when resizing (RS-4), and on transparency when
-// compressing (IC-2), which a JPEG or an iPhone photo doesn't have.
+// OutputNames has two names when the content decides (FS-1): whether it is a PNG depends on the format when
+// resizing (RS-4), and on transparency when compressing (IC-2), which a JPEG or an iPhone photo does not have.
 func (t Smaller) OutputNames(name string) []string { // FS-1
 	jpg, png := t.output(name, ".jpg"), t.output(name, ".png")
 	switch e := ext(name); {
