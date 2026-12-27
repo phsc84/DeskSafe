@@ -185,8 +185,12 @@ func TestHint(t *testing.T) {
 		if next.Top < at.Bottom && next.Left-at.Right < 2*(at.Left-box.Right)+c.dpi.Px(8) {
 			t.Errorf("%v: the ? is at %v between %v and %v", c, at, box, next)
 		}
-		p.preview(&win32.Msg{Hwnd: h, Message: win32.WM_MOUSEMOVE})
-		p.until(t, "the examples", func() bool { return p.hint.panel != nil })
+		p.until(t, "the examples", func() bool {
+			if p.hint.over != h { // at first, and after the real mouse has moved over the window
+				p.preview(&win32.Msg{Hwnd: h, Message: win32.WM_MOUSEMOVE})
+			}
+			return p.hint.panel != nil
+		})
 		card := p.hint.panel.HWND()
 		r, win := win32.WindowRect(card), win32.WindowRect(p.w.hwnd)
 		if r.Top < at.Bottom || r.Right > win.Right || r.Bottom > win.Bottom {
