@@ -45,7 +45,7 @@ type Screen struct {
 	Desc    string
 	Crumbs  []Crumb
 	Blocks  []Block
-	// Foot is the result line below the page (UI-5), nil for none.
+	// Foot is the result line below the page (UI-5); nil leaves it empty.
 	Foot *Foot
 	// Keys are the shortcuts of the page: "Ctrl+O", "Del", "Alt+Up", "Esc", …
 	Keys map[string]func()

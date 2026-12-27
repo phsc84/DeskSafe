@@ -369,6 +369,30 @@ func TestTable(t *testing.T) {
 	}
 }
 
+// The result line is always there and as high without a result, with one and while a job runs: the page
+// keeps its room (UI-5).
+func TestResultLineStays(t *testing.T) {
+	n, s := newTest(t)
+	var foot *view.Foot
+	cards := s.cards
+	s.pages["cards"] = func() view.Screen { c := cards(); c.Foot = foot; return c }
+	n.show(t, s, "form")
+	n.show(t, s, "cards")
+	want := win32.WindowRect(n.foot.HWND())
+	if !win32.IsWindowVisible(n.foot.HWND()) || want.Height() < n.w.theme.Scale.Px(widget.ButtonHeight) || len(win32.ChildWindows(n.foot.HWND())) != 0 {
+		t.Errorf("without a result: %v", want)
+	}
+	for _, f := range []*view.Foot{{Running: true, Progress: -1, Text: "Renaming…"}, {Tone: view.OK, Text: "Renamed 3 items"},
+		{Tone: view.OK, Text: "Saved", Buttons: []view.Button{{ID: "open", Text: "Open"}}}, nil} {
+		n.do(func() { foot = f })
+		n.until(t, "the result line", func() bool { return !n.dirty })
+		if got := win32.WindowRect(n.foot.HWND()); got != want {
+			t.Errorf("%+v: %v, was %v", f, got, want)
+		}
+		checkLayout(t, n, fmt.Sprintf("result line %+v", f))
+	}
+}
+
 func TestBusyKeepsCancel(t *testing.T) {
 	n, s := newTest(t)
 	n.show(t, s, "form")
