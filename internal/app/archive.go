@@ -23,7 +23,7 @@ type archive struct {
 
 func newArchive(c common) page {
 	p := &archive{common: c}
-	p.folder = newFolderMode(&p.common, nil)
+	p.folder = newFolderMode(&p.common, archiveWords, nil)
 	return p
 }
 

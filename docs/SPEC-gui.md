@@ -73,7 +73,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **DLG-2** The dialog belongs to DeskSafe's window, appears on top of it and blocks it.
 - **DLG-2a** Leftovers of a crash or power cut (`.desksafe-<digits>.tmp`, `.<file>.desksafe-tmp`) that are older than a day are deleted when DeskSafe first writes to the same folder again; the second kind only if its file is there.
 - **DLG-3** File types: "PDF files (*.pdf)" and "All files (*.*)"; Open offers multiple selection where the page asks for it; Save proposes a name and folder (per tool, section 6) and asks before overwriting. Rename uses Open with "All files (*.*)" only and the folder picker, both with multiple selection. The image tools use their own picture filter (SPEC-images IU-1) and the folder picker for one folder. The audio pages use "Audio (*.mp3;*.flac)" (SPEC-audio AU-2); Edit tags picks a cover with "Pictures (*.jpg;*.jpeg;*.png)" and saves pictures with a JPEG or PNG Save dialog (ED-6).
-- **DND-1** Files and folders dropped on the window go to the page that is shown, with their real paths, as if they had been chosen in its dialog: nothing is copied. Each page says which it takes: PDFs, pictures, one export, or anything (Rename). Folders are taken by Rename, by the audio tools and by the folder mode of Archive and Convert. Others produce an error line. While a job runs or a dialog is open, a drop is refused.
+- **DND-1** Files and folders dropped on the window go to the page that is shown, with their real paths, as if they had been chosen in its dialog: nothing is copied. Each page says which it takes: PDFs, pictures, one export, or anything (Rename). Folders are taken by Rename, by the audio tools and by the folder mode of Archive and of the image tools. Others produce an error line. While a job runs or a dialog is open, a drop is refused.
 - **DND-1a** A page can show where to drop files with an area that has a dotted border (Proton Pass viewer, SPEC-passwords PIN-1). The rest of the window takes them all the same.
 
 ## 6. Interface
@@ -116,7 +116,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **DB-1** One section per category, in registry order: heading, then a grid of tool cards (as many columns as fit, cards at least 220 DIP wide).
 - **DB-2** A card shows the tool's glyph, name and one-line description. The whole card is one button: click, Enter or Space opens the tool page. Cards are reachable with Tab.
 - **DB-3** Search filters the cards as you type, matching name, description, category and keywords (case- and accent-insensitive, every word must match). Categories without matches are hidden; with no match at all, the page says "No tool matches "…"." `Enter` in the search box opens the first match, `Esc` clears it.
-- **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge and Compress, for pictures the image tools. The choice opens the tool with the files in it. For folders and other files: Rename; for MP3 and FLAC also the audio tools.
+- **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge and Compress, for pictures the image tools. The choice opens the tool with the files in it. For folders: every tool that takes them; for other files: Rename; for MP3 and FLAC also the audio tools.
 
 ### 6.1 Merge
 

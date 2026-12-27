@@ -115,7 +115,7 @@ Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize
  (ok) 12 converted · 31.4 MB → 18.9 MB · 9.2 s                    ‹Show in Explorer›
 ```
 
-- **IU-1** *Add pictures…* opens the Open dialog with multiple selection and the filter "Pictures (*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff)" plus "All files (*.*)". Dropping pictures appends them too; dropping a folder isn't supported (Convert: Choose folder… in folder mode).
+- **IU-1** *Add pictures…* opens the Open dialog with multiple selection and the filter "Pictures (*.heic;*.heif;*.webp;*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff)" plus "All files (*.*)". Dropping pictures appends them too; a dropped folder switches to folder mode (SPEC-folders FR-1).
 - **IU-2** (Or as thumbnails, SPEC-preview.) Rows `# · File · Format · Size (px) · File size · Result · Folder`. Unreadable files, and HEIC files outside IM-4a, are listed with their error and are skipped when the batch runs.
 - **IU-3** After a run, the **Result** column shows the new file size (and a note such as "PNG kept (transparency)", and what the output lacks of the file, FC-5: "only the first page is converted") or the error per row; the summary line shows `k converted|resized|compressed · before → after · duration`, plus ` · m failed` (tooltip lists the files and errors).
 - **IU-4** During a run: a progress bar with `done of total · current file`, and **Cancel** (IM-14). The rest of the page is disabled (UI-6). After a cancel the line says how many finished pictures were kept.

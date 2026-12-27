@@ -135,7 +135,7 @@ func TestRegistry(t *testing.T) {
 		{"a.PDF", false, "pages,compress,pdfa,rename"}, {"a.pdf", true, "merge,pages,compress,pdfa,rename"}, {"a.pdf b.pdf", false, "merge,compress,rename"},
 		{"a.pdf b.jpg", false, "rename"}, {"", false, ""},
 		{"a.heic", false, "convert,resize,imgcompress,rename"}, {"a.mp3 b.flac", false, "rename,tags,tagclean,replaygain"},
-		{"dir/", false, "pdfa,convert,rename,tags,tagclean,replaygain"}, {"export.zip", false, "rename,passwords"},
+		{"dir/", false, "pdfa,convert,resize,imgcompress,rename,tags,tagclean,replaygain"}, {"export.zip", false, "rename,passwords"},
 	} {
 		var files []found
 		for _, f := range strings.Fields(c.files) {
@@ -165,13 +165,13 @@ func TestRegistry(t *testing.T) {
 
 func TestFolderTexts(t *testing.T) {
 	scan := folderrun.Scan{Files: 1204, Folders: 1, Bytes: 1258291, Skipped: map[string]int{"already converted": 3}}
-	if got := scanLine(&scan); got != "1,204 files in 1 folder · 1.2 MB · 3 already converted" { // FR-4
+	if got := scanLine(&scan, "convert"); got != "1,204 files in 1 folder · 1.2 MB · 3 already converted" { // FR-4
 		t.Error(got)
 	}
-	if got := scanLine(&folderrun.Scan{Skipped: scan.Skipped, Unreadable: 2}); got != "Nothing to convert · 3 already converted · 2 folders can't be read" {
+	if got := scanLine(&folderrun.Scan{Skipped: scan.Skipped, Unreadable: 2}, "convert"); got != "Nothing to convert · 3 already converted · 2 folders can't be read" {
 		t.Error(got)
 	}
-	if got := scanLine(&folderrun.Scan{TooMany: true}); !strings.Contains(got, "More than 20,000 files") {
+	if got := scanLine(&folderrun.Scan{TooMany: true}, "convert"); !strings.Contains(got, "More than 20,000 files") {
 		t.Error(got)
 	}
 	if l := confirmText(true, &scan); !strings.HasPrefix(l[0], "1,204 originals will be moved to the Recycle Bin") || !strings.Contains(lines(l), "HDR and depth") || permanentText(&scan) != "" { // FR-12
@@ -182,7 +182,7 @@ func TestFolderTexts(t *testing.T) {
 		t.Error(got)
 	}
 	p := core.Progress{Done: 163, Total: 412, Converted: 158, Skipped: 3, Failed: 2, Recycled: 100, DeletedPermanently: 55, Before: 1258291, After: 820, EtaMs: 110000}
-	a, b := progressLines(p, 72*time.Second, true) // FR-15
+	a, b := progressLines(p, "converted", 72*time.Second, true) // FR-15
 	if percent(p) != "39 %" || a != "Converted 158 · Skipped 3 · Failed 2 · Originals deleted 155" || b != "1.2 MB → 820 B · 1 min 12 s elapsed · about 1 min 50 s left" {
 		t.Error(percent(p), a, b)
 	}
@@ -195,7 +195,7 @@ func TestFolderTexts(t *testing.T) {
 			t.Errorf("%q, want %q", got, c.want)
 		}
 	}
-	m := &folderMode{progress: p, took: 261 * time.Second, deleting: true} // FR-21
+	m := &folderMode{words: convertWords, progress: p, took: 261 * time.Second, deleting: true} // FR-21
 	if got := lines(m.totals()); got != "158 converted · 3 skipped · 2 failed · 4 min 21 s\n1.2 MB → 820 B\nOriginals: 100 moved to the Recycle Bin · 55 deleted permanently · 0 kept" {
 		t.Error(got)
 	}

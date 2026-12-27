@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/phsc84/desksafe/internal/fsutil"
@@ -163,17 +164,21 @@ func skip(o Options, t Tool, rel string) string {
 	if why := t.SkipName(name); why != "" {
 		return why
 	}
-	if o.SkipExisting { // FR-7
-		if _, err := os.Lstat(filepath.Join(o.outDir(rel), t.OutputName(name))); err == nil {
-			return "already converted"
-		}
-		if src := t.SourceName(name); src != "" {
-			if _, err := os.Lstat(filepath.Join(o.Root, filepath.Dir(rel), src)); err == nil {
-				return "made by an earlier run"
-			}
-		}
+	if o.SkipExisting && anyIn(o.outDir(rel), t.OutputNames(name)) { // FR-7
+		return t.Done()
+	}
+	if anyIn(filepath.Join(o.Root, filepath.Dir(rel)), t.SourceNames(name)) {
+		return "made by an earlier run"
 	}
 	return ""
+}
+
+// anyIn reports whether dir has something with one of the names.
+func anyIn(dir string, names []string) bool {
+	return slices.ContainsFunc(names, func(n string) bool {
+		_, err := os.Lstat(filepath.Join(dir, n))
+		return err == nil
+	})
 }
 
 // Summarize counts the files of a scan. noBin tells drives without a
