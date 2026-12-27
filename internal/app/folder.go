@@ -23,10 +23,23 @@ const (
 	finished
 )
 
-// folderMode converts a whole folder on the pages Archive (PDF/A) and Convert (SPEC-folders).
+// folderWords are what a page calls its work.
+type folderWords struct{ do, done, button, running string }
+
+var (
+	convertWords  = folderWords{"convert", "converted", "Con&vert", "Converting pictures"}
+	archiveWords  = folderWords{"convert", "converted", "Con&vert", "Converting to PDF/A"}
+	resizeWords   = folderWords{"resize", "resized", "Re&size", "Resizing pictures"}
+	compressWords = folderWords{"compress", "compressed", "Comp&ress", "Compressing pictures"}
+)
+
+// folderMode works through a whole folder on the pages Archive (PDF/A), Convert, Resize and Compress for
+// pictures (SPEC-folders).
 type folderMode struct {
 	c       *common
-	options func() img.Options // of Convert
+	words   folderWords
+	options func() img.Options // of the pages for pictures
+	ready   func() bool        // the options are valid
 
 	on        bool
 	root, out string
@@ -57,11 +70,14 @@ type problem struct {
 	row   folderrun.Row
 }
 
-func newFolderMode(c *common, options func() img.Options) *folderMode {
-	return &folderMode{c: c, options: options, subs: true, skip: true}
+func newFolderMode(c *common, words folderWords, options func() img.Options) *folderMode {
+	return &folderMode{c: c, words: words, options: options, ready: func() bool { return true }, subs: true, skip: true}
 }
 
 func (m *folderMode) pictures() bool { return m.options != nil }
+
+// converts is false for Resize and Compress: they take every picture and never delete originals (FS-3).
+func (m *folderMode) converts() bool { return m.words.do == "convert" }
 
 // source is the switch between files and a folder (FR-1).
 func (m *folderMode) source() view.Block {
@@ -123,6 +139,9 @@ func (m *folderMode) request() (folderrun.Options, folderrun.Tool, error) {
 	}
 	if !m.pictures() {
 		return o, m.c.a.core.ArchiveTool(m.also), nil
+	}
+	if !m.converts() {
+		return o, core.SmallerTool(m.options()), nil
 	}
 	t, err := core.ConvertTool(m.options(), m.all)
 	return o, t, err
@@ -187,7 +206,7 @@ func (m *folderMode) cancelScan() {
 }
 
 func (m *folderMode) choose() {
-	m.c.a.choosePath(m.c, func(d dialog.Dialogs) (string, error) { return d.OpenFolder("Choose the folder to convert") }, func(p string) {
+	m.c.a.choosePath(m.c, func(d dialog.Dialogs) (string, error) { return d.OpenFolder("Choose the folder to " + m.words.do) }, func(p string) {
 		m.root = p
 		m.c.clear()
 		m.rescan()
@@ -202,11 +221,11 @@ func (m *folderMode) chooseOut() {
 }
 
 // scanLine is what a scan found (FR-4).
-func scanLine(s *folderrun.Scan) string {
+func scanLine(s *folderrun.Scan, do string) string {
 	if s.TooMany {
 		return folderrun.ErrTooMany.Error()
 	}
-	parts := []string{"Nothing to convert"}
+	parts := []string{"Nothing to " + do}
 	if s.Files > 0 {
 		parts = []string{plural(s.Files, "file") + " in " + plural(s.Folders, "folder"), size(s.Bytes)}
 	}
@@ -221,11 +240,11 @@ func unreadableFolders(n int) string { return when(n > 0, plural(n, "folder")+" 
 func (m *folderMode) info() string {
 	switch {
 	case m.root == "":
-		return "Choose a folder to see what would be converted."
+		return "Choose a folder to see what would be " + m.words.done + "."
 	case m.inOut && m.out == "":
 		return "Choose an output folder."
 	case m.scan != nil:
-		return scanLine(m.scan)
+		return scanLine(m.scan, m.words.do)
 	}
 	return m.scanText
 }
@@ -259,8 +278,8 @@ func (m *folderMode) showOptions(s *view.Screen) {
 	if path == "" {
 		path = "No folder chosen"
 	}
-	row("folder", view.Label{Text: "Folder to convert"}, view.Label{ID: "root", Text: view.Escape(path), Tip: m.root, Strong: m.root != "", Quiet: m.root == "", Fill: true}, choose)
-	if m.pictures() {
+	row("folder", view.Label{Text: "Folder to " + m.words.do}, view.Label{ID: "root", Text: view.Escape(path), Tip: m.root, Strong: m.root != "", Quiet: m.root == "", Fill: true}, choose)
+	if m.pictures() && m.converts() {
 		v := "heic"
 		if m.all {
 			v = "all"
@@ -269,17 +288,19 @@ func (m *folderMode) showOptions(s *view.Screen) {
 			Options: []view.Option{{Value: "heic", Text: "H&EIC only"}, {Value: "all", Text: "&All supported pictures"}}})
 	}
 	row("subs", m.check("subs", "Include sub&folders", "", &m.subs, true))
-	row("skip", m.check("skip", "S&kip files that are already converted",
+	row("skip", m.check("skip", "Skip files that are alread&y "+m.words.done,
 		"Skips a file when its output already exists, so a second run continues where the first one stopped.", &m.skip, true))
 	if !m.pictures() {
 		row("also", m.check("also", "Al&so convert files already marked PDF/A", "", &m.also, true))
 	}
 	s.Blocks = append(s.Blocks, output(m.inOut, m.out, "In t&his folder:", "&Choose…", func(in bool) { m.inOut = in; m.rescan() }, m.chooseOut))
-	row("delete", m.check("delete", "Dele&te originals after successful conversion", "", &m.del, false)) // FR-8
+	if m.converts() {
+		row("delete", m.check("delete", "Dele&te originals after successful conversion", "", &m.del, false)) // FR-8
+	}
 	if !m.pictures() {
 		s.Blocks = append(s.Blocks, view.Text{ID: "slow", Text: slowNote, Quiet: true})
 	}
-	run := view.Button{ID: "run", Text: "Con&vert", Tip: "Ctrl+S", Primary: true, Disabled: m.scan == nil || m.scan.TooMany || m.scan.Files == 0, Do: func() { m.run(false) }}
+	run := view.Button{ID: "run", Text: m.words.button, Tip: "Ctrl+S", Primary: true, Disabled: !m.ready() || m.scan == nil || m.scan.TooMany || m.scan.Files == 0, Do: func() { m.run(false) }}
 	if m.del { // FR-12
 		run.Text = "Con&vert and delete originals…"
 		run.Do = func() { m.step, m.understood = confirming, false; m.c.clear() }

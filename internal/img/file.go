@@ -20,11 +20,12 @@ func (e *SameFormatError) Error() string { return "already " + e.Format }
 
 // Converted is the outcome of ConvertFile.
 type Converted struct {
+	Ext    string   // as Output.Ext
 	Note   string   // as Output.Note
 	Losses []string // what the output lacks: reasons to keep the original (FC-5)
 }
 
-// ConvertFile converts in (Options.Tool Convert) and writes the result to
+// ConvertFile runs a tool on in and writes the result to
 // the existing file out, for folder runs. With verify, out is read again and
 // checked against the source (FC-4); a failed check is an error.
 func ConvertFile(ctx context.Context, in, out string, o Options, verify bool) (*Converted, error) {
@@ -32,7 +33,7 @@ func ConvertFile(ctx context.Context, in, out string, o Options, verify bool) (*
 	if err != nil {
 		return nil, err
 	}
-	if (f == JPEG && o.Format == "jpeg") || (f == PNG && o.Format == "png") {
+	if o.Tool == Convert && ((f == JPEG && o.Format == "jpeg") || (f == PNG && o.Format == "png")) {
 		return nil, &SameFormatError{f}
 	}
 	p, err := Load(ctx, in)
@@ -43,7 +44,7 @@ func ConvertFile(ctx context.Context, in, out string, o Options, verify bool) (*
 	if err != nil {
 		return nil, err
 	}
-	c := &Converted{Note: res.Note, Losses: p.Losses}
+	c := &Converted{Ext: res.Ext, Note: res.Note, Losses: p.Losses}
 	if res.Ext == ".jpg" && !p.Opaque {
 		c.Losses = append(c.Losses, "transparency is not kept") // IM-8
 	}

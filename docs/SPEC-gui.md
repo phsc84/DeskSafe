@@ -73,7 +73,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **DLG-2** The dialog belongs to DeskSafe's window, appears on top of it and blocks it.
 - **DLG-2a** Leftovers of a crash or power cut (`.desksafe-<digits>.tmp`, `.<file>.desksafe-tmp`) that are older than a day are deleted when DeskSafe first writes to the same folder again; the second kind only if its file is there.
 - **DLG-3** File types: "PDF files (*.pdf)" and "All files (*.*)"; Open offers multiple selection where the page asks for it; Save proposes a name and folder (per tool, section 6) and asks before overwriting. Rename uses Open with "All files (*.*)" only and the folder picker, both with multiple selection. The image tools use their own picture filter (SPEC-images IU-1) and the folder picker for one folder. The audio pages use "Audio (*.mp3;*.flac)" (SPEC-audio AU-2); Edit tags picks a cover with "Pictures (*.jpg;*.jpeg;*.png)" and saves pictures with a JPEG or PNG Save dialog (ED-6).
-- **DND-1** Files and folders dropped on the window go to the page that is shown, with their real paths, as if they had been chosen in its dialog: nothing is copied. Each page says which it takes: PDFs, pictures, one export, or anything (Rename). Folders are taken by Rename, by the audio tools and by the folder mode of Archive and Convert. Others produce an error line. While a job runs or a dialog is open, a drop is refused.
+- **DND-1** Files and folders dropped on the window go to the page that is shown, with their real paths, as if they had been chosen in its dialog: nothing is copied. Each page says which it takes: PDFs, pictures, one export, or anything (Rename). Folders are taken by Rename, by the audio tools and by the folder mode of Archive and of the image tools. Others produce an error line. While a job runs or a dialog is open, a drop is refused.
 - **DND-1a** A page can show where to drop files with an area that has a dotted border (Proton Pass viewer, SPEC-passwords PIN-1). The rest of the window takes them all the same.
 
 ## 6. Interface
@@ -82,9 +82,9 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 
 ```
 ┌────────────────┬─────────────────────────────────────────────────────┐
-│ DeskSafe       │ All tools › PDF › Merge               (breadcrumb)  │
+│ DeskSafe       │ Home › PDF › Merge                    (breadcrumb)  │
 │                │ Merge PDFs                                          │
-│ ⌂ All tools    │ One-line description                                │
+│ ⌂ Home         │ One-line description                                │
 │ PDF            │ ┌ list ─────────────────────────────┐  [ buttons ]  │
 │ ▸ Merge        │ │                                   │               │
 │   Edit pages   │ │                                   │               │
@@ -97,7 +97,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 ```
 
 - **UI-1** The look of RestoreSafe and TidySafe: their light palette, spacing and Segoe UI Variable. In high contrast the system colors are used and every state also has a sign or a word. The window follows the scale of its monitor (per-monitor DPI v2) and changes of both while it is open.
-- **UI-2** Navigation: the sidebar shows **All tools** (the dashboard) and every tool under its category. It is wide enough for the longest name (SF-95). Tool pages have a breadcrumb `All tools › <Category>`; both lead to the dashboard. Every page keeps its state while DeskSafe runs.
+- **UI-2** Navigation: the sidebar shows **Home** (the dashboard) and every tool under its category. It is not called "All tools", as the sidebar has them all too (SF-116). It is wide enough for the longest name (SF-95). Tool pages have a breadcrumb `Home › <Category>`; both lead to the dashboard. Every page keeps its state while DeskSafe runs.
 - **UI-2a** One registry (`internal/app/tools.go`) lists every tool: id, category, name, one-line description, glyph, search keywords and what files it takes. Dashboard, sidebar, breadcrumbs, shortcuts and *Use in…* are made from it.
 - **UI-3** Keyboard: `Alt+0` dashboard, `Alt+1`–`Alt+9` a tool; the digit belongs to its tool: Merge 1, Edit pages 2, Compress 3, Archive (PDF/A) 4, Convert 5, Resize 6, Compress pictures 7, Rename 8, Proton Pass viewer 9; the audio tools have none. `/` or `Ctrl+K` search, `Alt+←` or the mouse's back button to the page before, `Ctrl+O` open/add, `Ctrl+S` primary action, in lists `Del`, `Alt+↑`/`Alt+↓`, `Ctrl+A`. Every button and field of a page has an access key (`Alt`+letter), unique on the page, shown when Windows shows them; except buttons and fields that repeat or belong to a part that opens (Reveal, Copy, the fields of Edit tags with their ✕, Tag options, Number tracks), Undo and Redo on Merge and Edit pages (`Ctrl+Z`, `Ctrl+Y`), the *?* of Rename, which is a single sign, and those of the sidebar and the result line. Every control can be reached with Tab and has a name for screen readers.
 - **UI-5** Result line, below the page: running (with a progress bar, `k of n · name` where known), done (✔), or an error (✖) in one sentence with the details in its tooltip. It belongs to its page. Long lines wrap. Without a result the line is empty but stays, as high as with buttons, so that nothing on the page moves when a job starts or ends (SF-111).
@@ -116,7 +116,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **DB-1** One section per category, in registry order: heading, then a grid of tool cards (as many columns as fit, cards at least 220 DIP wide).
 - **DB-2** A card shows the tool's glyph, name and one-line description. The whole card is one button: click, Enter or Space opens the tool page. Cards are reachable with Tab.
 - **DB-3** Search filters the cards as you type, matching name, description, category and keywords (case- and accent-insensitive, every word must match). Categories without matches are hidden; with no match at all, the page says "No tool matches "…"." `Enter` in the search box opens the first match, `Esc` clears it.
-- **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge and Compress, for pictures the image tools. The choice opens the tool with the files in it. For folders and other files: Rename; for MP3 and FLAC also the audio tools.
+- **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge and Compress, for pictures the image tools. The choice opens the tool with the files in it. For folders: every tool that takes them; for other files: Rename; for MP3 and FLAC also the audio tools.
 
 ### 6.1 Merge
 

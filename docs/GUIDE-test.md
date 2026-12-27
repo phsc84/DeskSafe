@@ -58,7 +58,7 @@ A ticked box has passed. *Open* says what is left.
 | PDF | Merge, Edit pages, Compress, Archive (PDF/A) | not reported yet | sections 3 to 6 for PDFs, 7a |
 | The window | all | not reported yet | section 7 |
 
-What the test found is in [PLAN.md](PLAN.md), from SF-92 on. Changed after an area had passed, so worth a short look: the line below the page (section 7, SF-111).
+What the test found is in [PLAN.md](PLAN.md), from SF-92 on. Changed after an area had passed, so worth a short look: the line below the page (section 7, SF-111), and the last box of section 5 (SF-117).
 
 ## Good to know
 
@@ -137,6 +137,7 @@ What the test found is in [PLAN.md](PLAN.md), from SF-92 on. Changed after an ar
 - [x] Cancel a run and start it again: it continues where it stopped.
 - [x] The converted files have the originals' dates.
 - [ ] The same with Archive (PDF/A).
+- [ ] Resize → Folder and Compress (pictures) → Folder (SF-117): the outputs are in the output folder with the same subfolders, the originals stay, and a second run skips everything.
 
 ## 6. Whole folders with *Delete originals* (copies only)
 

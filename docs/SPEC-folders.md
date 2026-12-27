@@ -11,22 +11,23 @@ Same rules as SPEC-gui section 0: requirement IDs (`FR-1`, `FP-1`, `FC-1`, …) 
 
 ## 1. Purpose and scope
 
-**Goal:** convert a whole folder tree in one run — an iPhone photo archive from HEIC to JPEG, or a document archive to PDF/A — optionally removing the originals afterwards, with a clear view of progress and a summary of what happened to every file.
+**Goal:** work through a whole folder tree in one run — an iPhone photo archive from HEIC to JPEG, or a document archive to PDF/A — optionally removing the originals afterwards, with a clear view of progress and a summary of what happened to every file.
 
-**In scope:** a **folder mode** for two tools:
+**In scope:** a **folder mode** for four tools:
 
 | Tool | Page | Files picked up |
 |---|---|---|
 | Archive (PDF/A) | page Archive | `*.pdf` |
 | Convert (Images) | page Convert | HEIC/HEIF by default, optionally all supported pictures (FC-1) |
+| Resize, Compress (Images) | pages Resize and Compress | all supported pictures (FS-1); originals always stay (FS-3) |
 
-Shared by both: choosing a folder, scanning it (with subfolders), output options, **Delete originals**, a **progress** view and a **summary** with a report.
+Shared by all: choosing a folder, scanning it (with subfolders), output options, **Delete originals** (Archive and Convert only), a **progress** view and a **summary** with a report.
 
-**Not offered (yet):** folder mode for Resize, image Compress and PDF Compress (deleting originals after a lossy step can't be undone; the shared mechanism allows adding them later); watching a folder; scheduled runs; resuming an interrupted run as such (a new run skips finished files, FR-7).
+**Not offered (yet):** folder mode for PDF Compress; *Delete originals* for Resize and Compress (FS-3); watching a folder; scheduled runs; resuming an interrupted run as such (a new run skips finished files, FR-7).
 
 ## 2. Choosing and scanning
 
-- **FR-1** Both pages get a source switch **Files** / **Folder**. In Folder mode, **Choose folder…** (Ctrl+O) opens the native folder picker for one folder. A folder dropped on the page switches to Folder mode and is taken. Only one folder can be dropped; for more the page says "Drop one folder only." The page shows the folder's path, shortened (full path as tooltip).
+- **FR-1** The pages have a source switch **Files** / **Folder**. In Folder mode, **Choose folder…** (Ctrl+O) opens the native folder picker for one folder. A folder dropped on the page switches to Folder mode and is taken. Only one folder can be dropped; for more the page says "Drop one folder only." The page shows the folder's path, shortened (full path as tooltip).
 - **FR-2** **Include subfolders**, on by default. All levels are searched. Links, junctions and mount points are neither listed nor followed (as RN-1). Hidden and system files and folders are skipped, and so are names that start with a dot: on shares of a Mac or a NAS they are hidden files (`._IMG_1.HEIC` is not a picture). A folder that can't be read is counted on the page and becomes a failed row of the run. DeskSafe's own temporary files are ignored. The output folder (FR-6), if it lies inside the chosen folder, is excluded from the scan.
 - **FR-3** Files are picked up by extension (case-insensitive); the content is checked when the file is processed (IM-1, section 4 of SPEC-pdfa), and a mismatch ends as a failed file.
 - **FR-4** Scanning starts as soon as a folder is chosen and again when an option that changes the file set changes (subfolders, FC-1 filter, FR-7, output folder). It runs beside the window (API-5): a change of the options replaces it. It shows "Scanning… n files found". Result on the page: `N files in M folders · total size`, plus `k already converted` (FR-7). The scan reads no file contents. It also notes which drives involved have no Recycle Bin (FR-10).
@@ -36,12 +37,12 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 ## 3. Output
 
 - **FR-6** Output options as OUT-1: **Next to each original** (default) or **In this folder:** `<folder>` with **Choose…**. With a chosen folder, the relative subfolder structure is recreated there (folders are created as needed).
-- **FR-7** **Skip files that are already converted**, on by default: a file is skipped when its expected output name (FP-3, FC-3, without IM-11 suffix) already exists. This makes a second run after a cancel continue where the first stopped, and skips iPhone exports that already have a JPEG next to the HEIC. A file named like an output (`<name>-pdfa.pdf`) whose source `<name>.pdf` is next to it is skipped as "made by an earlier run". Off: IM-11 applies (` (1)`, ` (2)`, …).
+- **FR-7** **Skip files that are already converted**, on by default: a file is skipped when its expected output name (FP-3, FC-3, without IM-11 suffix) already exists. This makes a second run after a cancel continue where the first stopped, and skips iPhone exports that already have a JPEG next to the HEIC. A file named like an output (`<name>-pdfa.pdf`) whose source `<name>.pdf` is next to it is skipped as "made by an earlier run", also when the option is off. Off: IM-11 applies (` (1)`, ` (2)`, …).
 - **FR-7a** Each output gets the original's creation and modification time, so sorting by date in Explorer stays the same after a conversion (and after the original is deleted).
 
 ## 4. Deleting originals
 
-- **FR-8** Checkbox **Delete originals after successful conversion**, off by default and not remembered (it is off every time the page opens and after each run).
+- **FR-8** Checkbox **Delete originals after successful conversion**, for Archive and Convert only (FS-3), off by default and not remembered (it is off every time the page opens and after each run).
 - **FR-9** An original is deleted only when all of these hold:
   1. the output was written completely and renamed into place (IM-11, `fsutil`), and both its content and its new name are on the drive (flushed), so that a power cut can't take either back (SF-1);
   2. the output was opened again and verified (FP-4, FC-4);
@@ -121,9 +122,16 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 - **FC-5** The original stays when a JPEG has print colours (CMYK, SF-72) or metadata was dropped (IM-7c: EXIF or XMP too large; a colour profile that isn't in the output, or colours that a PNG or HEIC file describes only with numbers, unless they are the usual ones (sRGB); the video in a motion photo of an Android phone; of a JPEG a comment, IPTC data or extended XMP; of a PNG any text except the name of the program that wrote it, or chunks of other programs, such as the layers of Fireworks; of a GIF a comment or XMP; SF-6, SF-38; of a JPEG the temperatures of a thermal camera, the proof of its origin (JUMBF, C2PA), a path of Photoshop, or more than 64 KB in other unknown segments; more than 4 KB of unknown parts of a WebP or of data behind the end of a picture, not counting a smaller version of it that the file lists; the small marks of phones and cameras don't matter; SF-46; of a HEIC file EXIF or XMP that can't be read, more than 4 KB in unknown boxes, such as C2PA, or more than 64 KB in items of an unknown kind; SF-58), when the picture itself is damaged (IM-4c, SF-56), when the file has more pictures than the one that is converted (the other eye of a spatial or 3D photo, another angle, a map for HDR in a JPEG; not a smaller version of the same; SF-38), when transparency was flattened (IM-8), when only the first frame of an animation was converted (GIF, PNG), and for every TIFF (its metadata and further pages aren't carried over, IM-7). Information that JPEG/PNG can't hold (IM-4: HDR gain map, depth map of portrait photos, Live Photo frames) does **not** keep the original; the confirmation (FR-12) says "HDR and depth information from iPhone photos is not kept."
 
 
+### 7.3 Resize and Compress (Images)
+
+- **FS-1** All supported pictures (IU-1) are picked up, with the options of the page. Names as OUT-3 (`-resized`, `-compressed`), also in a chosen folder. Whether the output is a JPEG or a PNG can depend on the content (RS-4, IC-2), so FR-7 looks for each name that is possible for the file's extension. The page, the progress and the summary say "resized" and "compressed"; the outcome in the report is `converted` for every tool.
+- **FS-2** An output is never taken for an original: `<name>-resized.<ext>`, also with ` (1)`, is skipped as "made by an earlier run" while a picture `<name>` is next to it.
+- **FS-3** Originals always stay: *Delete originals* isn't offered, and a run that asks for it is refused. Both tools lower the quality for good, and no check can tell whether the better picture will be missed. To get rid of the originals, choose an output folder and delete the old folder afterwards.
+- **FS-4** Known limits of FR-7: other options (e.g. another percentage) don't make an existing output outdated; and of two pictures that differ only in the extension (`IMG_1.HEIC`, `IMG_1.jpg`), the second is skipped in a later run once one of them has its output. In the first run, both are processed. A JPEG that is named `.png` is resized again by each run, as its output is a `.jpg`. Without the option, every file is processed.
+
 ## 8. Security
 
-- **FR-25** Folder runs are the only part of DeskSafe that deletes files. They delete only originals that this run found itself, converted and verified (FR-9); to the Recycle Bin, or permanently only on drives without one and only after the second confirmation of this run (FR-12a); never folders. Tests: a deletion outside the scanned files, a permanent deletion without the confirmation.
+- **FR-25** Folder runs are the only part of DeskSafe that deletes files. They delete only originals that this run found itself, converted and verified (FR-9); to the Recycle Bin, or permanently only on drives without one and only after the second confirmation of this run (FR-12a); never folders. Tests: a deletion outside the scanned files, a permanent deletion without the confirmation, a deletion for Resize or Compress.
 
 ## 10. Decisions
 
@@ -146,6 +154,7 @@ Shared by both: choosing a folder, scanning it (with subfolders), output options
 | 14 | `-experimental-delete` for the tests, so that the converters and *Delete originals* can be tested in one go (FR-8a). Replaced by decision 17. | 2026-12-14 |
 | 16 | Progress and summary are shown on the page instead of a modal window (decision 5), since every other page stays usable for looking; one list of problems instead of three folding ones with at most 500 rows. | 2026-12-24 |
 | 15 | A run ends as Failed when the folder can't be reached any more or the output drive is full, instead of failing every remaining file. | 2026-12-14 |
+| 18 | Resize and Compress for pictures have folder mode, too, but never delete originals (FS-3). Replaces decision 3. | 2026-12-27 |
 | 17 | *Delete originals* is always offered, off by default (FR-8). FR-8a and `-experimental-delete` are gone (SPEC-gui decision 17). | 2026-12-27 |
 
 ## 11. Test plan

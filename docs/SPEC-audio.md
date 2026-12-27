@@ -140,7 +140,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 ### 5.0 Common to the three pages
 
 ```
- All tools › Audio
+ Home › Audio
  Clean up tags
  Tidy tags, choose tag types and make files smaller. Nothing changes until you press Clean up.
  ( tool options )                                                    ‹Tag options›
@@ -200,7 +200,7 @@ Own Go code, no third-party module (decision 4). It reads every tag type that oc
 ### 5.3 Edit tags
 
 ```
- All tools › Audio
+ Home › Audio
  Edit tags
  ┌ Files ────────────────────────────────────────────┐ ┌ 3 files selected ───────────────┐
  │ # │ File            │ Title     │ Artist  │ Album  │ │ Title         ‹multiple values› │

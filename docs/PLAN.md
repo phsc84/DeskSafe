@@ -35,7 +35,7 @@
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-116, RF-58.
+Next free IDs: SF-118, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
 
@@ -158,6 +158,8 @@ Next free IDs: SF-116, RF-58.
 | SF-113 | Low | Found by the user 2026-12-27: in a wide window, the examples and the variables of Rename took one column, and the list got little room. | Both use as many columns as fit, and *Include* goes on the line above it when there is room. Pages are tested in a window 1700 wide, too. | Done |
 | SF-114 | High | Found by the user 2026-12-27: DeskSafe crashed on the way from Rename to Edit tags. The widths a user gave the columns of one list were used for the lists of all pages, which have the same ID but other columns. A page with more columns crashed, one with fewer got wrong widths. | The widths are kept by page. A test sets them on every page and goes through all pages again. | Done |
 | SF-115 | Low | Asked for by the user 2026-12-27: the list of Rename couldn't be sorted. | A click on a column header sorts, another one reverses (RN-7a). Counters follow the order by name or folder. | Done |
+| SF-116 | Low | Found by the user 2026-12-27: *All tools* in the sidebar sounded as if there were more tools behind it, but the sidebar lists them all. | It is called *Home*, also as the title of the page and in the breadcrumbs (UI-2). | Done |
+| SF-117 | Low | Asked for by the user 2026-12-27: Resize and Compress for pictures couldn't take a whole folder. | They have the switch *Files / Folder* like Convert, but never delete originals (SPEC-folders 7.3). The outputs of an earlier run are never processed again, also without *Skip files* (FR-7). | Done |
 
 ## Refactoring: round 4, level 3
 

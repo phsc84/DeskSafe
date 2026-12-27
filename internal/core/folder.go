@@ -24,6 +24,10 @@ func ConvertTool(o img.Options, all bool) (folderrun.Tool, error) {
 	return folderrun.Images{Options: o, All: all}, nil
 }
 
+// SmallerTool is Resize or Compress for a folder run (FS-1). Its options only matter when it runs, so a
+// folder can be counted while they are being typed.
+func SmallerTool(o img.Options) folderrun.Tool { return folderrun.Smaller{Options: o} }
+
 // ScanFolder counts the files of a folder (FR-4); report gets their number meanwhile. The error is
 // folderrun.ErrTooMany for more than a run may have (FR-5).
 func (c *Core) ScanFolder(ctx context.Context, o folderrun.Options, t folderrun.Tool, report func(Progress)) (*folderrun.Scan, error) {
