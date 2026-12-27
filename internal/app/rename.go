@@ -268,7 +268,7 @@ var variables = []view.Fact{
 	{Name: "a literal $", Text: "$$"},
 }
 
-const replaceWith = "   replace with "
+const replaceWith = "  →  "
 
 // expressions are examples of regular expressions (RN-4): the signs first, then whole ones.
 var expressions = []view.Fact{
@@ -284,16 +284,11 @@ var expressions = []view.Fact{
 	{Name: "swap Artist - Title", Text: `^(.+) - (.+)$` + replaceWith + `$2 - $1`},
 }
 
-// expressionsTip has the same examples.
-func expressionsTip() string {
-	var l []string
-	for _, f := range expressions {
-		l = append(l, f.Text+"   –   "+f.Name)
-	}
-	return strings.Join(append(l, "", "Click to show or hide these examples on the page."), "\n")
-}
-
 func (p *renamePage) show(s *view.Screen) {
+	hint := expressions
+	if p.examples { // they are on the page
+		hint = nil
+	}
 	s.Title, s.Desc, s.Focus = "Rename files", "Rename many files and folders at once. The preview shows every new name before anything changes.", "search"
 	o := &p.opt
 	text := func(id string, v *string) view.Item {
@@ -302,13 +297,18 @@ func (p *renamePage) show(s *view.Screen) {
 	check := func(id, label, tip string, v *bool) view.Item {
 		return view.Field{ID: id, Kind: view.Check, Text: label, Tip: tip, Value: view.Checked(*v), Set: func(x string) { *v = x == view.On; p.preview() }}
 	}
+	beside := func(it view.Item) view.Item {
+		f := it.(view.Field)
+		f.Stay = true
+		return f
+	}
 	choice := func(id string, v *string, options ...view.Option) view.Item {
 		return view.Field{ID: id, Kind: view.Choice, Value: *v, Width: 150, Options: options, Set: func(x string) { *v = x; p.preview() }}
 	}
 	s.Blocks = []view.Block{
 		view.Form{ID: "texts", Label: 84, Lines: []view.Line{
 			{Label: "&Search for", Items: []view.Item{text("search", &o.Search), check("regex", "Use regular e&xpressions", "", &o.Regex),
-				view.Button{ID: "examples", Text: "?", Name: "Examples of regular expressions", Help: true, Tip: expressionsTip(), Do: func() { p.examples = !p.examples }},
+				view.Button{ID: "examples", Text: "?", Name: "Examples of regular expressions", Help: true, Hint: hint, Do: func() { p.examples = !p.examples }},
 				check("all", "Matc&h all occurrences", "", &o.MatchAll), check("case", "Case sens&itive", "", &o.CaseSensitive)}},
 			{Label: "Replace &with", Items: []view.Item{text("replace", &o.Replace), check("enumerate", "&Enumerate items", "${} counters, e.g. ${start=1,padding=3}", &o.Enumerate),
 				check("random", "Random &values", "${rstringalnum=N}, ${rstringalpha=N}, ${rstringdigit=N}, ${uuid}", &o.Random),
@@ -317,15 +317,15 @@ func (p *renamePage) show(s *view.Screen) {
 			view.Label{Text: "Apply &to"}, choice("apply", &o.ApplyTo, view.Option{Value: rename.ToName, Text: "Name only"}, view.Option{Value: rename.ToExt, Text: "Extension only"}, view.Option{Value: rename.ToBoth, Text: "Name and extension"}),
 			view.Label{Text: "Capitali&zation"}, choice("case-of", &o.Capitalization, view.Option{Value: rename.AsIs, Text: "Unchanged"}, view.Option{Value: rename.Lower, Text: "lowercase"},
 				view.Option{Value: rename.Upper, Text: "UPPERCASE"}, view.Option{Value: rename.Title, Text: "Title case"}, view.Option{Value: rename.Words, Text: "Capitalize Each Word"}),
-			view.Label{Text: "&Date/time from"}, choice("date", &o.DateFrom, view.Option{Value: rename.Created, Text: "Created"}, view.Option{Value: rename.Modified, Text: "Modified"})}},
-		view.Row{ID: "which", Items: []view.Item{view.Label{Text: "Include"}, check("files", "&Files", "", &o.Files), check("folders", "Fo&lders", "", &o.Folders),
-			check("inner", "Items i&nside folders", "Everything inside added folders, at all levels", &o.Inner)}},
+			view.Label{Text: "&Date/time from"}, choice("date", &o.DateFrom, view.Option{Value: rename.Created, Text: "Created"}, view.Option{Value: rename.Modified, Text: "Modified"}),
+			view.Label{Text: "Include"}, check("files", "&Files", "", &o.Files), beside(check("folders", "Fo&lders", "", &o.Folders)),
+			beside(check("inner", "Items i&nside folders", "Everything inside added folders, at all levels", &o.Inner))}},
 	}
 	if p.examples {
-		s.Blocks = append(s.Blocks, view.Facts{ID: "expressions", Items: expressions})
+		s.Blocks = append(s.Blocks, view.Facts{ID: "expressions", Items: expressions, Wide: 360})
 	}
 	if p.vars {
-		s.Blocks = append(s.Blocks, view.Facts{ID: "variables", Items: variables})
+		s.Blocks = append(s.Blocks, view.Facts{ID: "variables", Items: variables, Wide: 480})
 	}
 	some := len(p.sel) > 0
 	add := view.Button{ID: "add", Text: "&Add files…", Tip: "Ctrl+O", Do: func() {

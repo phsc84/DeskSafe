@@ -92,11 +92,14 @@ type Item interface{ item() }
 type Button struct {
 	ID, Text, Tip string
 	// Name is what screen readers say if Text doesn't tell enough.
-	Name     string
-	Do       func()
-	Primary  bool
-	Link     bool // looks like a link
-	Help     bool // a small round button at the top right of the item before it
+	Name    string
+	Do      func()
+	Primary bool
+	Link    bool // looks like a link
+	// Help makes it a small round button at the top right of the item before it; Hint is shown while the mouse
+	// rests on it.
+	Help     bool
+	Hint     []Fact
 	Disabled bool
 }
 
@@ -140,6 +143,7 @@ type Field struct {
 	Cue, Tip string
 	Width    int // in DIPs; 0 fills the line
 	Disabled bool
+	Stay     bool // on the same line as the item before it
 }
 
 // On is the value of a Check that is ticked.
@@ -186,6 +190,8 @@ type Line struct {
 type Facts struct {
 	ID    string
 	Items []Fact
+	// Wide puts them in columns of this width in DIPs, as many as fit; 0 for one column.
+	Wide int
 }
 
 // Fact is a value with its name.

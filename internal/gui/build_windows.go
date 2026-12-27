@@ -174,8 +174,9 @@ func (b *builder) button(p *widget.Panel, v view.Button) (cell, func(view.Button
 	switch {
 	case v.Help:
 		pal := b.n.w.theme.Palette
-		c = cell{dip: helpSize, height: helpSize, top: true, stay: true}
+		c = cell{dip: helpSize, height: helpSize, top: true, stay: true, pull: cellGap}
 		c.hwnd = p.BadgeButton(v.Text, id, func() (fore, back widget.Color) { return pal.AccentText, pal.SurfaceAlt })
+		b.n.hints[c.hwnd] = func() []view.Fact { return now.Hint }
 	case v.Link:
 		c.hwnd, c.pad, c.height = p.AccessLinkButton(v.Text, id), 2*widget.LinkPadding+2, lineHeight
 	case v.Primary:
@@ -239,7 +240,7 @@ func (b *builder) items(st *stack, items []view.Item) ([]cell, func([]view.Item)
 			sets = append(sets, func(v view.Item) { set(v.(view.Button)) })
 		case view.Field:
 			cs, set := b.field(st.panel, it)
-			cs[0].stay = stay
+			cs[0].stay = stay || it.Stay
 			cells = append(cells, cs...)
 			sets = append(sets, func(v view.Item) { set(v.(view.Field)) })
 		}
@@ -298,12 +299,45 @@ func (b *builder) form(st *stack, gap int32, v view.Form) {
 	})
 }
 
+// columns adds a cell that has the parts in columns of wide DIPs, as many as fit, each filled from the top.
+func (b *builder) columns(st *stack, gap int32, parts []*stack, wide int32) {
+	px := b.n.w.theme.Scale.Px
+	const between, under = 24, 4
+	// each calls f with every part and its place, and returns the height of all.
+	each := func(width int32, f func(p *stack, x, y, w int32)) int32 {
+		n := max(min((width+px(between))/px(wide+between), int32(len(parts))), 1)
+		w := width
+		if n > 1 {
+			w = px(wide)
+		}
+		per := (int32(len(parts)) + n - 1) / n
+		high, y := int32(0), int32(0)
+		for i, p := range parts {
+			if int32(i)%per == 0 {
+				y = 0
+			} else {
+				y += px(under)
+			}
+			f(p, int32(i)/per*px(wide+between), y, w)
+			y += p.height(w)
+			high = max(high, y)
+		}
+		return high
+	}
+	st.add(gap, 0, cell{fill: true, size: func(w int32) int32 { return each(w, func(*stack, int32, int32, int32) {}) },
+		place: func(r win32.Rect) {
+			each(r.Width(), func(p *stack, x, y, w int32) { p.place(r.Left+x, r.Top+y, w) })
+		}})
+}
+
 const factName = 124
 
 func (b *builder) facts(st *stack, gap int32, v view.Facts) {
+	first := gap
 	t := b.n.w.theme
 	pal := t.Palette
 	var sets []func(view.Fact)
+	var parts []*stack
 	for i, f := range v.Items {
 		style := widget.TextBody
 		if f.Mono {
@@ -326,7 +360,12 @@ func (b *builder) facts(st *stack, gap int32, v view.Facts) {
 		if i > 0 {
 			gap = 4
 		}
-		st.add(gap, lineHeight, cells...)
+		if v.Wide > 0 {
+			parts = append(parts, newStack(t, st.panel))
+			parts[i].add(0, lineHeight, cells...)
+		} else {
+			st.add(gap, lineHeight, cells...)
+		}
 		tone := f.Tone
 		sets = append(sets, func(f view.Fact) {
 			setText(h, f.Text)
@@ -338,6 +377,9 @@ func (b *builder) facts(st *stack, gap int32, v view.Facts) {
 				set(f.Buttons[i])
 			}
 		})
+	}
+	if v.Wide > 0 {
+		b.columns(st, first, parts, int32(v.Wide))
 	}
 	b.updates = append(b.updates, func(bl view.Block) {
 		for i, f := range bl.(view.Facts).Items {

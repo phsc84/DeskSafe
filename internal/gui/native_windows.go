@@ -66,8 +66,10 @@ type native struct {
 	modal     bool // a question or menu is open
 	hidden    bool
 
-	pics *pictures
-	want string // the control that gets the focus with the next render
+	pics  *pictures
+	hint  hint
+	hints map[win32.HWND]func() []view.Fact // of the controls that have one
+	want  string                            // the control that gets the focus with the next render
 }
 
 func newNative(opt Options) (*native, error) {
@@ -75,7 +77,7 @@ func newNative(opt Options) (*native, error) {
 	if err != nil {
 		return nil, err
 	}
-	n := &native{w: w, opt: opt, scroll: map[string]int32{}, widths: map[string][]int32{}, navHover: -1}
+	n := &native{w: w, opt: opt, scroll: map[string]int32{}, widths: map[string][]int32{}, navHover: -1, hints: map[win32.HWND]func() []view.Fact{}}
 	n.pics = newPictures(w.post)
 	n.src = opt.Source(n)
 	if err := n.panels(); err != nil {
@@ -97,6 +99,7 @@ func newNative(opt Options) (*native, error) {
 
 // remake builds everything anew, after the scale or the colors changed.
 func (n *native) remake() {
+	n.hideHint()
 	for _, p := range []*widget.Panel{n.side, n.head, n.body, n.foot} {
 		p.Destroy()
 	}
@@ -306,7 +309,10 @@ func (n *native) preview(m *win32.Msg) bool {
 		return false
 	}
 	switch m.Message {
+	case win32.WM_MOUSEMOVE, win32.WM_MOUSELEAVE:
+		n.point(m)
 	case win32.WM_KEYDOWN, win32.WM_SYSKEYDOWN:
+		n.hideHint()
 		n.src.Used()
 		return n.key(m)
 	case win32.WM_CHAR:
@@ -318,6 +324,7 @@ func (n *native) preview(m *win32.Msg) bool {
 			return n.run("Back")
 		}
 	case win32.WM_LBUTTONDOWN, win32.WM_RBUTTONDOWN:
+		n.hideHint()
 		n.src.Used()
 	case win32.WM_MOUSEWHEEL:
 		n.src.Used()

@@ -56,6 +56,8 @@ type cell struct {
 	// In a row that wraps: space pushes what follows to the right, stay keeps the cell on the line of the one
 	// before.
 	space, stay bool
+	// pull moves it to the left by so many DIPs: closer to the cell before, further from the next.
+	pull int32
 	// size, when set, is the height in pixels the cell needs at a width.
 	size func(width int32) int32
 	// place, when set, places the cell instead of moving hwnd.
@@ -246,7 +248,7 @@ func (s *stack) place(left, top, width int32) int32 {
 					}
 					continue
 				}
-				cr := win32.Rect{Left: x, Top: y, Right: x + l.widths[i], Bottom: y + h}
+				cr := win32.Rect{Left: x - sc.Px(c.pull), Top: y, Right: x - sc.Px(c.pull) + l.widths[i], Bottom: y + h}
 				if c.height > 0 {
 					ch := sc.Px(c.height)
 					if !c.top {

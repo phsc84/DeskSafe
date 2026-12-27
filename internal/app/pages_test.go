@@ -692,12 +692,12 @@ func TestExpressions(t *testing.T) {
 	w := start(t)
 	w.a.open("rename")
 	shown := func() bool { _, ok := view.BlockOf[view.Facts](w.screen(), "expressions"); return ok }
-	if b, _ := w.screen().ButtonOf("examples"); shown() || !strings.Contains(b.Tip, `\d+`) {
-		t.Error("the examples are for the tooltip until the click")
+	if b, _ := w.screen().ButtonOf("examples"); shown() || len(b.Hint) != len(expressions) {
+		t.Error("the examples are shown at the ? until the click")
 	}
 	w.click("examples")
-	if !shown() {
-		t.Error("a click doesn't show the examples")
+	if b, _ := w.screen().ButtonOf("examples"); !shown() || b.Hint != nil {
+		t.Error("a click doesn't bring the examples to the page")
 	}
 	w.click("examples")
 	if shown() {
