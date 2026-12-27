@@ -16,6 +16,7 @@ type grid struct {
 	panel   *widget.Panel
 	hwnd    win32.HWND
 	v       view.Table
+	key     string // of its widths: tables of different pages may have the same ID
 	fitted  int32
 	filling bool // the grid itself changes the list
 	told    bool // the change of the selection will be read
@@ -26,7 +27,7 @@ type grid struct {
 const usualRows = 7 // a table shows at least so many
 
 func newGrid(n *native, p *widget.Panel, v view.Table) *grid {
-	g := &grid{n: n, panel: p, v: v, row: -1, col: -1}
+	g := &grid{n: n, panel: p, v: v, key: n.cur.Key + "/" + v.ID, row: -1, col: -1}
 	style := uint32(win32.WS_CHILD | win32.WS_VISIBLE | win32.WS_TABSTOP | win32.WS_GROUP | win32.WS_BORDER | win32.LVS_REPORT | win32.LVS_SHOWSELALWAYS | win32.LVS_OWNERDATA)
 	if v.Single {
 		style |= win32.LVS_SINGLESEL
@@ -112,7 +113,7 @@ func (g *grid) fit() {
 	}
 	g.fitted = width
 	sc := g.n.w.theme.Scale
-	own := g.n.widths[g.v.ID]
+	own := g.n.widths[g.key]
 	total, parts := int32(0), 0
 	for _, c := range g.v.Columns {
 		total += sc.Px(int32(c.Width))
@@ -121,7 +122,7 @@ func (g *grid) fit() {
 	free := max(width-total, 0)
 	for i, c := range g.v.Columns {
 		w := sc.Px(int32(c.Width))
-		if own != nil {
+		if len(own) == len(g.v.Columns) {
 			w = sc.Px(own[i])
 		} else if c.Grow > 0 {
 			w += free * int32(c.Grow) / int32(parts)
@@ -142,12 +143,12 @@ func (g *grid) header(code uint32) {
 			for i := range g.v.Columns {
 				w = append(w, g.n.w.theme.Scale.Dip(win32.ListColumnWidth(g.hwnd, i)))
 			}
-			g.n.widths[g.v.ID] = w
+			g.n.widths[g.key] = w
 		})
 	case 0:
 		const reset = 1
 		if win32.ShowMenu(g.n.w.hwnd, win32.CursorPos(), []win32.MenuItem{{ID: reset, Text: "Reset column widths"}}) == reset {
-			delete(g.n.widths, g.v.ID)
+			delete(g.n.widths, g.key)
 			g.fitted = 0
 			g.fit()
 		}

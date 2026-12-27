@@ -56,7 +56,7 @@ type native struct {
 	headSig, bodySig, footSig      string
 
 	scroll    map[string]int32   // by page
-	widths    map[string][]int32 // of columns, by table, in DIPs
+	widths    map[string][]int32 // of columns, by page and table, in DIPs
 	lastFocus win32.HWND
 	away      bool       // another window is active
 	kept      win32.HWND // the control that gets the focus back then
