@@ -242,7 +242,7 @@ func describe(err error, path string) error {
 	case errors.Is(err, fs.ErrNotExist):
 		return missing(path)
 	case fsutil.InUse(err):
-		return errors.New("The item is in use by another program.")
+		return errors.New("In use.")
 	case errors.Is(err, fs.ErrPermission):
 		return errors.New("Access denied. The item may be in use or protected.")
 	}

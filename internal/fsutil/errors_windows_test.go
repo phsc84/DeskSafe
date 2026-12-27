@@ -21,7 +21,7 @@ func TestSystemReasons(t *testing.T) { // UI-5c
 		windows.ERROR_IO_DEVICE:            "the drive reports an error",
 		windows.ERROR_FILENAME_EXCED_RANGE: "the name or path is too long",
 		windows.ERROR_HANDLE_DISK_FULL:     "the disk is full",
-		windows.ERROR_LOCK_VIOLATION:       "the file is in use by another program",
+		windows.ERROR_LOCK_VIOLATION:       "in use",
 	} {
 		if got := Reason(&fs.PathError{Op: "write", Path: "x", Err: no}); got != want {
 			t.Errorf("%v: %q, want %q", no, got, want)

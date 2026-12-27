@@ -28,10 +28,10 @@ func TestReasonWindows(t *testing.T) {
 		err  error
 		want string
 	}{
-		{open, "open in another program"},
+		{open, "protected or in use"},
 		{WriteAtomic(filepath.Join(dir, "gone", "out.pdf"), fill), "the folder can't be found"},
 		{WriteAtomic(filepath.Join(dir, strings.Repeat("x", 300)), fill), ""},
-		{&fs.PathError{Op: "open", Path: "x", Err: windows.ERROR_SHARING_VIOLATION}, "the file is in use by another program"},
+		{&fs.PathError{Op: "open", Path: "x", Err: windows.ERROR_SHARING_VIOLATION}, "in use"},
 		{&fs.PathError{Op: "write", Path: "x", Err: windows.ERROR_DISK_FULL}, "the disk is full"},
 		{&fs.PathError{Op: "read", Path: "x", Err: windows.ERROR_NETNAME_DELETED}, "can't be reached"},
 		{&fs.PathError{Op: "open", Path: "x", Err: windows.ERROR_BAD_NETPATH}, "can't be reached"},

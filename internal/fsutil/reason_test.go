@@ -18,7 +18,7 @@ func TestReason(t *testing.T) { // UI-5c
 	}{
 		{err, "the file no longer exists"},
 		{fmt.Errorf("the check failed: %w", err), "the check failed: the file no longer exists"},
-		{denied, "access denied: the file or folder is protected or open in another program"},
+		{denied, "access denied: the file or folder is protected or in use"},
 		{&GoneError{At: "x-new.mp3", Err: denied}, "Windows couldn't give the new file its name; the complete file is x-new.mp3"},
 		{&fs.PathError{Op: "read", Path: "x", Err: errors.New("Something else.")}, "Something else"},
 		{errors.New("damaged tag"), "damaged tag"},

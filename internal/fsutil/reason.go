@@ -28,7 +28,7 @@ func Reason(err error) string {
 func explain(cause error) string {
 	switch {
 	case InUse(cause):
-		return "the file is in use by another program"
+		return "in use"
 	case DiskFull(cause):
 		return "the disk is full"
 	}
@@ -39,7 +39,7 @@ func explain(cause error) string {
 	case errors.Is(cause, fs.ErrNotExist):
 		return "the file no longer exists"
 	case errors.Is(cause, fs.ErrPermission): // also when a file that is open would be replaced
-		return "access denied: the file or folder is protected or open in another program"
+		return "access denied: the file or folder is protected or in use"
 	}
 	return strings.TrimSuffix(cause.Error(), ".")
 }
