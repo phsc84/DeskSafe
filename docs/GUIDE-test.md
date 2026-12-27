@@ -45,6 +45,21 @@
 - Both ReplayGain and Edit tags keep each file's tag types and ID3v2 version
   (RG-6a, ED-9). The tag options only apply to tags DeskSafe has to add.
 
+## Tested so far
+
+A ticked box has passed. *Open* says what is left.
+
+| Area | Tools | Result | Open |
+|---|---|---|---|
+| Audio | Edit tags, Clean up tags, ReplayGain | passed 2026-12-26 | — |
+| Passwords | Proton Pass viewer | passed 2026-12-26 | — |
+| Images | Convert, Resize, Compress | passed 2026-12-27 | — |
+| Files | Rename | passed 2026-12-27 | — |
+| PDF | Merge, Edit pages, Compress, Archive (PDF/A) | not reported yet | sections 3 to 6 for PDFs, 7a |
+| The window | all | not reported yet | section 7 |
+
+What the test found is in [PLAN.md](PLAN.md), from SF-92 on. Changed after an area had passed, so worth a short look: the last two boxes of section 7 (SF-108, SF-111).
+
 ## Good to know
 
 - **HEIC speed** may miss its 1 s target: an artificial 12 MP picture took
@@ -68,7 +83,7 @@
    C:\dev\DeskSafe\sandbox\DeskSafe.exe
    ```
 
-3. **Work through** sections 2 to 9, on **copies** of your files throughout.
+3. **Work through** what is open in sections 2 to 9, on **copies** of your files throughout.
    Tick what passes and note what looks wrong (a screenshot helps).
 4. **Send Claude**:
    - what looks wrong, with the section number;
@@ -90,13 +105,13 @@
 
 ## 2. Pictures (Convert, Resize, Compress)
 
-- [ ] Photos are upright, also front camera, rotated and edited ones.
-- [ ] Colours look like in the Windows Photos app.
-- [ ] Explorer (Properties → Details) and Photos show date, camera and place. With *Remove location (GPS)* the place is gone, the rest stays.
-- [ ] A scanned page (JPEG or PNG with 300 dpi) shows the same resolution in Explorer (Properties → Details) after *Convert* and *Compress*.
-- [ ] No row says that a file is damaged, not kept or has other data that isn't kept, for photos that look right in the Photos app (IM-4c, FC-5). Else send Claude the row's text and the photo's model of phone.
-- [ ] A photo saved from a web page as WebP, converted to JPEG: next to the original, the colours are the same, black is black (SF-68).
-- [ ] Converting a 12 MP photo feels fast enough (target: about 1 s).
+- [x] Photos are upright, also front camera, rotated and edited ones.
+- [x] Colours look like in the Windows Photos app.
+- [x] Explorer (Properties → Details) and Photos show date, camera and place. With *Remove location (GPS)* the place is gone, the rest stays.
+- [x] A scanned page (JPEG or PNG with 300 dpi) shows the same resolution in Explorer (Properties → Details) after *Convert* and *Compress*.
+- [x] No row says that a file is damaged, not kept or has other data that isn't kept, for photos that look right in the Photos app (IM-4c, FC-5). Else send Claude the row's text and the photo's model of phone.
+- [x] A photo saved from a web page as WebP, converted to JPEG: next to the original, the colours are the same, black is black (SF-68).
+- [x] Converting a 12 MP photo feels fast enough (target: about 1 s).
 
 ## 3. Archive (PDF/A)
 
@@ -112,22 +127,29 @@
 
 - [ ] **Edit pages**: the pages are recognisable, dragging one page and several feels right, `Enter` shows a page large.
 - [ ] Save, and check the new order in the saved file.
-- [ ] **Merge** and the image pages: *Thumbnails*, sizes S, M and L.
+- [x] The image pages: *Thumbnails*, sizes S, M and L.
+- [ ] **Merge**: the same.
 - [ ] A PDF of 100 pages or more: scrolling stays smooth.
 
 ## 5. Whole folders, without deleting
 
-- [ ] Convert → Folder: the number of files is right, the run ends with a sensible summary, *Save report…* opens in Excel.
-- [ ] Cancel a run and start it again: it continues where it stopped.
-- [ ] The converted files have the originals' dates.
+- [x] Convert → Folder: the number of files is right, the run ends with a sensible summary, *Save report…* opens in Excel.
+- [x] Cancel a run and start it again: it continues where it stopped.
+- [x] The converted files have the originals' dates.
 - [ ] The same with Archive (PDF/A).
 
 ## 6. Whole folders with *Delete originals* (copies only)
 
-- [ ] Local folder: the originals are in the Recycle Bin and can be restored.
-- [ ] Files that lose something keep their original, and the summary says why.
-- [ ] NAS folder: the second question appears. *Keep these originals* keeps them; *Delete permanently* needs the tick first.
-- [ ] Live Photo videos (`.MOV`) and other files are untouched.
+With Convert:
+
+- [x] Local folder: the originals are in the Recycle Bin and can be restored.
+- [x] Files that lose something keep their original, and the summary says why.
+- [x] NAS folder: the second question appears. *Keep these originals* keeps them; *Delete permanently* needs the tick first.
+- [x] Live Photo videos (`.MOV`) and other files are untouched.
+
+With Archive (PDF/A):
+
+- [ ] The first three of these with a folder of PDFs.
 
 ## 7. The window
 
@@ -144,6 +166,9 @@
 - [ ] Close the window while it is minimized and start DeskSafe again: it opens at the old place in the old size.
 - [ ] Delete the folder `%LOCALAPPDATA%\DeskSafe\Chrome` (left over from the versions in Chrome): DeskSafe works as before.
 
+- [ ] The line below the page is always there, also empty: nothing jumps when a job starts or ends (SF-111).
+- [ ] Rename: the small *?* at *Use regular expressions* shows examples when the mouse rests on it, and a click shows them on the page (SF-108).
+
 ## 7a. PDFs: pages, several files, next step
 
 - [ ] **Edit pages** with a real document that has bookmarks (e.g. a manual): reorder, delete a chapter, rotate a scan, *Save as…*. In Adobe Reader or Edge the other bookmarks lead to the right pages, the rotation is right, forms can still be filled in.
@@ -159,44 +184,44 @@
 
 **Clean up tags**
 
-- [ ] *Add folder…* lists every MP3 and FLAC; the *Tags* column and the warnings (⚠) make sense for the messy files.
-- [ ] Select two files, *Clean up*: only these two are changed, the others keep their preview and can be cleaned next.
-- [ ] The preview's changes are plausible; after *Clean up*, Explorer (Details view and Properties) shows title, artist, album and track of ID3v2.4 and ID3v2.3 MP3s and of FLACs.
-- [ ] foobar2000 and a second program (Mp3tag or MusicBee) show the same fields; the files still play, and a gapless album stays gapless.
-- [ ] *Undo* puts the files back (same size and date as before).
+- [x] *Add folder…* lists every MP3 and FLAC; the *Tags* column and the warnings (⚠) make sense for the messy files.
+- [x] Select two files, *Clean up*: only these two are changed, the others keep their preview and can be cleaned next.
+- [x] The preview's changes are plausible; after *Clean up*, Explorer (Details view and Properties) shows title, artist, album and track of ID3v2.4 and ID3v2.3 MP3s and of FLACs.
+- [x] foobar2000 and a second program (Mp3tag or MusicBee) show the same fields; the files still play, and a gapless album stays gapless.
+- [x] *Undo* puts the files back (same size and date as before).
 
 **ReplayGain**
 
-- [ ] *Scan and write* on the 20 reference files. Give Claude DeskSafe's values (sort by gain, copy the list or a screenshot) and the foobar2000 list. Target: FLAC gain equal to two decimals and peak within 0.000001; MP3 gain within ±0.02 dB and peak within 0.001; the mono file too (RG-5, RG-12).
-- [ ] Note whether foobar2000 writes a positive gain with `+` (e.g. `+2.10 dB`); DeskSafe writes `2.10 dB`.
-- [ ] Scan about an hour of music and note the time on the result line (targets: FLAC 15 s, MP3 25 s).
-- [ ] foobar2000 shows DeskSafe's values; songs play at similar volume with ReplayGain on.
-- [ ] Select two files, *Scan and write*: only these two are written. With nothing selected, all are.
-- [ ] *Remove ReplayGain*, then *Undo*.
+- [x] *Scan and write* on the 20 reference files. Give Claude DeskSafe's values (sort by gain, copy the list or a screenshot) and the foobar2000 list. Target: FLAC gain equal to two decimals and peak within 0.000001; MP3 gain within ±0.02 dB and peak within 0.001; the mono file too (RG-5, RG-12).
+- [x] Note whether foobar2000 writes a positive gain with `+` (e.g. `+2.10 dB`); DeskSafe writes `2.10 dB`.
+- [x] Scan about an hour of music and note the time on the result line (targets: FLAC 15 s, MP3 25 s).
+- [x] foobar2000 shows DeskSafe's values; songs play at similar volume with ReplayGain on.
+- [x] Select two files, *Scan and write*: only these two are written. With nothing selected, all are.
+- [x] *Remove ReplayGain*, then *Undo*.
 
 **Edit tags**
 
-- [ ] Select an album: change album and artist, *Number tracks…*, *Replace…* the cover, *Save*. Check in Explorer and foobar2000 (and the car or phone if you use one).
-- [ ] Two artists typed as `A; B` show as two values in foobar2000 (FLAC, ID3v2.4); in ID3v2.3 they stay one value `A; B`.
-- [ ] Unsaved changes are still there after a look at another page; closing the window and *Clear* ask first.
-- [ ] An MP3 with both ID3v2 and APEv2 (if you have one): after an edit, the fields you didn't touch are the same in both (Mp3tag shows each tag).
-- [ ] A read-only file and a file that foobar2000 is playing fail with a reason; the others are saved.
-- [ ] The same on the NAS copy (slower is fine).
-- [ ] *Keep modification date* keeps the date in Explorer; without it the date is now.
+- [x] Select an album: change album and artist, *Number tracks…*, *Replace…* the cover, *Save*. Check in Explorer and foobar2000 (and the car or phone if you use one).
+- [x] Two artists typed as `A; B` show as two values in foobar2000 (FLAC, ID3v2.4); in ID3v2.3 they stay one value `A; B`.
+- [x] Unsaved changes are still there after a look at another page; closing the window and *Clear* ask first.
+- [x] An MP3 with both ID3v2 and APEv2 (if you have one): after an edit, the fields you didn't touch are the same in both (Mp3tag shows each tag).
+- [x] A read-only file and a file that foobar2000 is playing fail with a reason; the others are saved.
+- [x] The same on the NAS copy (slower is fine).
+- [x] *Keep modification date* keeps the date in Explorer; without it the date is now.
 
 ## 9. Proton Pass viewer
 
 Export and passphrase stay with you: nothing of them goes to Claude or into the repository.
 
-- [ ] Before a file is open, a dotted border shows where to drop an export; dropping one there opens it.
-- [ ] *Open export…* with your own export: it unlocks, in under 5 s, and the number of items fits Proton Pass (count the trash with *Show trash*).
-- [ ] The vaults are sorted by name; a click on a column header sorts the list, another one reverses it.
-- [ ] Spot checks against Proton Pass: a login with 2FA (same code), a card, a note, an item with extra fields.
-- [ ] Copy a password, paste it into Notepad and stay there: after 30 s Ctrl+V pastes nothing. Copy a password, then other text: that text is still there after 30 s.
-- [ ] Copy a password and close the window: the clipboard is empty.
-- [ ] With clipboard history (Win+V) on: a copied password isn't in it.
-- [ ] The page locks after 5 minutes without input, after 1 minute minimized, and right after waking the PC from a longer sleep.
-- [ ] It works with the network unplugged.
+- [x] Before a file is open, a dotted border shows where to drop an export; dropping one there opens it.
+- [x] *Open export…* with your own export: it unlocks, in under 5 s, and the number of items fits Proton Pass (count the trash with *Show trash*).
+- [x] The vaults are sorted by name; a click on a column header sorts the list, another one reverses it.
+- [x] Spot checks against Proton Pass: a login with 2FA (same code), a card, a note, an item with extra fields.
+- [x] Copy a password, paste it into Notepad and stay there: after 30 s Ctrl+V pastes nothing. Copy a password, then other text: that text is still there after 30 s.
+- [x] Copy a password and close the window: the clipboard is empty.
+- [x] With clipboard history (Win+V) on: a copied password isn't in it.
+- [x] The page locks after 5 minutes without input, after 1 minute minimized, and right after waking the PC from a longer sleep.
+- [x] It works with the network unplugged.
 
 ## Afterwards
 

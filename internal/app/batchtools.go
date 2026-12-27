@@ -102,7 +102,7 @@ func newPictures(c common) page {
 	p := &batchPage{common: c, noun: "pictures", unit: "picture"}
 	p.init()
 	o := &pictureOptions{format: p.remembered("format", "jpeg", "jpeg", "png"), quality: p.remembered("quality", "90", "90", "80", "70"),
-		percent: "50", level: p.remembered("level", "medium", "light", "medium", "strong")}
+		percent: "50", level: p.remembered("level", "light", "light", "medium", "strong")}
 	if v := c.a.env.Options["resize"]["percent"]; validPercent(v) {
 		o.percent = v
 	}
@@ -164,7 +164,7 @@ func newPictures(c common) page {
 			g.Value = view.Checked(o.gps)
 			return []view.Block{view.Row{ID: "options", Items: []view.Item{view.Label{Text: "Level"}, view.Field{ID: "level", Kind: view.Radio, Value: o.level,
 				Set:     func(v string) { o.level = v; keep("level") },
-				Options: []view.Option{{Value: "light", Text: "&Light (quality 85)"}, {Value: "medium", Text: "&Medium (75, recommended)"}, {Value: "strong", Text: "S&trong (60)"}}}, g}},
+				Options: []view.Option{{Value: "light", Text: "&Light (quality 85, recommended)"}, {Value: "medium", Text: "&Medium (75)"}, {Value: "strong", Text: "S&trong (60)"}}}, g}},
 				view.Text{ID: "note", Text: "Pictures with transparency stay PNG.", Quiet: true}}
 		}
 	}

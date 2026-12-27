@@ -31,7 +31,7 @@ type Result struct {
 // Errors for the result rows (AU-10).
 var (
 	ErrReadOnly = errors.New("read-only file")
-	ErrInUse    = errors.New("in use, e.g. by a music player")
+	ErrInUse    = errors.New("in use")
 	ErrChanged  = errors.New("changed by another program while it was processed")
 )
 

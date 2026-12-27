@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/phsc84/desksafe/internal/gui/view"
 	"github.com/phsc84/desksafe/internal/pdfa"
 	"github.com/phsc84/desksafe/internal/protonpass"
+	"github.com/phsc84/desksafe/internal/rename"
 )
 
 func TestNavigation(t *testing.T) { // UI-2, UI-3
@@ -63,12 +65,12 @@ func TestNavigation(t *testing.T) { // UI-2, UI-3
 	}
 }
 
-// Every button and field has its own access key; those that repeat, Undo and Redo, and the ones in Tag
-// options and the panel of Edit tags have none (UI-3).
+// Every button and field has its own access key; those that repeat, Undo and Redo, the ? of Rename, and the
+// ones in Tag options and the panel of Edit tags have none (UI-3).
 func TestAccessKeys(t *testing.T) {
 	w := start(t)
 	five, png, mp3 := w.pdf("a.pdf", "five-pages.pdf"), w.png("a.png", 8, 6), w.put("a.mp3", messy())
-	free := regexp.MustCompile(`^(undo|redo|vars|tag-.*|reveal.*|copy.*|drop-.*|new-field|add-field|cover-.*|first|total|number-.*|open-out|use-in|search|find)$`)
+	free := regexp.MustCompile(`^(undo|redo|vars|examples|tag-.*|reveal.*|copy.*|drop-.*|new-field|add-field|cover-.*|first|total|number-.*|open-out|use-in|search|find)$`)
 	check := func() {
 		t.Helper()
 		s := w.screen()
@@ -641,6 +643,65 @@ func TestRenamePage(t *testing.T) { // 6.4
 	w.click("vars")
 	if _, ok := view.BlockOf[view.Facts](w.screen(), "variables"); !ok {
 		t.Error("no list of variables")
+	}
+}
+
+// Compress for pictures starts with Light, unless another level was used last (IC-1, AR-9).
+func TestPictureLevel(t *testing.T) {
+	for last, want := range map[string]string{"": "light", "strong": "strong"} {
+		w := start(t, func(e *Env) { e.Options = map[string]map[string]string{"imgcompress": {"level": last}} })
+		w.a.open("imgcompress")
+		if f, _ := w.screen().FieldOf("level"); f.Value != want {
+			t.Errorf("%q used last: %q, want %q", last, f.Value, want)
+		}
+	}
+}
+
+// The examples of regular expressions do what they say (RN-4).
+func TestExpressions(t *testing.T) {
+	for what, names := range map[string][2]string{
+		"remove IMG_ at start":  {"IMG_0001.jpg", "0001.jpg"},
+		"remove (1) at the end": {"Scan (1).pdf", "Scan.pdf"},
+		"date as 27.12.2026":    {"Bill 2026-12-27.pdf", "Bill 27.12.2026.pdf"},
+		"swap Artist - Title":   {"Artist - Title.mp3", "Title - Artist.mp3"},
+	} {
+		i := slices.IndexFunc(expressions, func(f view.Fact) bool { return f.Name == what })
+		if i < 0 {
+			t.Errorf("no example %q", what)
+			continue
+		}
+		o := rename.DefaultOptions
+		o.Regex = true
+		o.Search, o.Replace, _ = strings.Cut(expressions[i].Text, replaceWith)
+		o.Replace = strings.TrimPrefix(o.Replace, "nothing")
+		got, err := rename.Plan([]rename.Listed{{Entry: rename.Entry{Path: filepath.Join("x", names[0])}}}, o)
+		if err != nil || got[0].Name != names[1] {
+			t.Errorf("%s: %v, %v", what, got, err)
+		}
+	}
+	for _, f := range expressions { // the single signs are expressions, too
+		for _, x := range strings.Fields(strings.Split(f.Text, replaceWith)[0]) {
+			o := rename.DefaultOptions
+			o.Regex, o.Search = true, x
+			if _, err := rename.Plan(nil, o); err != nil {
+				t.Errorf("%s: %v", x, err)
+			}
+		}
+	}
+
+	w := start(t)
+	w.a.open("rename")
+	shown := func() bool { _, ok := view.BlockOf[view.Facts](w.screen(), "expressions"); return ok }
+	if b, _ := w.screen().ButtonOf("examples"); shown() || !strings.Contains(b.Tip, `\d+`) {
+		t.Error("the examples are for the tooltip until the click")
+	}
+	w.click("examples")
+	if !shown() {
+		t.Error("a click doesn't show the examples")
+	}
+	w.click("examples")
+	if shown() {
+		t.Error("another click doesn't hide them")
 	}
 }
 

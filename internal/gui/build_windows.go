@@ -159,6 +159,9 @@ func (b *builder) text(st *stack, gap int32, v view.Text) {
 	})
 }
 
+// helpSize is the width and height of a Help button in DIPs.
+const helpSize = 16
+
 // button makes a button and returns its cell and how to change it.
 func (b *builder) button(p *widget.Panel, v view.Button) (cell, func(view.Button)) {
 	now := v
@@ -169,6 +172,10 @@ func (b *builder) button(p *widget.Panel, v view.Button) (cell, func(view.Button
 	}))
 	c := cell{auto: true, style: widget.TextBody, pad: 28, height: widget.ButtonHeight}
 	switch {
+	case v.Help:
+		pal := b.n.w.theme.Palette
+		c = cell{dip: helpSize, height: helpSize, top: true, stay: true}
+		c.hwnd = p.BadgeButton(v.Text, id, func() (fore, back widget.Color) { return pal.AccentText, pal.SurfaceAlt })
 	case v.Link:
 		c.hwnd, c.pad, c.height = p.AccessLinkButton(v.Text, id), 2*widget.LinkPadding+2, lineHeight
 	case v.Primary:
@@ -227,7 +234,7 @@ func (b *builder) items(st *stack, items []view.Item) ([]cell, func([]view.Item)
 			cells, sets, label = append(cells, c), append(sets, set), !it.Fill
 		case view.Button:
 			c, set := b.button(st.panel, it)
-			c.stay = stay
+			c.stay = stay || it.Help
 			cells = append(cells, c)
 			sets = append(sets, func(v view.Item) { set(v.(view.Button)) })
 		case view.Field:

@@ -192,11 +192,11 @@ func (n *native) renderHead(c view.Screen) {
 	win32.RedrawAll(n.head.HWND())
 }
 
-// renderFoot shows the result line (UI-5).
+// renderFoot shows the result line (UI-5). Without a result it is empty, but there: nothing on the page moves.
 func (n *native) renderFoot(c view.Screen) {
 	pal := n.w.theme.Palette
 	f := c.Foot
-	sig := ""
+	sig := "empty"
 	if f != nil {
 		sig = fmt.Sprint(f.Tone, f.Running)
 		for _, bt := range f.Buttons {
@@ -214,16 +214,18 @@ func (n *native) renderFoot(c view.Screen) {
 	if sig == n.footSig {
 		return
 	}
-	n.footSig, n.footSt, n.footB = sig, nil, nil
+	n.footSig = sig
 	n.foot.Clear()
-	if f == nil {
-		return
-	}
 	st := newStack(n.w.theme, n.foot)
 	b := newBuilder(n, firstFootID)
 	b.always = true
 	n.footSt, n.footB = st, b
 	n.foot.OnCommand = b.command
+	if f == nil {
+		win32.RedrawAll(n.foot.HWND())
+		return
+	}
+	in := newStack(n.w.theme, n.foot) // sign and text, centered beside the buttons, which are higher
 	var cells []cell
 	set := func(float64) {}
 	if f.Running {
@@ -238,7 +240,10 @@ func (n *native) renderFoot(c view.Screen) {
 	}
 	t := st.text(f.Text, widget.TextBody, pal.Text)
 	n.foot.Tip(t.hwnd, f.Tip)
-	cells = append(cells, t)
+	in.add(0, lineHeight, append(cells, t)...)
+	cells = []cell{{fill: true, size: in.height, place: func(r win32.Rect) {
+		in.place(r.Left, r.Top+(r.Height()-in.height(r.Width()))/2, r.Width())
+	}}}
 	b.updates = append(b.updates, func(bl view.Block) {
 		l := bl.(view.Row).Items[0].(view.Label)
 		setText(t.hwnd, l.Text)
@@ -249,7 +254,7 @@ func (n *native) renderFoot(c view.Screen) {
 		cells = append(cells, l)
 		b.updates = append(b.updates, func(bl view.Block) { setButton(bl.(view.Buttons).Rows[0][0]) })
 	}
-	st.add(0, lineHeight, cells...)
+	st.add(0, widget.ButtonHeight, cells...)
 	win32.RedrawAll(n.foot.HWND())
 }
 
@@ -334,13 +339,10 @@ func (n *native) layout() {
 	hh := n.headSt.height(width) + padY + sc.Px(8)
 	win32.SetWindowPos(n.head.HWND(), area.TopPx(hh))
 	n.headSt.place(padX, padY-sc.Px(4), width)
-	if n.footSt != nil {
-		in := sc.Px(8)
-		fh := n.footSt.height(width) + 2*in
-		win32.SetWindowPos(n.foot.HWND(), area.BottomPx(fh))
-		n.footSt.place(padX, in, width)
-	}
-	win32.SetVisible(n.foot.HWND(), n.footSt != nil)
+	in := sc.Px(8)
+	fh := max(n.footSt.height(width), sc.Px(widget.ButtonHeight)) + 2*in // empty, it is as high as with buttons
+	win32.SetWindowPos(n.foot.HWND(), area.BottomPx(fh))
+	n.footSt.place(padX, in, width)
 	win32.SetWindowPos(n.body.HWND(), area.Rest())
 	n.layoutBody()
 }

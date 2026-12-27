@@ -45,7 +45,7 @@ type Screen struct {
 	Desc    string
 	Crumbs  []Crumb
 	Blocks  []Block
-	// Foot is the result line below the page (UI-5), nil for none.
+	// Foot is the result line below the page (UI-5); nil leaves it empty.
 	Foot *Foot
 	// Keys are the shortcuts of the page: "Ctrl+O", "Del", "Alt+Up", "Esc", …
 	Keys map[string]func()
@@ -96,6 +96,7 @@ type Button struct {
 	Do       func()
 	Primary  bool
 	Link     bool // looks like a link
+	Help     bool // a small round button at the top right of the item before it
 	Disabled bool
 }
 

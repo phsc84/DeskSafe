@@ -40,7 +40,7 @@ func TestInUse(t *testing.T) { // RN-9
 	}
 	began := time.Now()
 	_, errs := Execute(ops[1:])
-	if errs[0] == nil || errs[1] == nil {
+	if errs[0] == nil || errs[1] == nil || errs[0].Error() != "In use." {
 		t.Errorf("files in use: %v", errs)
 	}
 	if took := time.Since(began); took > 3*time.Second {

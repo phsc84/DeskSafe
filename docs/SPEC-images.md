@@ -137,7 +137,7 @@ Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize
 
 ### 5.3 Compress
 
-- **IC-1** Levels **Light** (quality 85) / **Medium** (75, recommended, preselected) / **Strong** (60).
+- **IC-1** Levels **Light** (quality 85, recommended, preselected) / **Medium** (75) / **Strong** (60). Light already makes files much smaller and keeps the quality (SF-109).
 - **IC-2** Output is JPEG. Pictures with transparency stay PNG, written with the best PNG compression; the result column says "PNG kept (transparency)".
 - **IC-3** As in CP-4, an output that isn't smaller is still written, and its row says "already well optimized".
 
