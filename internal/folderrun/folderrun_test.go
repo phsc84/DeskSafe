@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -162,7 +163,7 @@ func TestScan(t *testing.T) { // FR-2 to FR-7
 		t.Errorf("without subfolders: %+v", s)
 	}
 	// The source folder chosen as output folder isn't excluded.
-	if s = find(Options{Subfolders: true, OutDir: root}); s.Files != 6 {
+	if s = find(Options{Subfolders: true, OutDir: root}); s.Files != 5 || s.Skipped["made by an earlier run"] != 1 {
 		t.Errorf("output = source: %+v", s)
 	}
 	if _, err := Find(context.Background(), Options{Root: filepath.Join(root, "missing")}, fakePDFA(false), nil); err == nil {
@@ -436,6 +437,76 @@ func TestRunImages(t *testing.T) { // FC-1 to FC-5
 	}
 	if _, err := os.Stat(filepath.Join(root, "IMG_1.MOV")); err != nil {
 		t.Error("the Live Photo's video is gone") // FR-13
+	}
+}
+
+func TestRunSmaller(t *testing.T) { // FS-1 to FS-3
+	jpg := encoded(t, func(b *bytes.Buffer) error { return jpeg.Encode(b, picture(255), nil) })
+	alpha := encoded(t, func(b *bytes.Buffer) error { return png.Encode(b, picture(100)) })
+	files := map[string]string{"photo.JPG": jpg, "sub/alpha.png": alpha, "sub/opaque.png": encoded(t, func(b *bytes.Buffer) error { return png.Encode(b, picture(255)) }),
+		"really-jpeg.png": jpg, "bad.gif": "no", "a.mov": ""}
+	for _, c := range []struct {
+		o     img.Options
+		done  string
+		again int // left out by a later run; not bad.gif, nor (FS-4) a JPEG named .png whose output has another extension
+		want  []string
+	}{
+		{img.Options{Tool: img.Resize, Format: "jpeg", Percent: 50}, "already resized", 3, []string{"photo-resized.jpg", "really-jpeg-resized.jpg", "sub/alpha-resized.png", "sub/opaque-resized.png"}},
+		{img.Options{Tool: img.Compress, Format: "jpeg", Level: "light"}, "already compressed", 4, []string{"photo-compressed.jpg", "really-jpeg-compressed.jpg", "sub/alpha-compressed.png", "sub/opaque-compressed.jpg"}},
+	} {
+		root, out, tool := tree(t, files), t.TempDir(), Smaller{Options: c.o}
+		o := RunOptions{Options: Options{Root: root, Subfolders: true, OutDir: out, SkipExisting: true}}
+		rows, p, err := Run(t.Context(), o, tool, (&bin{}).originals(), nil)
+		if err != nil || p.Converted != 4 || p.Failed != 1 || rowsByPath(rows)["bad.gif"].Outcome != Failed {
+			t.Errorf("%+v %v", p, err)
+		}
+		eq(t, "outputs", list(t, out), c.want)
+		if fi, _ := os.Stat(filepath.Join(out, filepath.FromSlash(c.want[0]))); !fi.ModTime().Equal(old) { // FR-7a
+			t.Error("another time", fi.ModTime())
+		}
+
+		// Beside the originals, twice, with new names the second time: outputs are never taken for originals.
+		o.OutDir, o.SkipExisting = "", false
+		for range 2 {
+			if _, p, _ = Run(t.Context(), o, tool, (&bin{}).originals(), nil); p.Converted != 4 {
+				t.Errorf("an output was processed again: %+v", p)
+			}
+		}
+		if n := len(list(t, root)); n != len(files)+8 {
+			t.Error(n, "files", list(t, root))
+		}
+		o.SkipExisting = true
+		f, err := Find(t.Context(), o.Options, tool, nil)
+		s := Summarize(o.Options, f, (&bin{}).originals().NoBin)
+		if err != nil || s.Files != len(files)-1-c.again || s.Skipped["made by an earlier run"] != 8 || s.Skipped[c.done] != c.again {
+			t.Errorf("a later run: %+v %v", s, err)
+		}
+
+		// Nothing is ever deleted, even if a page asked for it.
+		before := list(t, root)
+		o.SkipExisting, o.DeleteOriginals, o.DeletePermanently = false, true, true
+		b := &bin{}
+		if _, _, err := Run(t.Context(), o, tool, b.originals(), nil); err == nil || len(b.files) != 0 {
+			t.Error("a run that deletes was started", b.files)
+		}
+		eq(t, "files", list(t, root), before)
+	}
+	if _, p, _ := Run(t.Context(), RunOptions{Options: Options{Root: tree(t, files)}}, Smaller{Options: img.Options{Tool: img.Resize}}, Originals{}, nil); p.Converted != 0 || p.Failed != 3 {
+		t.Errorf("ran without a percentage: %+v", p)
+	}
+}
+
+func TestSmallerNames(t *testing.T) {
+	tool := Smaller{Options: img.Options{Tool: img.Resize}}
+	for _, n := range []string{"a.jpg", "-resized.jpg", "a-compressed.jpg", "resized.jpg"} {
+		if s := tool.SourceNames(n); s != nil {
+			t.Error(n, s)
+		}
+	}
+	for _, n := range []string{"a-resized.jpg", "a-RESIZED.PNG", "a-resized (12).jpg"} {
+		if s := tool.SourceNames(n); len(s) != len(ImageExts) || !slices.Contains(s, "a.heic") {
+			t.Error(n, s)
+		}
 	}
 }
 

@@ -115,11 +115,11 @@ func newPictures(c common) page {
 		p.remember(m)
 	}
 	gps := view.Field{ID: "gps", Kind: view.Check, Text: gpsText, Tip: gpsTip, Set: func(v string) { o.gps = v == view.On }}
-	verb := ""
+	verb, options := "", func() img.Options { return o.of(c.tool.id) }
 	switch c.tool.id {
 	case "convert":
 		verb, p.runText = "converted", "Con&vert"
-		p.folder = newFolderMode(&p.common, func() img.Options { return o.of(img.Convert) })
+		p.folder = newFolderMode(&p.common, convertWords, options)
 		p.top = func(s *view.Screen) []view.Block {
 			s.Title, s.Desc = "Convert pictures", "Turn iPhone HEIC, WebP and other pictures into JPEG or PNG."+when(!p.folder.on, " The originals stay as they are.")
 			items := []view.Item{view.Label{Text: "Format"}, view.Field{ID: "format", Kind: view.Radio, Value: o.format,
@@ -135,10 +135,12 @@ func newPictures(c common) page {
 	case "resize":
 		verb, p.runText = "resized", "Re&size"
 		p.ready = func() bool { return validPercent(o.percent) }
+		p.folder = newFolderMode(&p.common, resizeWords, options)
+		p.folder.ready = p.ready
 		p.top = func(s *view.Screen) []view.Block {
 			s.Title, s.Desc = "Resize pictures", "Make pictures smaller in proportion; nothing is cut off. The originals stay as they are."
 			after := ""
-			if l := p.usable(); len(l) > 0 && p.ready() { // RS-2
+			if l := p.usable(); len(l) > 0 && p.ready() && !p.folder.on { // RS-2
 				n, _ := strconv.Atoi(o.percent)
 				w, h := img.ResizedSize(l[0].pic.Width, l[0].pic.Height, n)
 				after = pixels(l[0].pic) + " → " + strconv.Itoa(w) + "×" + strconv.Itoa(h)
@@ -148,7 +150,7 @@ func newPictures(c common) page {
 			}
 			g := gps
 			g.Value = view.Checked(o.gps)
-			return []view.Block{view.Row{ID: "options", Items: []view.Item{view.Label{Text: "Shrin&k the longer side by"},
+			return []view.Block{p.folder.source(), view.Row{ID: "options", Items: []view.Item{view.Label{Text: "Shrin&k the longer side by"},
 				view.Field{ID: "percent", Kind: view.Edit, Value: o.percent, Width: 56, Set: func(v string) {
 					if o.percent = v; p.ready() {
 						keep("percent")
@@ -158,13 +160,14 @@ func newPictures(c common) page {
 		}
 	default:
 		verb, p.runText = "compressed", "Com&press"
+		p.folder = newFolderMode(&p.common, compressWords, options)
 		p.top = func(s *view.Screen) []view.Block {
 			s.Title, s.Desc = "Compress pictures", "Make pictures smaller by saving them again as JPEG. The originals stay as they are."
 			g := gps
 			g.Value = view.Checked(o.gps)
-			return []view.Block{view.Row{ID: "options", Items: []view.Item{view.Label{Text: "Level"}, view.Field{ID: "level", Kind: view.Radio, Value: o.level,
+			return []view.Block{p.folder.source(), view.Row{ID: "options", Items: []view.Item{view.Label{Text: "Level"}, view.Field{ID: "level", Kind: view.Radio, Value: o.level,
 				Set:     func(v string) { o.level = v; keep("level") },
-				Options: []view.Option{{Value: "light", Text: "&Light (quality 85, recommended)"}, {Value: "medium", Text: "&Medium (75)"}, {Value: "strong", Text: "S&trong (60)"}}}, g}},
+				Options: []view.Option{{Value: "light", Text: "L&ight (quality 85, recommended)"}, {Value: "medium", Text: "&Medium (75)"}, {Value: "strong", Text: "S&trong (60)"}}}, g}},
 				view.Text{ID: "note", Text: "Pictures with transparency stay PNG.", Quiet: true}}
 		}
 	}

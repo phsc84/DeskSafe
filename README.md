@@ -29,8 +29,8 @@ Details: [docs/SPEC-images.md](docs/SPEC-images.md).
 | Page | What it does |
 |---|---|
 | **Convert** | Turn iPhone HEIC, WebP and other pictures (JPEG, PNG, GIF, BMP, TIFF) into JPEG or PNG, also whole folders. |
-| **Resize** | Shrink pictures in proportion by a percentage of the longer side. |
-| **Compress** | Make pictures smaller by saving them again as JPEG (quality 85, 75 or 60). |
+| **Resize** | Shrink pictures in proportion by a percentage of the longer side, also whole folders. |
+| **Compress** | Make pictures smaller by saving them again as JPEG (quality 85, 75 or 60), also whole folders. |
 
 All three take many pictures at once, write next to each original or into a
 chosen folder (never overwriting: `name (1).jpg`), turn pictures upright,
@@ -47,13 +47,13 @@ embedded Ghostscript inside its sandbox. Nothing is stored on disk. Details:
 
 ### Whole folders
 
-Archive (PDF/A) and Convert have a switch **Files / Folder**. A folder run
+Archive (PDF/A) and the three image tools have a switch **Files / Folder**. A folder run
 goes through all subfolders, writes next to each original or mirrors the
 folders elsewhere, keeps the file dates, skips what is already converted (so
 a second run continues a cancelled one), and ends with a summary and a CSV
 report.
 
-**Delete originals** is off unless you tick it for a run. An original is deleted only
+**Delete originals** (Archive and Convert only) is off unless you tick it for a run. An original is deleted only
 after its own output was written and checked, and stays whenever the
 conversion lost something. It goes to the Recycle Bin; on drives without one
 (network shares) it is deleted permanently, but only after a second

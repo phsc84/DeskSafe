@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/phsc84/desksafe/internal/core"
@@ -19,7 +20,7 @@ func (m *folderMode) run(permanently bool) {
 	o, t, err := m.request()
 	if err != nil {
 		m.step = choosing
-		m.c.fail("The folder couldn't be converted.", err)
+		m.c.fail("The folder couldn't be "+m.words.done+".", err)
 		return
 	}
 	a := m.c.a
@@ -66,16 +67,9 @@ func percent(p core.Progress) string {
 	return count(100*p.Done/p.Total) + " %"
 }
 
-func (m *folderMode) runTitle() string {
-	if m.pictures() {
-		return "Converting pictures"
-	}
-	return "Converting to PDF/A"
-}
-
 // progressLines are the counters and times of a run (FR-15).
-func progressLines(p core.Progress, elapsed time.Duration, deleting bool) (counters, times string) {
-	counters = join(" · ", "Converted "+count(p.Converted), "Skipped "+count(p.Skipped), "Failed "+count(p.Failed),
+func progressLines(p core.Progress, done string, elapsed time.Duration, deleting bool) (counters, times string) {
+	counters = join(" · ", strings.ToUpper(done[:1])+done[1:]+" "+count(p.Converted), "Skipped "+count(p.Skipped), "Failed "+count(p.Failed),
 		when(deleting, "Originals deleted "+count(p.Recycled+p.DeletedPermanently)))
 	times = join(" · ", when(p.Converted > 0, size(p.Before)+" → "+size(p.After)), clock(elapsed)+" elapsed",
 		when(p.EtaMs > 0, "about "+clock(time.Duration(p.EtaMs)*time.Millisecond)+" left"))
@@ -83,9 +77,9 @@ func progressLines(p core.Progress, elapsed time.Duration, deleting bool) (count
 }
 
 func (m *folderMode) showProgress(s *view.Screen) {
-	counters, times := progressLines(m.progress, time.Since(m.began), m.deleting)
+	counters, times := progressLines(m.progress, m.words.done, time.Since(m.began), m.deleting)
 	s.Key += "-run"
-	s.Title, s.Drop = m.runTitle(), nil
+	s.Title, s.Drop = m.words.running, nil
 	s.Caption = percent(m.progress) // FR-16
 	s.Blocks = []view.Block{view.Row{ID: "root", Items: []view.Item{view.Label{ID: "path", Text: view.Escape(m.root), Tip: m.root, Quiet: true, Fill: true}}},
 		view.Text{ID: "current", Text: m.progress.Current}, view.Text{ID: "counters", Text: counters, Style: view.Strong}, view.Text{ID: "times", Text: times, Quiet: true}}
@@ -130,7 +124,7 @@ func (m *folderMode) totals() []string {
 	if m.took >= time.Minute {
 		took = clock(m.took)
 	}
-	out := []string{join(" · ", count(p.Converted)+" converted", count(p.Skipped)+" skipped", count(p.Failed)+" failed", took)}
+	out := []string{join(" · ", count(p.Converted)+" "+m.words.done, count(p.Skipped)+" skipped", count(p.Failed)+" failed", took)}
 	if p.Converted > 0 {
 		out = append(out, size(p.Before)+" → "+size(p.After))
 		if m.deleting {

@@ -97,6 +97,9 @@ type run struct {
 // files and the final counters; err is the context's error after a cancel,
 // or says why the run couldn't go on.
 func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func(Progress)) ([]Row, Progress, error) {
+	if o.DeleteOriginals && !t.MayDelete() { // FR-25; the page doesn't offer it
+		return nil, Progress{}, errors.New("The originals of this tool can't be deleted.")
+	}
 	files, err := Find(ctx, o.Options, t, nil)
 	if err != nil {
 		return nil, Progress{}, err
@@ -188,7 +191,7 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 		return row, true
 	}
 	row.After = size(tmp)
-	out, err := r.place(tmp, f.Rel)
+	out, err := r.place(tmp, f.Rel, res.Name)
 	if err != nil {
 		return fail(err)
 	}
@@ -252,14 +255,17 @@ func (r *run) convert(ctx context.Context, in, rel string, before fs.FileInfo) (
 	return tmp, res, err
 }
 
-// place gives a finished output its folder and name; on error it is removed.
-func (r *run) place(tmp, rel string) (out string, err error) {
+// place gives a finished output its folder and name ("": as the tool says beforehand); on error it is removed.
+func (r *run) place(tmp, rel, name string) (out string, err error) {
 	dir := r.o.outDir(rel)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		os.Remove(tmp)
 		return "", err
 	}
-	return r.names.Place(tmp, dir, r.t.OutputName(filepath.Base(rel)))
+	if name == "" {
+		name = r.t.OutputNames(filepath.Base(rel))[0]
+	}
+	return r.names.Place(tmp, dir, name)
 }
 
 // flush is fsutil.Sync; tests let it fail. openHeld is fsutil.OpenHeld (SF-18); tests put a file server without
@@ -292,7 +298,7 @@ func (r *run) whyKeep(ctx context.Context, in string, before fs.FileInfo, out st
 func (r *run) takeName(row *Row, out string, before fs.FileInfo) {
 	name := filepath.Base(row.Path)
 	final := r.t.FinalName(name)
-	if final == r.t.OutputName(name) {
+	if final == r.t.OutputNames(name)[0] {
 		return
 	}
 	to := filepath.Join(filepath.Dir(out), final)

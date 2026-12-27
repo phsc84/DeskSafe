@@ -136,8 +136,10 @@ func TestAccessKeys(t *testing.T) {
 		if _, ok := w.screen().FieldOf("source"); ok {
 			w.set("source", "folder")
 			check()
-			w.set("delete", view.On)
-			check()
+			if _, ok := w.screen().FieldOf("delete"); ok {
+				w.set("delete", view.On)
+				check()
+			}
 			w.set("source", "files")
 		}
 	}
@@ -568,6 +570,46 @@ func TestFolderRun(t *testing.T) { // SPEC-folders
 	w.press("Esc")
 	w.set("source", "files")
 	w.rows(1)
+}
+
+func TestFolderOfSmaller(t *testing.T) { // SPEC-folders 7.3
+	w := start(t)
+	in := filepath.Join(w.dir, "in")
+	w.png("in/a.png", 8, 6)
+	w.png("in/sub/b.png", 8, 6)
+	for _, c := range []struct{ id, title, done, out string }{
+		{"resize", "Resizing pictures", "resized", "a-resized.png"}, {"imgcompress", "Compressing pictures", "compressed", "a-compressed.jpg"}} {
+		w.a.open(c.id)
+		w.drop(in)
+		scanned := func() bool { return w.a.pages[c.id].(*batchPage).folder.scan != nil }
+		w.until("the scan", scanned)
+		if _, ok := w.screen().FieldOf("delete"); ok { // FS-3
+			t.Error("offers to delete originals")
+		}
+		if _, ok := w.screen().FieldOf("filter"); ok {
+			t.Error("offers HEIC only")
+		}
+		if c.id == "resize" {
+			if w.set("percent", "0"); w.enabled("run") {
+				t.Error("runs without a valid percentage")
+			}
+			w.set("percent", "50")
+		}
+		w.click("run")
+		if s := w.screen(); s.Title != c.title {
+			t.Error(s.Title)
+		}
+		w.settle()
+		if w.screen().Title != "Done" || !there(filepath.Join(in, c.out)) || !there(filepath.Join(in, "a.png")) {
+			t.Error(w.screen().Title, "no output, or no original")
+		}
+		w.click("close")
+		w.foot(view.OK, c.done)
+		w.until("the scan", scanned)
+		if got := w.labelText("info"); !strings.Contains(got, "already "+c.done) {
+			t.Error(got)
+		}
+	}
 }
 
 func TestRenamePage(t *testing.T) { // 6.4

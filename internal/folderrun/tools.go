@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/phsc84/desksafe/internal/img"
@@ -16,11 +17,16 @@ type Tool interface {
 	Picks(name string) bool
 	// SkipName is a reason to skip a file by its name alone, or "".
 	SkipName(name string) string
-	// OutputName is the output's name, before IM-11.
-	OutputName(name string) string
-	// SourceName is the name of the file that an output with this name was
-	// made from, or "" when the name doesn't tell.
-	SourceName(name string) string
+	// OutputNames are the names the output can have, before IM-11. The first
+	// one is used unless the content decides otherwise (Outcome.Name).
+	OutputNames(name string) []string
+	// SourceNames are the names of the files that an output with this name
+	// can have been made from; none when the name doesn't tell.
+	SourceNames(name string) []string
+	// Done says that a file has its output already, e.g. "already converted".
+	Done() string
+	// MayDelete reports whether originals can be deleted at all (FR-8).
+	MayDelete() bool
 	// FinalName is the output's name after the original was deleted.
 	FinalName(name string) string
 	// Workers is how many files are converted at the same time.
@@ -33,6 +39,7 @@ type Tool interface {
 
 // Outcome of one conversion.
 type Outcome struct {
+	Name     string   // the output's name, if the content decides it
 	Skip     string   // not converted, and why
 	Keep     string   // converted, but the original has to stay, and why
 	Warnings []string // for the report
@@ -73,7 +80,9 @@ func (t Images) SkipName(name string) string { // FC-2
 	return ""
 }
 
-func (t Images) OutputName(name string) string { // FC-3
+func (t Images) OutputNames(name string) []string { return []string{t.FinalName(name)} }
+
+func (t Images) FinalName(name string) string { // FC-3
 	e := ".jpg"
 	if t.Options.Format == "png" {
 		e = ".png"
@@ -81,9 +90,10 @@ func (t Images) OutputName(name string) string { // FC-3
 	return img.OutputName(name, img.Convert, e)
 }
 
-func (t Images) SourceName(string) string     { return "" }
-func (t Images) FinalName(name string) string { return t.OutputName(name) }
-func (t Images) Workers() int                 { return img.Workers() }
+func (Images) SourceNames(string) []string { return nil }
+func (Images) Done() string                { return "already converted" }
+func (Images) MayDelete() bool             { return true }
+func (Images) Workers() int                { return img.Workers() }
 
 func (t Images) Convert(ctx context.Context, in, tmp string, verify bool) (Outcome, error) {
 	c, err := img.ConvertFile(ctx, in, tmp, t.Options, verify)
@@ -92,14 +102,87 @@ func (t Images) Convert(ctx context.Context, in, tmp string, verify bool) (Outco
 		return Outcome{Skip: same.Error()}, nil
 	}
 	if err != nil {
-		if ctx.Err() == nil {
-			err = message{img.Message(err), err}
-		}
+		return Outcome{}, pictureError(ctx, err)
+	}
+	return Outcome{Keep: strings.Join(unique(c.Losses), "; "), Warnings: warnings(c)}, nil
+}
+
+func pictureError(ctx context.Context, err error) error {
+	if ctx.Err() == nil {
+		return message{img.Message(err), err}
+	}
+	return err
+}
+
+// warnings are what the report says of a written picture.
+func warnings(c *img.Converted) []string {
+	out := unique(c.Losses)
+	if c.Note != "" {
+		out = unique(append(out, c.Note))
+	}
+	return out
+}
+
+// --- Resize and Compress (Images), 7.3 ---------------------------------------
+
+// Smaller resizes or compresses all supported pictures. Their originals always stay: what is lost can't be
+// brought back (FS-3).
+type Smaller struct{ Options img.Options }
+
+func (Smaller) Picks(name string) bool         { return ImageExts[ext(name)] }
+func (Smaller) SkipName(string) string         { return "" }
+func (Smaller) MayDelete() bool                { return false }
+func (Smaller) Workers() int                   { return img.Workers() }
+func (t Smaller) FinalName(n string) string    { return t.OutputNames(n)[0] }
+func (t Smaller) output(name, e string) string { return img.OutputName(name, t.Options.Tool, e) }
+
+func (t Smaller) Done() string {
+	if t.Options.Tool == img.Resize {
+		return "already resized"
+	}
+	return "already compressed"
+}
+
+// OutputNames has two names when the content decides: whether it is a PNG depends on the format when resizing (RS-4), and on transparency when
+// compressing (IC-2), which a JPEG or an iPhone photo doesn't have.
+func (t Smaller) OutputNames(name string) []string { // FS-1
+	jpg, png := t.output(name, ".jpg"), t.output(name, ".png")
+	switch e := ext(name); {
+	case t.Options.Tool == img.Resize && e == ".png":
+		return []string{png}
+	case t.Options.Tool == img.Resize, e == ".jpg", e == ".jpeg", heicExts[e]:
+		return []string{jpg}
+	}
+	return []string{jpg, png}
+}
+
+var numbered = regexp.MustCompile(` \(\d+\)$`) // IM-11
+
+func (t Smaller) SourceNames(name string) []string { // FS-2
+	base := numbered.ReplaceAllString(strings.TrimSuffix(name, filepath.Ext(name)), "")
+	suffix := t.output("", "")
+	n := len(base) - len(suffix)
+	if n <= 0 || !strings.EqualFold(base[n:], suffix) {
+		return nil
+	}
+	var out []string
+	for e := range ImageExts {
+		out = append(out, base[:n]+e)
+	}
+	return out
+}
+
+func (t Smaller) Convert(ctx context.Context, in, tmp string, verify bool) (Outcome, error) {
+	if err := t.Options.Check(); err != nil {
 		return Outcome{}, err
 	}
-	o := Outcome{Keep: strings.Join(unique(c.Losses), "; "), Warnings: unique(c.Losses)}
-	if c.Note != "" {
-		o.Warnings = unique(append(o.Warnings, c.Note))
+	c, err := img.ConvertFile(ctx, in, tmp, t.Options, verify)
+	if err != nil {
+		return Outcome{}, pictureError(ctx, err)
+	}
+	o := Outcome{Name: t.output(filepath.Base(in), c.Ext), Warnings: warnings(c)}
+	if t.Options.Tool == img.Compress && size(tmp) >= size(in) { // IC-3
+		o.Warnings = append(o.Warnings, "already well optimized")
 	}
 	return o, nil
 }
@@ -141,15 +224,18 @@ func (PDFA) SkipName(string) string    { return "" }
 func (PDFA) Workers() int              { return 1 }
 func (PDFA) FinalName(n string) string { return n } // FP-3
 
-func (PDFA) SourceName(name string) string {
+func (PDFA) Done() string    { return "already converted" }
+func (PDFA) MayDelete() bool { return true }
+
+func (PDFA) SourceNames(name string) []string {
 	if base, ok := strings.CutSuffix(strings.ToLower(name), "-pdfa.pdf"); ok && base != "" {
-		return name[:len(name)-len("-pdfa.pdf")] + ".pdf"
+		return []string{name[:len(name)-len("-pdfa.pdf")] + ".pdf"}
 	}
-	return ""
+	return nil
 }
 
-func (PDFA) OutputName(name string) string {
-	return strings.TrimSuffix(name, filepath.Ext(name)) + "-pdfa.pdf"
+func (PDFA) OutputNames(name string) []string {
+	return []string{strings.TrimSuffix(name, filepath.Ext(name)) + "-pdfa.pdf"}
 }
 
 // Convert always runs the checks of CK-1; they are FP-4's verification.
