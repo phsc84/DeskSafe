@@ -646,6 +646,17 @@ func TestRenamePage(t *testing.T) { // 6.4
 	}
 }
 
+// Compress for pictures starts with Light, unless another level was used last (IC-1, AR-9).
+func TestPictureLevel(t *testing.T) {
+	for last, want := range map[string]string{"": "light", "strong": "strong"} {
+		w := start(t, func(e *Env) { e.Options = map[string]map[string]string{"imgcompress": {"level": last}} })
+		w.a.open("imgcompress")
+		if f, _ := w.screen().FieldOf("level"); f.Value != want {
+			t.Errorf("%q used last: %q, want %q", last, f.Value, want)
+		}
+	}
+}
+
 // The examples of regular expressions do what they say (RN-4).
 func TestExpressions(t *testing.T) {
 	for what, names := range map[string][2]string{
