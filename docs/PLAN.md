@@ -32,12 +32,12 @@
 | RF-55 | The checks and the quality measurement come from the shared module [safekit](https://github.com/phsc84/safekit). New in CI: the race detector on Windows, a fixed version of govulncheck, all fuzz targets without a list | Developer | done 2026-12-25 |
 | RF-56 | The window toolkit (`gui/win32`, `gui/widget`) comes from safekit too, instead of a copy; then a complete measurement again | Developer | done 2026-12-25: level 3 again |
 | RF-57 | Tests of the pages wait for the end of the work instead of taking the next event: `TestPictures` failed on a busy PC when a timer of an earlier job came first | Developer | done 2026-12-26 |
-| — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; sections 8 (audio) and 9 (Proton Pass) passed |
+| — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
 Next free IDs: SF-112, RF-58.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (SF-92 to SF-94)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
