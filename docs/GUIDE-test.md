@@ -54,11 +54,11 @@ A ticked box has passed. *Open* says what is left.
 | Audio | Edit tags, Clean up tags, ReplayGain | passed 2026-12-26 | — |
 | Passwords | Proton Pass viewer | passed 2026-12-26 | — |
 | Images | Convert, Resize, Compress | passed 2026-12-27 | — |
-| Files | Rename | passed 2026-12-27 | — |
+| Files | Rename | passed 2026-12-27, also with SF-108 to SF-115 | — |
 | PDF | Merge, Edit pages, Compress, Archive (PDF/A) | not reported yet | sections 3 to 6 for PDFs, 7a |
 | The window | all | not reported yet | section 7 |
 
-What the test found is in [PLAN.md](PLAN.md), from SF-92 on. Changed after an area had passed, so worth a short look: the last two boxes of section 7 (SF-108, SF-111).
+What the test found is in [PLAN.md](PLAN.md), from SF-92 on. Changed after an area had passed, so worth a short look: the line below the page (section 7, SF-111).
 
 ## Good to know
 
@@ -167,10 +167,10 @@ With Archive (PDF/A):
 - [ ] Delete the folder `%LOCALAPPDATA%\DeskSafe\Chrome` (left over from the versions in Chrome): DeskSafe works as before.
 
 - [ ] The line below the page is always there, also empty: nothing jumps when a job starts or ends (SF-111).
-- [ ] Rename: the small *?* at *Use regular expressions* shows examples in a small panel when the mouse rests on it, and a click shows them on the page, in several columns when the window is wide (SF-108, SF-112, SF-113).
+- [x] Rename: the small *?* at *Use regular expressions* shows examples in a small panel when the mouse rests on it, and a click shows them on the page, in several columns when the window is wide (SF-108, SF-112, SF-113).
 
-- [ ] Make a column of a list wider, then open every other tool: nothing crashes, and each list keeps its own widths (SF-114).
-- [ ] Rename: a click on a column header sorts the list, another one reverses it; *Enumerate items* numbers in the order by name (SF-115).
+- [x] Make a column of a list wider, then open every other tool: nothing crashes, and each list keeps its own widths (SF-114).
+- [x] Rename: a click on a column header sorts the list, another one reverses it; *Enumerate items* numbers in the order by name (SF-115).
 
 ## 7a. PDFs: pages, several files, next step
 
