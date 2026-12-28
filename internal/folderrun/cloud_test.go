@@ -1,96 +1,87 @@
 package folderrun
 
 import (
-	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 )
 
-// cloud replaces the cloud service: a folder is known to it after some questions, or never (0).
-func cloud(t *testing.T, questions int, wait time.Duration) {
+func cloud(t *testing.T) {
 	t.Helper()
-	var mu sync.Mutex
-	asked := map[string]int{}
-	a, b, c, d := inCloud, synced, cloudWait, cloudPoll
-	t.Cleanup(func() { inCloud, synced, cloudWait, cloudPoll = a, b, c, d })
-	inCloud, cloudWait, cloudPoll = func(string) bool { return true }, wait, time.Millisecond
-	synced = func(dir string) bool {
-		mu.Lock()
-		defer mu.Unlock()
-		if f, err := os.ReadDir(dir); err != nil || (asked[dir] < questions && hasFile(f)) {
-			t.Error("a file was moved too early, or there is no folder", dir, err)
-		}
-		asked[dir]++
-		return questions > 0 && asked[dir] > questions
-	}
+	a, b, c := inCloud, remove, flush
+	t.Cleanup(func() { inCloud, remove, flush = a, b, c })
+	inCloud = func(string) bool { return true }
 }
 
-func hasFile(entries []os.DirEntry) bool {
-	for _, e := range entries {
-		if !e.IsDir() {
-			return true
-		}
-	}
-	return false
-}
-
-func dirs(t *testing.T, base string) (out []string) {
-	t.Helper()
-	filepath.WalkDir(base, func(p string, d os.DirEntry, err error) error {
-		if err == nil && d.IsDir() && p != base {
-			rel, _ := filepath.Rel(base, p)
-			out = append(out, filepath.ToSlash(rel))
-		}
-		return nil
-	})
-	return out
-}
-
-// Originals wait until the cloud service knows their new folder (SF-122); folders that nothing went to are gone.
+// In a cloud folder, an original is copied and then deleted, as iCloud undoes a rename (SF-125): the moved file is
+// another one, with the same content and time.
 func TestMoveCloud(t *testing.T) {
-	cloud(t, 3, time.Minute)
-	base := tree(t, map[string]string{"in/a.pdf": "", "in/x/y/b.pdf": "", "in/z/form.pdf": "FORM"})
+	cloud(t)
+	base := tree(t, map[string]string{"in/a.pdf": "", "in/x/y/b.pdf": "", "in/z/form.pdf": "FORM", "in-originals/a.pdf": "from an earlier run"})
+	was, err := os.Stat(filepath.Join(base, "in", "x", "y", "b.pdf"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	o := RunOptions{Options: Options{Root: filepath.Join(base, "in"), Subfolders: true}, MoveOriginals: true}
-	_, p, err := Run(t.Context(), o, fakePDFA(false), Originals{}, nil)
-	if err != nil || p.Moved != 2 || p.Kept != 1 {
+	if _, p, err := Run(t.Context(), o, fakePDFA(false), Originals{}, nil); err != nil || p.Moved != 2 || p.Kept != 1 {
 		t.Errorf("%+v %v", p, err)
 	}
-	eq(t, "files", list(t, base), []string{"in-originals/a.pdf", "in-originals/x/y/b.pdf", "in/a.pdf", "in/x/y/b.pdf", "in/z/form-pdfa.pdf", "in/z/form.pdf"})
-	eq(t, "folders", dirs(t, base), []string{"in", "in/x", "in/x/y", "in/z", "in-originals", "in-originals/x", "in-originals/x/y"})
-}
-
-// A service that is paused or offline: the originals stay, the summary says why, and only one of them waits.
-func TestMoveCloudLate(t *testing.T) {
-	cloud(t, 0, 300*time.Millisecond)
-	files := map[string]string{}
-	for _, n := range strings.Split("abcdefghijklmnopqrst", "") {
-		files["in/"+n+"/f.pdf"] = ""
-	}
-	base := tree(t, files)
-	start := time.Now()
-	rows, p, err := Run(t.Context(), RunOptions{Options: Options{Root: filepath.Join(base, "in"), Subfolders: true}, MoveOriginals: true}, fakePDFA(false), Originals{}, nil)
-	if err != nil || p.Moved != 0 || p.Kept != 20 || !strings.Contains(rows[0].Reason, "cloud service") {
-		t.Errorf("%+v %+v %v", rows, p, err)
-	}
-	if took := time.Since(start); took > 20*300*time.Millisecond {
-		t.Error("each original waited", took)
-	}
-	if _, err := os.Lstat(filepath.Join(base, "in-originals")); err == nil {
-		t.Error("an empty folder for originals is left")
+	eq(t, "files", list(t, base), []string{"in-originals/a (1).pdf", "in-originals/a.pdf", "in-originals/x/y/b.pdf", "in/a.pdf", "in/x/y/b.pdf", "in/z/form-pdfa.pdf", "in/z/form.pdf"})
+	eq(t, "earlier", content(t, filepath.Join(base, "in-originals", "a.pdf")), "from an earlier run")
+	eq(t, "content", content(t, filepath.Join(base, "in-originals", "x", "y", "b.pdf")), "in/x/y/b.pdf")
+	is, err := os.Stat(filepath.Join(base, "in-originals", "x", "y", "b.pdf"))
+	if err != nil || os.SameFile(was, is) || !is.ModTime().Equal(old) {
+		t.Error("renamed, or another time", is, err)
 	}
 }
 
-func TestMoveCloudCancel(t *testing.T) {
-	cloud(t, 0, time.Minute)
-	d := originalsDirs{root: filepath.Join(t.TempDir(), "in-originals")}
-	d.prepare([]string{"a.pdf"})
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, keep := d.ready(ctx, "a.pdf"); keep != "cancelled before it was moved" {
-		t.Error(keep)
+// Whatever goes wrong, the original stays and no copy is left.
+func TestMoveCloudFails(t *testing.T) {
+	in := filepath.Join("in-originals", "a.pdf")
+	for name, spoil := range map[string]func(){
+		"not deleted": func() { remove = func(string) error { return errors.New("no") } },
+		"not flushed": func() {
+			real := flush
+			flush = func(p string) error {
+				if strings.HasSuffix(p, in) {
+					return errors.New("no")
+				}
+				return real(p)
+			}
+		},
+		"changed copy": func() {
+			real := flush
+			flush = func(p string) error {
+				if strings.HasSuffix(p, in) {
+					return os.WriteFile(p, []byte("in/b.pdf"), 0o600)
+				}
+				return real(p)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cloud(t)
+			spoil()
+			base := tree(t, map[string]string{"in/a.pdf": ""})
+			rows, p, err := Run(t.Context(), RunOptions{Options: Options{Root: filepath.Join(base, "in")}, MoveOriginals: true}, fakePDFA(false), Originals{}, nil)
+			if err != nil || p.Kept != 1 || !strings.HasPrefix(rows[0].Reason, "couldn't be moved: ") {
+				t.Errorf("%+v %+v %v", rows, p, err)
+			}
+			eq(t, "files", list(t, base), []string{"in/a-pdfa.pdf", "in/a.pdf"})
+			eq(t, "original", content(t, filepath.Join(base, "in", "a.pdf")), "in/a.pdf")
+		})
 	}
+}
+
+// An error after the original is gone, as a network can report one, leaves the copy.
+func TestMoveCloudGone(t *testing.T) {
+	cloud(t)
+	remove = func(p string) error { os.Remove(p); return errors.New("connection lost") }
+	base := tree(t, map[string]string{"in/a.pdf": ""})
+	if _, _, err := Run(t.Context(), RunOptions{Options: Options{Root: filepath.Join(base, "in")}, MoveOriginals: true}, fakePDFA(false), Originals{}, nil); err != nil {
+		t.Error(err)
+	}
+	eq(t, "files", list(t, base), []string{"in-originals/a.pdf", "in/a-pdfa.pdf"})
 }
