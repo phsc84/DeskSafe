@@ -89,7 +89,7 @@ func TestCanMove(t *testing.T) { // FM-2
 		roots = map[string]string{`D:\`: "", `\\NAS\Photos`: "", `\\NAS\Photos\`: "", `D:\Photos\`: `D:\Photos-originals`, `\\NAS\Photos\2024`: `\\NAS\Photos\2024-originals`}
 	}
 	for root, want := range roots {
-		if got := OriginalsDir(root); got != want {
+		if got := (Options{Root: root}).OriginalsDir(); got != want {
 			t.Errorf("%s: %q, want %q", root, got, want)
 		}
 		if err := CanMove(Options{Root: root}); (err == nil) != (want != "") {
@@ -104,6 +104,53 @@ func TestCanMove(t *testing.T) { // FM-2
 		}
 		if _, _, err := Run(t.Context(), RunOptions{Options: o, MoveOriginals: true}, fakePDFA(false), Originals{}, nil); !ok && err == nil {
 			t.Errorf("output %q: was run", out)
+		}
+	}
+}
+
+// Originals go straight into a chosen folder, which neither contains the source or the outputs nor is in the source.
+func TestMoveTo(t *testing.T) { // FM-1, FM-2
+	base := tree(t, map[string]string{"up/in/sub/a.pdf": "", "up/in/own/x": "", "away/x": "", "out/x": ""})
+	o := RunOptions{Options: Options{Root: filepath.Join(base, "up", "in"), Subfolders: true}, MoveOriginals: true}
+	for _, to := range []string{"up/in", "up/in/own", "up", "gone"} {
+		o.MoveTo = filepath.Join(base, to)
+		if err := CanMove(o.Options); (err == nil) != (to == "gone") {
+			t.Error(to, err)
+		}
+		if _, _, err := Run(t.Context(), o, fakePDFA(false), Originals{}, nil); err == nil {
+			t.Error(to, "was run")
+		}
+	}
+	o.MoveTo, o.OutDir = filepath.Join(base, "out"), filepath.Join(base, "out", "new")
+	if err := CanMove(o.Options); err == nil {
+		t.Error("the outputs are among the originals")
+	}
+	o.MoveTo, o.OutDir = filepath.Join(base, "away"), ""
+	if _, p, err := Run(t.Context(), o, fakePDFA(false), Originals{}, nil); err != nil || p.Moved != 1 {
+		t.Errorf("%+v %v", p, err)
+	}
+	eq(t, "files", list(t, base), []string{"away/sub/a.pdf", "away/x", "out/x", "up/in/own/x", "up/in/sub/a.pdf"})
+	eq(t, "original", content(t, filepath.Join(base, "away", "sub", "a.pdf")), "up/in/sub/a.pdf")
+}
+
+func TestMustCopy(t *testing.T) { // FM-1
+	cloud(t)
+	inCloud = func(dir string) bool { return strings.Contains(dir, "cloud") }
+	in := t.TempDir()
+	tests := map[Options]bool{{Root: in}: false, {Root: in, MoveTo: in + "2"}: false, {Root: in, MoveTo: in + "cloud"}: true, {Root: in + "cloud", MoveTo: in}: true}
+	if runtime.GOOS == "windows" {
+		tests[Options{Root: `C:\a`, MoveTo: `c:\b`}] = false
+		tests[Options{Root: `C:\a`, MoveTo: `D:\b`}] = true
+		tests[Options{Root: `\\NAS\one\a`, MoveTo: `\\nas\One\b`}] = false
+		tests[Options{Root: `\\NAS\one\a`, MoveTo: `\\NAS\two\b`}] = true
+		tests[Options{Root: `C:\`, MoveTo: `D:\b`}] = true
+		if CanMove(Options{Root: `C:\`, MoveTo: `D:\b`}) != nil {
+			t.Error("a whole drive to another one")
+		}
+	}
+	for o, want := range tests {
+		if mustCopy(o) != want {
+			t.Errorf("%+v: %v", o, !want)
 		}
 	}
 }

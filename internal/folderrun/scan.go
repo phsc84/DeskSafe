@@ -30,6 +30,7 @@ type Options struct {
 	Subfolders   bool   // FR-2
 	OutDir       string // FR-6; "": next to each original
 	SkipExisting bool   // FR-7
+	MoveTo       string // folder for moved originals (FM-1); "": beside Root
 }
 
 // beside reports whether outputs go next to their originals, which is also

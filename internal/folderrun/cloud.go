@@ -18,7 +18,7 @@ var (
 	remove  = os.Remove
 )
 
-// moveByCopy moves an original in a cloud folder: iCloud undoes some renames into another folder, seconds later and
+// moveByCopy moves an original to another drive or in a cloud folder: iCloud undoes some renames into another folder, seconds later and
 // without a word (SF-122, SF-125), but it leaves a new file and a deleted one alone. The original, open as held so
 // that nobody changes it, goes only after its copy is on the drive and has been read again. On error it is where it
 // was, and there is no copy.

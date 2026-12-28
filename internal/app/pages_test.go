@@ -635,9 +635,47 @@ func TestMoveOriginals(t *testing.T) { // SPEC-folders 4.1
 	}
 	w.click("close")
 	w.until("the scan", scanned)
-	if f, _ := w.screen().FieldOf("originals"); f.Value != stay { // FR-8
-		t.Error("still moves", f.Value)
+	keeps := func() {
+		t.Helper()
+		if f, _ := w.screen().FieldOf("originals"); f.Value != move { // FR-8
+			t.Error("doesn't move any more", f.Value)
+		}
 	}
+	keeps()
+	w.a.open("merge")
+	w.a.open("compress")
+	keeps()
+
+	// Another folder can be chosen at any time, which means moving; a cancel changes nothing.
+	w.pdf("in/second.pdf", "photo.pdf")
+	m.rescan()
+	w.until("the scan", scanned)
+	other := filepath.Join(w.dir, "other")
+	if err := os.Mkdir(other, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	w.set("originals", stay)
+	w.dlg.paths = nil
+	w.click("choose-originals")
+	w.settle()
+	if m.originals != stay || m.moveTo != "" {
+		t.Error("a cancel chose something", m.originals, m.moveTo)
+	}
+	w.dlg.paths = []string{other}
+	w.click("choose-originals")
+	w.settle()
+	keeps()
+	w.label("to", other)
+	w.click("run")
+	w.settle()
+	if got := lines(m.totals()); !strings.Contains(got, "Originals: 1 moved to "+other+" · 0 kept") || !there(filepath.Join(other, "second.pdf")) {
+		t.Error(got)
+	}
+	w.click("close")
+	w.until("the scan", scanned)
+	keeps()
+	w.label("to", other)
+	m.moveTo = ""
 	m.root = filepath.VolumeName(w.dir) + string(filepath.Separator) // FM-2; not scanned
 	w.set("originals", move)
 	if w.enabled("run") || !strings.HasPrefix(w.labelText("info"), "The originals of a whole drive") {
