@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"image"
 	"slices"
@@ -308,17 +309,19 @@ func (p *batchPage) show(s *view.Screen) {
 
 // output is the choice of where the new files go (OUT-1).
 func output(inFolder bool, dir, text, button string, set func(bool), choose func()) view.Block {
-	value, shown := "beside", dir
+	value := "beside"
 	if inFolder {
 		value = "folder"
-	}
-	if dir == "" {
-		shown = "No folder chosen"
 	}
 	return view.Row{ID: "output", Items: []view.Item{view.Label{Text: "Output"},
 		view.Field{ID: "out", Kind: view.Radio, Value: value, Set: func(v string) { set(v == "folder") },
 			Options: []view.Option{{Value: "beside", Text: "Ne&xt to each original"}, {Value: "folder", Text: text}}},
-		view.Label{ID: "dir", Text: view.Escape(shown), Tip: dir, Quiet: true, Fill: true}, view.Button{ID: "choose-dir", Text: button, Do: choose}}}
+		folderLabel("dir", dir), view.Button{ID: "choose-dir", Text: button, Do: choose}}}
+}
+
+// folderLabel shows a folder after a text with a colon.
+func folderLabel(id, dir string) view.Label {
+	return view.Label{ID: id, Text: view.Escape(cmp.Or(dir, "No folder chosen")), Tip: dir, Quiet: true, Fill: true}
 }
 
 func (p *batchPage) chooseDir() {

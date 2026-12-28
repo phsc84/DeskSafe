@@ -35,7 +35,7 @@
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-128, RF-58.
+Next free IDs: SF-129, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
 
@@ -169,7 +169,8 @@ Next free IDs: SF-128, RF-58.
 | SF-124 | Low | Asked for by the user 2026-12-28: *Low* meant quality 55 for PDFs and 60 for pictures. | 60 for both (SPEC-gui CP-2). | Done |
 | SF-125 | Serious | Found by the user 2026-12-28 after SF-122: in iCloud Drive, 5 of 7 originals came back again. Each time iCloud undoes a move, it keeps an entry of it, and undoes the next move of that file to the same place, too. Nothing was lost. | In a cloud folder, an original is copied, the copy is checked, and the original is deleted; nothing waits for the service any more (FM-1). | Done |
 | SF-126 | Low | Found by the user 2026-12-28: after a folder run, and each time the page opened, *Originals* was back at *Leave where they are*. | Moving stays selected, with its folder, until DeskSafe is closed. Only *Delete* has to be chosen for each run (FR-8). | Done |
-| SF-127 | Low | Found by the user 2026-12-28: the folder for moved originals couldn't be chosen. | *Choose where…* is always in the row *Originals*. To another drive or share, originals are moved by the checked copy (FM-1, FM-2). | Done |
+| SF-127 | Low | Found by the user 2026-12-28: the folder for moved originals couldn't be chosen. | *Choose…* is always in the row *Originals*. To another drive or share, originals are moved by the checked copy (FM-1, FM-2). | Done |
+| SF-128 | Low | Asked for by the user 2026-12-28: the three buttons for folders in a folder run had three names, and only one folder had a colon before it. | All are called *Choose…*, and a text with a colon stands before each folder; *Move to a separate folder* is now *Move to this folder:* (FR-1, FR-8). | Done |
 
 ## Refactoring: round 4, level 3
 

@@ -54,7 +54,7 @@ a second run continues a cancelled one), and ends with a summary and a CSV
 report.
 
 **Originals** stay where they are unless you choose otherwise for a run. *Move to
-a separate folder* puts each one into `<folder>-originals`, next to the chosen
+this folder* puts each one into `<folder>-originals`, next to the chosen
 folder, or into any folder you choose, after its new file was checked: delete that folder once you are happy
 with the result. *Delete* (Archive and Convert only) is off unless you tick it for a run. An original is deleted only
 after its own output was written and checked, and stays whenever the
