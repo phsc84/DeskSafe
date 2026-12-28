@@ -156,7 +156,7 @@ With Archive (PDF/A):
 
 - [ ] The originals are in `<folder>-originals`, with the same subfolders; the new files are where they should be, and videos stayed.
 - [ ] The same on the NAS.
-- [ ] The same in iCloud Drive (SF-122): after a minute, the originals are still in `<folder>-originals`. The run takes some seconds longer there. Wait a minute after copying the test folder.
+- [ ] The same in iCloud Drive (SF-125): after a minute, the originals are still in `<folder>-originals`.
 - [ ] A second run doesn't make the new files smaller again.
 
 ## 7. The window
