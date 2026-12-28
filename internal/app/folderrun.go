@@ -20,16 +20,16 @@ func (m *folderMode) run(permanently bool) {
 	o, t, err := m.request()
 	if err != nil {
 		m.step = choosing
-		m.c.fail("The folder couldn't be "+m.words.done+".", err)
+		m.c.fail("The folder couldn't be "+m.work.done+".", err)
 		return
 	}
 	a := m.c.a
-	del := m.del
+	originals := m.originals
 	var rows []folderrun.Row
 	var total core.Progress
-	started := m.c.start(job{text: "Looking for files…", inPlace: del,
+	started := m.c.start(job{text: "Looking for files…", inPlace: originals != stay,
 		run: func(ctx context.Context, report func(core.Progress)) (err error) {
-			rows, total, err = a.core.RunFolder(ctx, folderrun.RunOptions{Options: o, DeleteOriginals: del, DeletePermanently: permanently}, t, report)
+			rows, total, err = a.core.RunFolder(ctx, folderrun.RunOptions{Options: o, DeleteOriginals: originals == away, DeletePermanently: permanently, MoveOriginals: originals == move}, t, report)
 			return err
 		},
 		progress: func(p core.Progress) string {
@@ -37,14 +37,14 @@ func (m *folderMode) run(permanently bool) {
 		},
 		reported: func(p core.Progress) { m.progress = p },
 		done: func(err error, took time.Duration) {
-			m.step, m.err, m.took, m.rows, m.progress, m.del = finished, err, took, rows, total, false
+			m.step, m.err, m.took, m.rows, m.progress, m.originals = finished, err, took, rows, total, stay
 			m.problems = problemsOf(rows)
 		}})
 	if !started {
 		return
 	}
 	m.cancelScan()
-	m.step, m.deleting, m.progress, m.began = converting, del, core.Progress{}, time.Now()
+	m.step, m.did, m.progress, m.began = converting, originals, core.Progress{}, time.Now()
 	m.tick(a.job)
 }
 
@@ -68,18 +68,18 @@ func percent(p core.Progress) string {
 }
 
 // progressLines are the counters and times of a run (FR-15).
-func progressLines(p core.Progress, done string, elapsed time.Duration, deleting bool) (counters, times string) {
+func progressLines(p core.Progress, done string, elapsed time.Duration, originals string) (counters, times string) {
 	counters = join(" · ", strings.ToUpper(done[:1])+done[1:]+" "+count(p.Converted), "Skipped "+count(p.Skipped), "Failed "+count(p.Failed),
-		when(deleting, "Originals deleted "+count(p.Recycled+p.DeletedPermanently)))
+		when(originals == away, "Originals deleted "+count(p.Recycled+p.DeletedPermanently)), when(originals == move, "Originals moved "+count(p.Moved)))
 	times = join(" · ", when(p.Converted > 0, size(p.Before)+" → "+size(p.After)), clock(elapsed)+" elapsed",
 		when(p.EtaMs > 0, "about "+clock(time.Duration(p.EtaMs)*time.Millisecond)+" left"))
 	return counters, times
 }
 
 func (m *folderMode) showProgress(s *view.Screen) {
-	counters, times := progressLines(m.progress, m.words.done, time.Since(m.began), m.deleting)
+	counters, times := progressLines(m.progress, m.work.done, time.Since(m.began), m.did)
 	s.Key += "-run"
-	s.Title, s.Drop = m.words.running, nil
+	s.Title, s.Drop = m.work.running, nil
 	s.Caption = percent(m.progress) // FR-16
 	s.Blocks = []view.Block{view.Row{ID: "root", Items: []view.Item{view.Label{ID: "path", Text: view.Escape(m.root), Tip: m.root, Quiet: true, Fill: true}}},
 		view.Text{ID: "current", Text: m.progress.Current}, view.Text{ID: "counters", Text: counters, Style: view.Strong}, view.Text{ID: "times", Text: times, Quiet: true}}
@@ -124,10 +124,13 @@ func (m *folderMode) totals() []string {
 	if m.took >= time.Minute {
 		took = clock(m.took)
 	}
-	out := []string{join(" · ", count(p.Converted)+" "+m.words.done, count(p.Skipped)+" skipped", count(p.Failed)+" failed", took)}
+	out := []string{join(" · ", count(p.Converted)+" "+m.work.done, count(p.Skipped)+" skipped", count(p.Failed)+" failed", took)}
 	if p.Converted > 0 {
 		out = append(out, size(p.Before)+" → "+size(p.After))
-		if m.deleting {
+		switch m.did {
+		case move:
+			out = append(out, "Originals: "+count(p.Moved)+" moved to "+folderrun.OriginalsDir(m.root)+" · "+count(p.Kept)+" kept")
+		case away:
 			out = append(out, "Originals: "+join(" · ", when(p.Recycled > 0 || p.DeletedPermanently == 0, count(p.Recycled)+" moved to the Recycle Bin"),
 				when(p.DeletedPermanently > 0, count(p.DeletedPermanently)+" deleted permanently"), count(p.Kept)+" kept"))
 		}

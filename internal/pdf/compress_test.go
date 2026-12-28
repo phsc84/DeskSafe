@@ -17,13 +17,23 @@ import (
 )
 
 func TestParseLevel(t *testing.T) {
-	for s, want := range map[string]Level{"lossless": Lossless, "medium": Medium, "": Medium, "high": High} {
+	for s, want := range map[string]Level{"lossless": Lossless, "light": Light, "medium": Medium, "strong": Strong} {
 		if l, err := ParseLevel(s); err != nil || l != want {
 			t.Errorf("%q: %v %v", s, l, err)
 		}
 	}
-	if _, err := ParseLevel("extreme"); err == nil {
-		t.Error("an unknown level")
+	for _, s := range []string{"extreme", "", "high"} { // high was the old name of strong
+		if _, err := ParseLevel(s); err == nil {
+			t.Errorf("%q is a level", s)
+		}
+	}
+	last := 101
+	for _, l := range []Level{Light, Medium, Strong} {
+		q, dim := l.params()
+		if q >= last || dim == 0 {
+			t.Errorf("%v: quality %d after %d, %d px", l, q, last, dim)
+		}
+		last = q
 	}
 }
 

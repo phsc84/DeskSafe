@@ -21,34 +21,40 @@ const (
 	// Lossless only: dedupe fonts/images, drop unused objects, recompress
 	// streams, write object streams. Never changes what you see.
 	Lossless Level = iota
+	// Light re-encodes JPEG images at quality 85, capped at 3600 px: an A4 page at 300 dpi.
+	Light
 	// Medium re-encodes JPEG images at quality 75, capped at 2400 px on the
 	// longest side. Good for office documents and scans.
 	Medium
-	// High re-encodes JPEG images at quality 55, capped at 1600 px.
-	High
+	// Strong re-encodes JPEG images at quality 55, capped at 1600 px.
+	Strong
 )
 
 func (l Level) params() (quality, maxDim int) {
 	switch l {
+	case Light:
+		return 85, 3600
 	case Medium:
 		return 75, 2400
-	case High:
+	case Strong:
 		return 55, 1600
 	}
 	return 0, 0
 }
 
-// ParseLevel maps "lossless" | "medium" | "high" to a Level.
+// ParseLevel maps "lossless" | "light" | "medium" | "strong" to a Level.
 func ParseLevel(s string) (Level, error) {
 	switch s {
-	case "lossless", "low", "0":
+	case "lossless":
 		return Lossless, nil
-	case "medium", "1", "":
+	case "light":
+		return Light, nil
+	case "medium":
 		return Medium, nil
-	case "high", "2":
-		return High, nil
+	case "strong":
+		return Strong, nil
 	}
-	return 0, fmt.Errorf("unknown level %q (lossless|medium|high)", s)
+	return 0, fmt.Errorf("unknown level %q (lossless|light|medium|strong)", s)
 }
 
 // maxPixels is the largest picture that is re-encoded (as SPEC-images IM-9).

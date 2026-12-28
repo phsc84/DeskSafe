@@ -277,7 +277,7 @@ func TestUnreadablePDF(t *testing.T) {
 	if _, err := Rearrange(t.Context(), bad, out, []PageEdit{{Page: 1}}); err == nil {
 		t.Error("rearranged")
 	}
-	if _, err := Compress(t.Context(), bad, out, High, nil); err == nil {
+	if _, err := Compress(t.Context(), bad, out, Strong, nil); err == nil {
 		t.Error("compressed")
 	}
 	if _, err := copyPages(t.Context(), bad, out, 1, []PageEdit{{Page: 1}}); err == nil {

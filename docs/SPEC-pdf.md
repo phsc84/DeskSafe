@@ -48,7 +48,7 @@ asks for it (`optimize`).
   turning and extracting. Section "Page editing".
 - `Compress(in, out, level)`:
   1. Read + validate (relaxed mode).
-  2. Medium/High: image XObjects whose filter chain ends in `DCTDecode` (preceding
+  2. Light/Medium/Strong (SPEC-gui CP-2: JPEG quality 85, 75, 55; at most 3600, 2400, 1600 px): image XObjects whose filter chain ends in `DCTDecode` (preceding
      lossless filters allowed), 8 bpc, Gray or RGB, no `/Decode`, no `/ImageMask`,
      no color-key `/Mask`, no `ColorTransform` other than 1, no JPEG with the markers of both JFIF and
      RGB, SF-30 (the colours are stored

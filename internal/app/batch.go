@@ -12,6 +12,7 @@ import (
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/gui/view"
 	"github.com/phsc84/desksafe/internal/img"
+	"github.com/phsc84/desksafe/internal/pdfa"
 )
 
 // entry is a file on a page that makes one output per file: a PDF or a picture.
@@ -19,6 +20,8 @@ type entry struct {
 	pdf    *core.PDF
 	pic    *core.Picture
 	result *img.FileResult // of the last run (IU-3)
+	// analysis is what the conversion to PDF/A changes; only on that page.
+	analysis *pdfa.Analysis
 }
 
 func (e *entry) file() *core.File {
@@ -28,7 +31,7 @@ func (e *entry) file() *core.File {
 	return &e.pic.File
 }
 
-// batchPage lists files and makes one output of each (SPEC-images section 5): Compress for PDFs, and the
+// batchPage lists files and makes one output of each (SPEC-images section 5): Compress and Archive for PDFs, and the
 // pages for pictures. What differs is in these functions.
 type batchPage struct {
 	common
@@ -45,7 +48,8 @@ type batchPage struct {
 	ready   func() bool // the options are valid
 	run     func(files []*entry, dir string)
 	single  func() bool // the output is chosen in a Save dialog instead (CP-3)
-	folder  *folderMode // nil if the page has none
+	folder  *folderMode
+	look    func(ctx context.Context, files []*entry) // reads more of new files, beside the window; nil for none
 }
 
 func (p *batchPage) init() {
@@ -53,13 +57,11 @@ func (p *batchPage) init() {
 }
 
 func (p *batchPage) opened(shown bool) {
-	if p.folder != nil {
-		p.folder.opened(shown)
-	}
+	p.folder.opened(shown)
 }
 
 func (p *batchPage) take(files []found) {
-	if p.folder != nil && p.folder.take(files) {
+	if p.folder.take(files) {
 		return
 	}
 	p.add(pathsOf(slices.DeleteFunc(files, func(f found) bool { return f.dir })))
@@ -86,7 +88,17 @@ func (p *batchPage) add(paths []string) {
 			for _, f := range files {
 				l = append(l, &entry{pdf: f})
 			}
-			done(l)
+			if p.look == nil {
+				done(l)
+				return
+			}
+			foot := p.running("Reading the file structure…")
+			p.a.beside(func() error { p.look(p.a.ctx, l); return nil }, func(error) {
+				if p.foot == foot {
+					p.clear()
+				}
+				done(l)
+			})
 		})
 		return
 	}
@@ -146,9 +158,7 @@ func (p *batchPage) moved(moves core.Moves) {
 			e.file().Path = to
 		}
 	}
-	if p.folder != nil {
-		p.folder.moved(moves)
-	}
+	p.folder.moved(moves)
 }
 
 // usable are the files a run takes.
@@ -179,7 +189,7 @@ func (e *entry) tip() string {
 }
 
 func (p *batchPage) table() view.Table {
-	t := view.Table{Name: "Files to compress", Count: len(p.files), Empty: "Drop " + p.noun + " here, or click Add " + p.noun + "…"}
+	t := view.Table{Name: "PDFs", Count: len(p.files), Empty: "Drop " + p.noun + " here, or click Add " + p.noun + "…"}
 	if p.noun == "PDFs" {
 		t.Columns = []view.Column{{Title: "#", Width: 44, Right: true}, {Title: "File", Width: 190, Grow: 2}, {Title: "Pages", Width: 60, Right: true},
 			{Title: "Size", Width: 76, Right: true}, {Title: "Result", Width: 130, Grow: 1}, {Title: "Folder", Width: 90, Grow: 1}}
@@ -187,6 +197,20 @@ func (p *batchPage) table() view.Table {
 			e := p.files[i]
 			return view.Rec{Tip: e.tip(), Cells: []view.Cell{{Text: count(i + 1)}, {Text: e.pdf.Name()}, {Text: when(len(e.pdf.Pages) > 0, count(len(e.pdf.Pages)))},
 				{Text: size(e.pdf.Size)}, e.outcome(), {Text: e.pdf.Folder(), Quiet: true, Path: true}}}
+		}
+		if p.look != nil { // PU-1
+			t.Columns = []view.Column{{Title: "#", Width: 44, Right: true}, {Title: "File", Width: 150, Grow: 2}, {Title: "Pages", Width: 60, Right: true},
+				{Title: "Size", Width: 76, Right: true}, {Title: "Changes", Width: 66, Right: true}, {Title: "Result", Width: 106, Grow: 1}, {Title: "Folder", Width: 80, Grow: 1}}
+			plain := t.Row
+			t.Row = func(i int) view.Rec {
+				r, e := plain(i), p.files[i]
+				changes := view.Cell{}
+				if e.analysis != nil && e.pdf.Error == "" && len(e.analysis.Warnings) > 0 {
+					changes = view.Cell{Text: count(len(e.analysis.Warnings)), Tone: view.Warning}
+				}
+				r.Cells = slices.Insert(r.Cells, 4, changes)
+				return r
+			}
 		}
 		return t
 	}
@@ -199,6 +223,14 @@ func (p *batchPage) table() view.Table {
 			{Text: size(e.pic.Size)}, e.outcome(), {Text: e.pic.Folder(), Quiet: true, Path: true}}}
 	}
 	return t
+}
+
+func pdfsOf(files []*entry) []*core.PDF {
+	out := make([]*core.PDF, len(files))
+	for i, e := range files {
+		out[i] = e.pdf
+	}
+	return out
 }
 
 func pixels(f *core.Picture) string {
@@ -240,11 +272,11 @@ func (p *batchPage) load(i int, large bool) func(context.Context) (image.Image, 
 }
 
 func (p *batchPage) show(s *view.Screen) {
-	if p.folder != nil && p.folder.step != 0 {
+	if p.folder.step != choosing {
 		p.folder.show(s)
 		return
 	}
-	folder := p.folder != nil && p.folder.on
+	folder := p.folder.on
 	if !folder && p.showLarge(s, len(p.files), p.tile, p.load) {
 		return
 	}
@@ -261,6 +293,9 @@ func (p *batchPage) show(s *view.Screen) {
 		Disabled: len(usable) == 0 || !p.ready() || !p.single() && p.inFolder && p.dir == ""}
 	s.Blocks = append(append(s.Blocks, p.bar()...), view.Beside{Main: []view.Block{p.block(p.table(), p.tile, p.load, nil)},
 		Side: []view.Block{view.Buttons{Rows: [][]view.Button{{add}, {}, {remove}, {clear}}}}})
+	if p.look != nil {
+		s.Blocks = append(s.Blocks, p.details()...)
+	}
 	if p.noun != "PDFs" || len(usable) > 1 { // CP-3
 		s.Blocks = append(s.Blocks, output(p.inFolder, p.dir, "In this &folder:", "C&hoose…", func(in bool) { p.inFolder = in }, p.chooseDir))
 	}
@@ -298,7 +333,7 @@ func (p *batchPage) info(usable []*entry) string {
 	var l losses
 	for _, e := range usable {
 		total += e.file().Size
-		if e.pdf != nil {
+		if e.pdf != nil && e.analysis == nil { // the analysis says it
 			l.add(e.pdf)
 		}
 	}

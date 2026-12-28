@@ -136,10 +136,8 @@ func TestAccessKeys(t *testing.T) {
 		if _, ok := w.screen().FieldOf("source"); ok {
 			w.set("source", "folder")
 			check()
-			if _, ok := w.screen().FieldOf("delete"); ok {
-				w.set("delete", view.On)
-				check()
-			}
+			w.set("originals", move)
+			check()
 			w.set("source", "files")
 		}
 	}
@@ -330,10 +328,10 @@ func TestLargeView(t *testing.T) { // VU-6
 }
 
 func TestCompress(t *testing.T) { // CP-1 to CP-6
-	w := start(t, func(e *Env) { e.Options = map[string]map[string]string{"compress": {"level": "high"}} })
+	w := start(t, func(e *Env) { e.Options = map[string]map[string]string{"compress": {"level": "strong"}} })
 	photo, five := w.pdf("photo.pdf", "photo.pdf"), w.pdf("five.pdf", "five-pages.pdf")
 	w.a.open("compress")
-	if f, _ := w.screen().FieldOf("level"); f.Value != "high" { // AR-9
+	if f, _ := w.screen().FieldOf("level"); f.Value != "strong" { // AR-9
 		t.Error(f.Value)
 	}
 	w.set("level", "medium")
@@ -520,7 +518,7 @@ func TestFolderRun(t *testing.T) { // SPEC-folders
 	w.set("subs", view.On) // a newer scan replaces the older one
 	w.until("the scan", scanned)
 
-	w.set("delete", view.On)
+	w.set("originals", away)
 	w.click("run")
 	if s := w.screen(); s.Title != "Delete originals after the conversion?" || s.Focus != "back" { // FR-12
 		t.Error(s.Title, s.Focus)
@@ -547,7 +545,7 @@ func TestFolderRun(t *testing.T) { // SPEC-folders
 	w.click("close")
 	w.foot(view.OK, "Done with problems: 2 converted · 0 skipped · 1 failed")
 	w.until("the scan", scanned)
-	if f, _ := w.screen().FieldOf("delete"); f.Value != "" { // FR-8
+	if f, _ := w.screen().FieldOf("originals"); f.Value != stay { // FR-8
 		t.Error("Delete originals stays on after a run")
 	}
 	if !there(filepath.Join(in, "a.jpg")) || there(filepath.Join(in, "a.png")) {
@@ -556,7 +554,7 @@ func TestFolderRun(t *testing.T) { // SPEC-folders
 
 	// Without a Recycle Bin (FR-12a).
 	m := w.a.pages["convert"].(*batchPage).folder
-	w.set("delete", view.On)
+	w.set("originals", away)
 	m.scan.NoRecycleBin = []folderrun.Drive{{Drive: `\\NAS\x`, Files: 1}}
 	w.click("run")
 	w.click("go")
@@ -583,8 +581,8 @@ func TestFolderOfSmaller(t *testing.T) { // SPEC-folders 7.3
 		w.drop(in)
 		scanned := func() bool { return w.a.pages[c.id].(*batchPage).folder.scan != nil }
 		w.until("the scan", scanned)
-		if _, ok := w.screen().FieldOf("delete"); ok { // FS-3
-			t.Error("offers to delete originals")
+		if f, _ := w.screen().FieldOf("originals"); len(f.Options) != 2 || f.Value != stay { // FS-3
+			t.Error("offers to delete originals", f)
 		}
 		if _, ok := w.screen().FieldOf("filter"); ok {
 			t.Error("offers HEIC only")
@@ -609,6 +607,94 @@ func TestFolderOfSmaller(t *testing.T) { // SPEC-folders 7.3
 		if got := w.labelText("info"); !strings.Contains(got, "already "+c.done) {
 			t.Error(got)
 		}
+	}
+}
+
+func TestMoveOriginals(t *testing.T) { // SPEC-folders 4.1
+	w := start(t)
+	in := filepath.Join(w.dir, "in")
+	w.pdf("in/sub/photo.pdf", "photo.pdf")
+	w.a.open("compress")
+	w.drop(in)
+	m := w.a.pages["compress"].(*batchPage).folder
+	scanned := func() bool { return m.scan != nil }
+	w.until("the scan", scanned)
+	w.set("originals", move)
+	w.label("to", in+"-originals")
+	if b, _ := w.screen().ButtonOf("run"); b.Text != "Co&mpress and move originals" {
+		t.Error(b.Text)
+	}
+	w.set("level", "light")
+	w.click("run") // without a question
+	w.settle()
+	if s := w.screen(); s.Title != "Done" || !there(filepath.Join(in+"-originals", "sub", "photo.pdf")) || !there(filepath.Join(in, "sub", "photo-compressed.pdf")) {
+		t.Error(s.Title, m.rows)
+	}
+	if got := lines(m.totals()); !strings.Contains(got, "Originals: 1 moved to "+in+"-originals · 0 kept") {
+		t.Error(got)
+	}
+	w.click("close")
+	w.until("the scan", scanned)
+	if f, _ := w.screen().FieldOf("originals"); f.Value != stay { // FR-8
+		t.Error("still moves", f.Value)
+	}
+	m.root = filepath.VolumeName(w.dir) + string(filepath.Separator) // FM-2; not scanned
+	w.set("originals", move)
+	if w.enabled("run") || !strings.HasPrefix(w.labelText("info"), "The originals of a whole drive") {
+		t.Error(w.labelText("info"))
+	}
+}
+
+func TestArchiveList(t *testing.T) { // PU-1 to PU-3a
+	w := start(t)
+	w.a.core.PDFA = fakePDFA{}
+	a, b := w.pdf("a.pdf", "five-pages.pdf"), w.pdf("b.pdf", "photo.pdf")
+	w.a.open("pdfa")
+	w.drop(a, b)
+	w.rows(1, "a.pdf", "b.pdf")
+	w.label("about", "Select a file to see what the conversion changes in it.")
+	w.pick(1)
+	w.label("about", "b.pdf · PDF 1.4 · not PDF/A")
+	w.label("notes", "The file has attachments.")
+	if got := w.column(4); got[0] != "1" {
+		t.Error(got)
+	}
+	w.click("run")
+	w.settle()
+	w.foot(view.OK, "2 converted · ")
+	if !there(filepath.Join(w.dir, "a-pdfa.pdf")) || !there(filepath.Join(w.dir, "b-pdfa.pdf")) {
+		t.Error("outputs are missing")
+	}
+	w.click("remove") // a chosen file can be taken back
+	w.rows(1, "a.pdf")
+	w.click("clear")
+	if w.rows(1); w.enabled("run") {
+		t.Error("can convert nothing")
+	}
+	w.label("about", "")
+}
+
+func TestClosePDF(t *testing.T) { // PG-1a
+	w := start(t)
+	w.a.open("pages")
+	if w.enabled("close") {
+		t.Error("nothing can be closed")
+	}
+	w.choosing("open", w.pdf("five.pdf", "five-pages.pdf"))
+	w.click("reverse")
+	w.click("close") // the question is cancelled
+	if len(w.asked) != 1 || w.a.pages["pages"].(*editPages).file == nil {
+		t.Error("changes are gone without a question", w.asked)
+	}
+	w.answer = func(view.Question) int { return 0 }
+	w.click("close")
+	p := w.a.pages["pages"].(*editPages)
+	if p.file != nil || len(p.list) != 0 || p.unsaved() != "" || w.enabled("run") || w.enabled("undo") || w.enabled("reset") || w.enabled("close") {
+		t.Error("the page isn't empty")
+	}
+	w.choosing("open", w.pdf("two.pdf", "photo.pdf"))
+	if p.file == nil || p.file.Name() != "two.pdf" {
+		t.Error("can't open another one")
 	}
 }
 

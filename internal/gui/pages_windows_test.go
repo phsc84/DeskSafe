@@ -339,8 +339,28 @@ func TestPDFPagesFit(t *testing.T) {
 	p.click("run")
 	p.wait("the result", func(s view.Screen) bool { return !s.Busy && s.Foot != nil && s.Foot.Tone == view.OK })
 	p.fits("compress-done")
+}
+
+func TestArchivePagesFit(t *testing.T) {
+	p := newPages(t)
+	signed, bad := p.put(filepath.Join(long, "Signed.pdf"), p.read("pdf/testdata/signed.pdf")), p.put("damaged.pdf", []byte("no"))
+	p.open("compress")
+	p.drop(filepath.Join(p.dir, long))
+	p.wait("the folder", func(s view.Screen) bool { f, _ := s.FieldOf("source"); return f.Value == "folder" })
+	p.wait("the scan", func(s view.Screen) bool { b, ok := s.ButtonOf("run"); return ok && !b.Disabled && !s.Busy })
+	p.set("originals", "move")
+	p.fits("compress-folder")
+
 	p.open("pdfa")
+	p.drop(signed, bad)
+	p.wait("the files", listed(2))
+	p.pick(0)
 	p.fits("pdfa")
+	p.pick(1)
+	p.fitsAt("pdfa-bad", fewSizes)
+	p.pick()
+	p.set("source", "folder")
+	p.fits("pdfa-folder")
 }
 
 func TestPicturePagesFit(t *testing.T) {
@@ -365,11 +385,11 @@ func TestPicturePagesFit(t *testing.T) {
 	p.set("filter", "all")
 	p.wait("the scan", scanned)
 	p.fits("convert-folder")
-	p.set("delete", view.On)
+	p.set("originals", "delete")
 	p.click("run")
 	p.fits("convert-confirm")
 	p.click("back")
-	p.set("delete", "")
+	p.set("originals", "stay")
 	p.click("run")
 	p.wait("the end", func(s view.Screen) bool { _, ok := s.ButtonOf("report"); return ok })
 	p.fits("convert-summary")

@@ -7,6 +7,7 @@ import (
 	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/fsutil"
 	"github.com/phsc84/desksafe/internal/img"
+	"github.com/phsc84/desksafe/internal/pdf"
 )
 
 // ArchiveTool is Archive (PDF/A) for a folder run (docs/SPEC-folders.md); also converts files that are
@@ -27,6 +28,14 @@ func ConvertTool(o img.Options, all bool) (folderrun.Tool, error) {
 // SmallerTool is Resize or Compress for a folder run (FS-1). Its options only matter when it runs, so a
 // folder can be counted while they are being typed.
 func SmallerTool(o img.Options) folderrun.Tool { return folderrun.Smaller{Options: o} }
+
+// CompressTool is Compress for PDFs in a folder run.
+func (c *Core) CompressTool(level pdf.Level) folderrun.Tool {
+	return folderrun.SmallerPDF{Opener: c.pdf.Open, Compressor: func(ctx context.Context, in, out string) error {
+		_, err := c.pdf.Compress(ctx, in, out, level, nil)
+		return err
+	}}
+}
 
 // ScanFolder counts the files of a folder (FR-4); report gets their number meanwhile. The error is
 // folderrun.ErrTooMany for more than a run may have (FR-5).

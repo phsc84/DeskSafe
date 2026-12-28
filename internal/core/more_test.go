@@ -242,7 +242,7 @@ func TestCompressPictures(t *testing.T) {
 	f := c.OpenPDF(t.Context(), put(t, filepath.Join(dir, "photo.pdf"), b))
 	var last Progress
 	out := filepath.Join(dir, "small.pdf")
-	r, err := c.Compress(t.Context(), f, out, pdf.High, func(p Progress) { last = p })
+	r, err := c.Compress(t.Context(), f, out, pdf.Strong, func(p Progress) { last = p })
 	if err != nil || r.Rewritten == 0 || r.After >= r.Before || last.Done == 0 || last.Done != last.Total {
 		t.Fatalf("%+v %v, progress %+v", r, err, last)
 	}
@@ -255,6 +255,36 @@ func TestCompressPictures(t *testing.T) {
 	cancel()
 	if all, err = c.CompressAll(ctx, []*PDF{small}, dir, pdf.Lossless, quiet); !errors.Is(err, context.Canceled) || all.Rows[0].Done || all.Failed != 0 {
 		t.Errorf("cancelled: %+v %v", all, err)
+	}
+}
+
+func TestArchiveAll(t *testing.T) { // PU-3a
+	c, dir := newCore(t)
+	c.PDFA = fakePDFA{}
+	var l []*PDF
+	for _, n := range []string{"a/x.pdf", "b/x.pdf", "gone.pdf"} {
+		l = append(l, &PDF{File: File{Path: put(t, filepath.Join(dir, n), []byte("x"))}})
+	}
+	os.Remove(l[2].Path)
+	out := filepath.Join(dir, "out")
+	os.Mkdir(out, 0o700)
+	b, err := c.ArchiveAll(t.Context(), l, out, quiet)
+	if err != nil || b.Processed != 2 || b.Failed != 1 || !exists(filepath.Join(out, "x-pdfa.pdf")) || !exists(filepath.Join(out, "x-pdfa (1).pdf")) || !exists(l[0].Path) {
+		t.Errorf("%+v %v", b, err)
+	}
+}
+
+func TestCompressFolder(t *testing.T) { // FS-5, with the real thing
+	c, dir := newCore(t)
+	b, err := os.ReadFile("../pdf/testdata/photo.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, filepath.Join(dir, "in", "sub", "photo.pdf"), b)
+	o := folderrun.RunOptions{Options: folderrun.Options{Root: filepath.Join(dir, "in"), Subfolders: true}, MoveOriginals: true}
+	rows, p, err := c.RunFolder(t.Context(), o, c.CompressTool(pdf.Light), quiet)
+	if err != nil || p.Moved != 1 || !exists(filepath.Join(dir, "in", "sub", "photo-compressed.pdf")) || !exists(filepath.Join(dir, "in-originals", "sub", "photo.pdf")) {
+		t.Errorf("%+v %+v %v", rows, p, err)
 	}
 }
 

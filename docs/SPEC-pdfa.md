@@ -88,7 +88,7 @@ Runs with pdfcpu when a file is opened, before anything is converted.
 - **PA-8** Cancel: the job runs with a context; **Cancel** ends it, and Ghostscript stops at its next file access, within about 40 ms (TP-8). The job ends as failed with "Cancelled."; nothing is written.
 - **PA-9** Timeout: a conversion that runs longer than 10 minutes is stopped as in PA-8, and the error says "stopped after 10 minutes". *(spike)*
 - **PA-10** A non-zero exit code or a trap inside the WASM module ends as a failed job with "conversion failed (Ghostscript error)" plus Ghostscript's last error line, never as a crash of the exe. A result that can't be stored (disk full) isn't blamed on Ghostscript.
-- **PA-11** Originals are never modified (as in SPEC-pdf); only folder mode may delete them (SPEC-folders FR-9), and the output then takes their name (FP-3). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
+- **PA-11** Originals are never modified (as in SPEC-pdf); only folder mode may move or delete them (SPEC-folders section 4), and the output then takes their name (FP-3). Output through `fsutil.WriteAtomic`; overwriting only after confirmation in the Save dialog.
 - **PA-12** Ghostscript gets a prepared copy (`pdf.Plain`) in the work folder when the PDF has layers, form fields, masks or fonts (PA-14) that need it, so that it shows what other programs show. (a) Layers (SF-73): Ghostscript keeps, hidden or not, only a part of the content that names a layer directly. A drawing (form XObject) or picture on a layer is put into a drawing that has it as such a part (pictures: SF-83; without a list of layers they only lose the name of the layer, as everything is shown then); a condition (`OCMD`) is replaced by the layer it names, or by one of our own with the state it has when the document is opened; the state for the screen (`AS`, event `View`) is used; a condition with an empty list hides nothing (SF-89). If that fails, there is no conversion. (b) Form fields (SF-74): the text of a field without an appearance is written in WinAnsi, which is how Ghostscript reads it. (c) Fields and stamps (SF-78): a form field that is on the screen but not marked for printing gets the mark, as Ghostscript leaves out all others; an annotation with a picture for each state that doesn't say which one it shows (`AS`) gets the state that is its value, or `Off`. (d) Masks (SF-85): the colour around a mask of brightness (`BC`) that is in grey or in print colours is written in RGB, and its picture blended in RGB; Ghostscript converts only the picture. Pages keep their direction (`AutoRotatePages` is off, SF-77).
 - **PA-13** Pictures (SF-88): a JPEG whose colours need no conversion stays as it is. Ghostscript stores every other picture anew, and by itself as a JPEG of modest quality. A document with at least one picture that isn't a JPEG and has more than one bit per pixel therefore gets all of them without loss (`FlateEncode`); JPEG 2000 counts as such a picture, as it can be without loss. A document that only has JPEGs would become many times as large that way: those that are converted become JPEGs of the quality for printing houses (`QFactor` 0.15, full colour resolution). A document that can't be analysed gets its pictures without loss. Price: 135 sample files take 49 MB instead of 25 MB (originals 41 MB). *Limit:* pictures within the content of a page (inline) don't count, as they are small.
 - **PA-14** Letters (SF-90): Ghostscript makes a composite font of each embedded TrueType font and writes a table of its letters (`ToUnicode`) only if the font had one. Word and macOS often write only the encoding, which says the same; without a table, nobody could search or copy the text any more. The prepared copy (PA-12) therefore gives each TrueType font a table for all codes: what its own table says, else what its encoding says, by the names of the glyphs (Adobe Glyph List, SPEC-thirdparty TP-15). Ghostscript also drops or cuts the text of a glyph that stands for several letters (more than one for simple fonts, more than two for others). Such text is replaced by a letter for private use that the document doesn't have, and put back into the result (`pdf.Restore`), which adds the changed tables at the end of the file as an update (ISO 32000-1, 7.5.6) and leaves the rest as Ghostscript wrote it. *Limits:* a font without a table and an encoding stays as it is, and so do the ornaments of ZapfDingbats.
@@ -98,30 +98,30 @@ Runs with pdfcpu when a file is opened, before anything is converted.
 ```
  Home › PDF
  Archive (PDF/A)
- Convert a PDF to PDF/A-2b for long-term storage. The original stays as it is.
+ Convert PDFs to PDF/A-2b for long-term storage. The originals stay as they are.
  A newer PDF version alone doesn't make files more durable. …   ‹Hide›
- ┌ card ─────────────────────────────────────────────────┐  [ Open PDF… ]
- │ Invoice_2019.pdf · 12 pages · 3.4 MB                   │
- │ …\Documents\Taxes\Invoice_2019.pdf                     │
- │ PDF 1.4 · not PDF/A                                    │
- └───────────────────────────────────────────────────────┘
- • 2 fonts are not embedded; similar fonts are substituted, so text may look different.
- • Form fields keep their current content but may no longer be editable.
-
- Colours become RGB; scripts, attachments … are removed.     [ Cancel ] [[ Convert… ]]
+ Source (•) Files ( ) Folder
+ ┌ # ┬ File ─────────────┬ Pages ┬ Size ──┬ Changes ┬ Result ┬ … ┐  [ Add PDFs… ]
+ │ 1 │ Invoice_2019.pdf  │    12 │ 3.4 MB │       2 │        │   │  [ Remove    ]
+ └───┴───────────────────┴───────┴────────┴─────────┴────────┴───┘  [ Clear     ]
+ PDF 1.4 · not PDF/A
+ (!) 2 fonts are not embedded; similar fonts are substituted, so text may look different.
+     Form fields keep their current content but may no longer be editable.
+ 1 file · 3.4 MB                                             [ Cancel ] [[ Convert… ]]
  ███████████░░░░░░  Converting…
  (ok) 3.4 MB → 3.9 MB · 12 pages · 6.1 s · PDF/A-2b · basic checks passed
                                                        ‹Show in Explorer›
 ```
 
-- **PU-1** Open PDF… (or a drop) loads one file and shows the file line as CP-1, plus the line from AN-1. Without a file: "No file open."
-- **PU-2** Warnings (AN-3) are shown in a list below the file card. A blocking finding (AN-2) is shown instead, in the error colour, and disables **Convert…**.
-- **PU-3** Convert… opens the Save dialog with `<name>-pdfa.pdf` next to the original.
+- **PU-1** The same list as Compress (SPEC-gui CP-1, SF-119): **Add PDFs…** (or a drop), **Remove**, **Clear**, thumbnails, output choice, result column. The column *Changes* counts the warnings (AN-3) of each file.
+- **PU-2** Below the list, the line from AN-1 and the warnings (AN-3) of the selected file, or of the only one. A blocking finding (AN-2) is shown instead, in the error colour; such a file is skipped.
+- **PU-3** With one file, Convert… opens the Save dialog with `<name>-pdfa.pdf` next to the original.
+- **PU-3a** With several, each output is `<name>-pdfa.pdf`, or the first free `… (n)`, next to its original or in the chosen folder, one after the other. The result column shows the size after, a failed check (CK-2) or the error. After a cancel, finished files stay.
 - **PU-4** While it runs, the result line shows a progress bar with "Converting…" (Ghostscript reports no reliable progress) and **Cancel** (PA-8). The rest of the page is disabled (UI-6).
 - **PU-5** Result line: `before → after · pages · duration · PDF/A-2b` and the outcome from CK-2. On failure: the error (PA-10, PA-9); after Cancel: "Cancelled. Nothing was written."
 - **PU-6** A short note under the description, dismissible with **Hide** for the rest of the session: "A newer PDF version alone doesn't make files more durable. PDF/A does, by embedding everything needed to display the file."
-- **PU-7** Shortcuts as UI-3: `Ctrl+O` open, `Ctrl+S` convert, `Esc` cancel a run.
-- **PU-8** A source switch **Files / Folder** above the card; Folder mode as SPEC-folders sections 2 to 6.
+- **PU-7** Shortcuts as UI-3: `Ctrl+O` add, `Ctrl+S` convert, `Del` remove, `Esc` cancel a run.
+- **PU-8** A source switch **Files / Folder** above the list; Folder mode as SPEC-folders sections 2 to 6.
 
 ## 8. Size and performance
 

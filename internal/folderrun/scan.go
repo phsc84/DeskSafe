@@ -167,7 +167,7 @@ func skip(o Options, t Tool, rel string) string {
 	if o.SkipExisting && anyIn(o.outDir(rel), t.OutputNames(name)) { // FR-7
 		return t.Done()
 	}
-	if anyIn(filepath.Join(o.Root, filepath.Dir(rel)), t.SourceNames(name)) {
+	if src := t.SourceName(name); src != "" && anyIn(filepath.Join(o.Root, filepath.Dir(rel)), []string{src}) {
 		return "made by an earlier run"
 	}
 	return ""

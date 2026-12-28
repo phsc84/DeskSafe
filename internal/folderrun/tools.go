@@ -3,11 +3,13 @@ package folderrun
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
 
 	"github.com/phsc84/desksafe/internal/img"
+	"github.com/phsc84/desksafe/internal/pdf"
 	"github.com/phsc84/desksafe/internal/pdfa"
 )
 
@@ -20,9 +22,9 @@ type Tool interface {
 	// OutputNames are the names the output can have, before IM-11. The first
 	// one is used unless the content decides otherwise (Outcome.Name).
 	OutputNames(name string) []string
-	// SourceNames are the names of the files that an output with this name
-	// can have been made from; none when the name doesn't tell.
-	SourceNames(name string) []string
+	// SourceName is the name of the file that an output with this name was
+	// made from, or "" when the name doesn't tell.
+	SourceName(name string) string
 	// Done says that a file has its output already, e.g. "already converted".
 	Done() string
 	// MayDelete reports whether originals can be deleted at all (FR-8).
@@ -90,10 +92,10 @@ func (t Images) FinalName(name string) string { // FC-3
 	return img.OutputName(name, img.Convert, e)
 }
 
-func (Images) SourceNames(string) []string { return nil }
-func (Images) Done() string                { return "already converted" }
-func (Images) MayDelete() bool             { return true }
-func (Images) Workers() int                { return img.Workers() }
+func (Images) SourceName(string) string { return "" }
+func (Images) Done() string             { return "already converted" }
+func (Images) MayDelete() bool          { return true }
+func (Images) Workers() int             { return img.Workers() }
 
 func (t Images) Convert(ctx context.Context, in, tmp string, verify bool) (Outcome, error) {
 	c, err := img.ConvertFile(ctx, in, tmp, t.Options, verify)
@@ -130,11 +132,18 @@ func warnings(c *img.Converted) []string {
 type Smaller struct{ Options img.Options }
 
 func (Smaller) Picks(name string) bool         { return ImageExts[ext(name)] }
-func (Smaller) SkipName(string) string         { return "" }
+func (Smaller) SourceName(string) string       { return "" }
 func (Smaller) MayDelete() bool                { return false }
 func (Smaller) Workers() int                   { return img.Workers() }
 func (t Smaller) FinalName(n string) string    { return t.OutputNames(n)[0] }
 func (t Smaller) output(name, e string) string { return img.OutputName(name, t.Options.Tool, e) }
+
+func (t Smaller) SkipName(name string) string {
+	if hasSuffix(name, t.output("", "")) {
+		return t.Done()
+	}
+	return ""
+}
 
 func (t Smaller) Done() string {
 	if t.Options.Tool == img.Resize {
@@ -158,18 +167,12 @@ func (t Smaller) OutputNames(name string) []string { // FS-1
 
 var numbered = regexp.MustCompile(` \(\d+\)$`) // IM-11
 
-func (t Smaller) SourceNames(name string) []string { // FS-2
+// hasSuffix reports whether a file is called like an output, "<name><suffix>.ext" or "<name><suffix> (n).ext".
+// Its original can be gone or moved away, so the name alone counts: nothing loses quality twice (FS-2).
+func hasSuffix(name, suffix string) bool {
 	base := numbered.ReplaceAllString(strings.TrimSuffix(name, filepath.Ext(name)), "")
-	suffix := t.output("", "")
 	n := len(base) - len(suffix)
-	if n <= 0 || !strings.EqualFold(base[n:], suffix) {
-		return nil
-	}
-	var out []string
-	for e := range ImageExts {
-		out = append(out, base[:n]+e)
-	}
-	return out
+	return n > 0 && strings.EqualFold(base[n:], suffix)
 }
 
 func (t Smaller) Convert(ctx context.Context, in, tmp string, verify bool) (Outcome, error) {
@@ -180,9 +183,71 @@ func (t Smaller) Convert(ctx context.Context, in, tmp string, verify bool) (Outc
 	if err != nil {
 		return Outcome{}, pictureError(ctx, err)
 	}
-	o := Outcome{Name: t.output(filepath.Base(in), c.Ext), Warnings: warnings(c)}
+	o := Outcome{Name: t.output(filepath.Base(in), c.Ext), Keep: strings.Join(unique(c.Losses), "; "), Warnings: warnings(c)}
 	if t.Options.Tool == img.Compress && size(tmp) >= size(in) { // IC-3
-		o.Warnings = append(o.Warnings, "already well optimized")
+		o.Warnings = append(o.Warnings, wellOptimized)
+	}
+	return o, nil
+}
+
+const wellOptimized = "already well optimized"
+
+// --- Compress (PDF), 7.4 -----------------------------------------------------
+
+// SmallerPDF compresses PDFs, one at a time, as the pictures of one use all CPUs. Like Smaller, it never
+// deletes originals.
+type SmallerPDF struct {
+	Opener     func(ctx context.Context, in string) (pdf.Info, error)
+	Compressor func(ctx context.Context, in, out string) error
+}
+
+func (SmallerPDF) Picks(name string) bool      { return ext(name) == ".pdf" }
+func (SmallerPDF) SourceName(string) string    { return "" }
+func (SmallerPDF) Done() string                { return "already compressed" }
+func (SmallerPDF) MayDelete() bool             { return false }
+func (SmallerPDF) Workers() int                { return 1 }
+func (t SmallerPDF) FinalName(n string) string { return t.OutputNames(n)[0] }
+
+func (t SmallerPDF) SkipName(name string) string {
+	if hasSuffix(name, "-compressed") {
+		return t.Done()
+	}
+	return ""
+}
+
+func (SmallerPDF) OutputNames(name string) []string {
+	return []string{strings.TrimSuffix(name, filepath.Ext(name)) + "-compressed.pdf"}
+}
+
+func (t SmallerPDF) Convert(ctx context.Context, in, tmp string, verify bool) (Outcome, error) {
+	info, err := t.Opener(ctx, in)
+	if err == nil {
+		err = t.Compressor(ctx, in, tmp)
+	}
+	if err != nil {
+		return Outcome{}, err
+	}
+	if verify {
+		made, err := t.Opener(ctx, tmp)
+		if err != nil {
+			return Outcome{}, fmt.Errorf("the written PDF failed its check: %w", err)
+		}
+		if len(made.Pages) != len(info.Pages) {
+			return Outcome{}, fmt.Errorf("the written PDF failed its check: %d pages instead of %d", len(made.Pages), len(info.Pages))
+		}
+	}
+	var o Outcome
+	for _, l := range []struct { // FS-5
+		lost bool
+		what string
+	}{{info.Damaged, "a damaged part can't be read and is missing"}, {info.Signed, "the digital signature is lost"}, {info.Archive, "the mark as PDF/A is lost"}} {
+		if l.lost {
+			o.Warnings = append(o.Warnings, l.what)
+		}
+	}
+	o.Keep = strings.Join(o.Warnings, "; ")
+	if size(tmp) >= size(in) { // CP-4
+		o.Warnings = append(o.Warnings, wellOptimized)
 	}
 	return o, nil
 }
@@ -227,11 +292,11 @@ func (PDFA) FinalName(n string) string { return n } // FP-3
 func (PDFA) Done() string    { return "already converted" }
 func (PDFA) MayDelete() bool { return true }
 
-func (PDFA) SourceNames(name string) []string {
+func (PDFA) SourceName(name string) string {
 	if base, ok := strings.CutSuffix(strings.ToLower(name), "-pdfa.pdf"); ok && base != "" {
-		return []string{name[:len(name)-len("-pdfa.pdf")] + ".pdf"}
+		return name[:len(name)-len("-pdfa.pdf")] + ".pdf"
 	}
-	return nil
+	return ""
 }
 
 func (PDFA) OutputNames(name string) []string {

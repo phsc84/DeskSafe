@@ -13,17 +13,18 @@ Same rules as SPEC-gui section 0: requirement IDs (`FR-1`, `FP-1`, `FC-1`, …) 
 
 **Goal:** work through a whole folder tree in one run — an iPhone photo archive from HEIC to JPEG, or a document archive to PDF/A — optionally removing the originals afterwards, with a clear view of progress and a summary of what happened to every file.
 
-**In scope:** a **folder mode** for four tools:
+**In scope:** a **folder mode** for all tools that make one new file of each:
 
 | Tool | Page | Files picked up |
 |---|---|---|
 | Archive (PDF/A) | page Archive | `*.pdf` |
 | Convert (Images) | page Convert | HEIC/HEIF by default, optionally all supported pictures (FC-1) |
-| Resize, Compress (Images) | pages Resize and Compress | all supported pictures (FS-1); originals always stay (FS-3) |
+| Resize, Compress (Images) | pages Resize and Compress | all supported pictures (FS-1); originals are never deleted (FS-3) |
+| Compress (PDF) | page Compress | `*.pdf` (FS-5); originals are never deleted (FS-3) |
 
-Shared by all: choosing a folder, scanning it (with subfolders), output options, **Delete originals** (Archive and Convert only), a **progress** view and a **summary** with a report.
+Shared by all: choosing a folder, scanning it (with subfolders), output options, what becomes of the **originals** (section 4), a **progress** view and a **summary** with a report.
 
-**Not offered (yet):** folder mode for PDF Compress; *Delete originals* for Resize and Compress (FS-3); watching a folder; scheduled runs; resuming an interrupted run as such (a new run skips finished files, FR-7).
+**Not offered (yet):** *Delete originals* for Resize and Compress (FS-3); watching a folder; scheduled runs; resuming an interrupted run as such (a new run skips finished files, FR-7).
 
 ## 2. Choosing and scanning
 
@@ -40,9 +41,11 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 - **FR-7** **Skip files that are already converted**, on by default: a file is skipped when its expected output name (FP-3, FC-3, without IM-11 suffix) already exists. This makes a second run after a cancel continue where the first stopped, and skips iPhone exports that already have a JPEG next to the HEIC. A file named like an output (`<name>-pdfa.pdf`) whose source `<name>.pdf` is next to it is skipped as "made by an earlier run", also when the option is off. Off: IM-11 applies (` (1)`, ` (2)`, …).
 - **FR-7a** Each output gets the original's creation and modification time, so sorting by date in Explorer stays the same after a conversion (and after the original is deleted).
 
-## 4. Deleting originals
+## 4. Originals
 
-- **FR-8** Checkbox **Delete originals after successful conversion**, for Archive and Convert only (FS-3), off by default and not remembered (it is off every time the page opens and after each run).
+- **FR-8** Choice **Originals**: **Leave where they are** (default) / **Move to a separate folder** (FM-1) / **Delete** (Archive and Convert only, FS-3). It isn't remembered: it is back at the default every time the page opens and after each run.
+- **FM-1** *Move* puts each original into a folder next to the chosen one, `<folder>-originals`, below the same subfolders, so that all of them can be deleted in one go once the result is fine, or copied back. The page shows its path. An original is moved under the conditions 1 to 4 of FR-9, right after its own output has been verified; otherwise it stays, and the summary names the reason. It is a rename on the same drive: nothing is copied, no existing file is replaced (IM-11), and if it fails, the original is where it was ("couldn't be moved: …"). There is no question before the run, as nothing is lost; the start button reads **… and move originals**. As with *Delete*, a PDF/A takes the name of its original (FP-3). Other files and empty folders stay (FR-13).
+- **FM-2** The originals of a whole drive or network share can't be moved, as there is no place next to it, and the output folder can't be the folder for the originals or be in it, as that one is meant to be deleted. The page says so, and the start button is disabled.
 - **FR-9** An original is deleted only when all of these hold:
   1. the output was written completely and renamed into place (IM-11, `fsutil`), and both its content and its new name are on the drive (flushed), so that a power cut can't take either back (SF-1);
   2. the output was opened again and verified (FP-4, FC-4);
@@ -51,9 +54,9 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
   5. it can go to the Recycle Bin, or its drive has none and permanent deletion was confirmed for this run (FR-10, FR-12a).
 
   Otherwise the original stays, and the summary names the reason.
-- **FR-10** Deleting means moving to the **Recycle Bin** (`IFileOperation`, no UI) wherever the drive has one. On drives without a Recycle Bin (network shares such as the NAS, some removable drives), originals are **deleted permanently**, but only after the second confirmation (FR-12a). A file on a drive *with* a Recycle Bin that still can't be recycled (e.g. larger than the bin allows) is never deleted permanently: it stays, "original kept (couldn't be moved to the Recycle Bin)". Windows' own flags don't ensure this: without a dialog, `IFileOperation` deletes permanently where there is no bin, even with `FOFX_RECYCLEONDELETE` (measured 2026-12-14). `internal/recycle` therefore passes a progress sink whose `PreDeleteItem` refuses every deletion that isn't a move to the bin. Drives without a bin are network shares, removable and optical drives (by drive type; links, mapped and substituted drives are resolved first). If the type can't be determined, the drive counts as one with a bin.
+- **FR-10** *Delete*  means moving to the **Recycle Bin** (`IFileOperation`, no UI) wherever the drive has one. On drives without a Recycle Bin (network shares such as the NAS, some removable drives), originals are **deleted permanently**, but only after the second confirmation (FR-12a). A file on a drive *with* a Recycle Bin that still can't be recycled (e.g. larger than the bin allows) is never deleted permanently: it stays, "original kept (couldn't be moved to the Recycle Bin)". Windows' own flags don't ensure this: without a dialog, `IFileOperation` deletes permanently where there is no bin, even with `FOFX_RECYCLEONDELETE` (measured 2026-12-14). `internal/recycle` therefore passes a progress sink whose `PreDeleteItem` refuses every deletion that isn't a move to the bin. Drives without a bin are network shares, removable and optical drives (by drive type; links, mapped and substituted drives are resolved first). If the type can't be determined, the drive counts as one with a bin.
 - **FR-11** Each original is deleted right after its own output has been verified, not at the end of the run. A cancel, crash or power loss therefore never leaves a deleted original without a verified output.
-- **FR-12** With the option on, the start button reads **Convert and delete originals…** and first shows a confirmation: "N originals will be moved to the Recycle Bin, each after its conversion has been checked." plus the tool notes (FP-5, FC-5), and **Continue** / **Back**. Leaving the page is the same as **Back**.
+- **FR-12** With *Delete*, the start button reads **Convert and delete originals…** and first shows a confirmation: "N originals will be moved to the Recycle Bin, each after its conversion has been checked." plus the tool notes (FP-5, FC-5), and **Continue** / **Back**. Leaving the page is the same as **Back**.
 - **FR-12a** Second confirmation, shown after FR-12 only when the scan found matching files on drives without a Recycle Bin: "k originals are on drives without a Recycle Bin (`\\NAS\Photos`, …). They will be **deleted permanently** and can't be restored." The default button is **Keep these originals**; the other is **Delete permanently**, which takes effect only after its checkbox "I understand that these files can't be restored" is ticked. *Keep these originals* starts the run with those originals kept ("original kept (no Recycle Bin, not confirmed)"); `Esc` means Back. The confirmation applies to this run only.
 - **FR-13** Only originals that this run converted are deleted. Other files (e.g. a Live Photo's `.MOV`, `.AAE` edit files, sidecar files) and folders, including folders that become empty, are never touched.
 
@@ -125,13 +128,17 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 ### 7.3 Resize and Compress (Images)
 
 - **FS-1** All supported pictures (IU-1) are picked up, with the options of the page. Names as OUT-3 (`-resized`, `-compressed`), also in a chosen folder. Whether the output is a JPEG or a PNG can depend on the content (RS-4, IC-2), so FR-7 looks for each name that is possible for the file's extension. The page, the progress and the summary say "resized" and "compressed"; the outcome in the report is `converted` for every tool.
-- **FS-2** An output is never taken for an original: `<name>-resized.<ext>`, also with ` (1)`, is skipped as "made by an earlier run" while a picture `<name>` is next to it.
-- **FS-3** Originals always stay: *Delete originals* isn't offered, and a run that asks for it is refused. Both tools lower the quality for good, and no check can tell whether the better picture will be missed. To get rid of the originals, choose an output folder and delete the old folder afterwards.
+- **FS-2** An output never loses quality twice: a file called `<name>-resized.<ext>` (Resize) or `<name>-compressed.<ext>` (Compress), also with ` (1)`, is skipped as "already resized" or "already compressed", whether or not finished files are skipped (FR-7). Its original may have been moved or deleted meanwhile, so the name alone counts. In *Files* mode, such a file can be processed again.
+- **FS-3** Originals are never deleted: *Delete* isn't offered, and a run that asks for it is refused. These tools lower the quality for good, and no check can tell whether the better picture will be missed. They can be moved (FM-1). An original stays for the reasons of FC-5, except that a picture with transparency that stays one loses nothing.
 - **FS-4** Known limits of FR-7: other options (e.g. another percentage) don't make an existing output outdated; and of two pictures that differ only in the extension (`IMG_1.HEIC`, `IMG_1.jpg`), the second is skipped in a later run once one of them has its output. In the first run, both are processed. A JPEG that is named `.png` is resized again by each run, as its output is a `.jpg`. Without the option, every file is processed.
+
+### 7.4 Compress (PDF)
+
+- **FS-5** As 7.3, for `*.pdf`, one file at a time (CP-5), with the quality of the page. Name `<name>-compressed.pdf`. Before an original is moved, the output is opened again and must have the same number of pages. The original stays when the new file lacks something: a damaged part, a digital signature or the mark as PDF/A (PG-6a).
 
 ## 8. Security
 
-- **FR-25** Folder runs are the only part of DeskSafe that deletes files. They delete only originals that this run found itself, converted and verified (FR-9); to the Recycle Bin, or permanently only on drives without one and only after the second confirmation of this run (FR-12a); never folders. Tests: a deletion outside the scanned files, a permanent deletion without the confirmation, a deletion for Resize or Compress.
+- **FR-25** Folder runs are the only part of DeskSafe that deletes or moves files. They delete only originals that this run found itself, converted and verified (FR-9); to the Recycle Bin, or permanently only on drives without one and only after the second confirmation of this run (FR-12a); never folders. Tests: a deletion outside the scanned files, a permanent deletion without the confirmation, a deletion for Resize or Compress, a move that replaces a file or goes into the output folder.
 
 ## 10. Decisions
 
@@ -154,6 +161,7 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 | 14 | `-experimental-delete` for the tests, so that the converters and *Delete originals* can be tested in one go (FR-8a). Replaced by decision 17. | 2026-12-14 |
 | 16 | Progress and summary are shown on the page instead of a modal window (decision 5), since every other page stays usable for looking; one list of problems instead of three folding ones with at most 500 rows. | 2026-12-24 |
 | 15 | A run ends as Failed when the folder can't be reached any more or the output drive is full, instead of failing every remaining file. | 2026-12-14 |
+| 19 | Originals can be moved to a folder of their own, in all folder runs: they are often in many subfolders together with other files, where nobody wants to pick them out by hand. On a NAS, *Delete* is for good, moving isn't. Compress for PDFs has folder mode, too. | 2026-12-28 |
 | 18 | Resize and Compress for pictures have folder mode, too, but never delete originals (FS-3). Replaces decision 3. | 2026-12-27 |
 | 17 | *Delete originals* is always offered, off by default (FR-8). FR-8a and `-experimental-delete` are gone (SPEC-gui decision 17). | 2026-12-27 |
 

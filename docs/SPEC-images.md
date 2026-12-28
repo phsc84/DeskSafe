@@ -83,7 +83,7 @@ Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize
 - **IM-7d** Option **Remove location (GPS)**, off by default, on all three pages: empties the GPS IFD in place, in whichever IFD it is listed (SF-39), and removes the location from XMP: `exif:GPS*` and what cameras write in namespaces of their own (`drone-dji:GpsLatitude`, `HomeLatitude`, `geo:lat`, …), and the names of places (`photoshop:City`, `State`, `Country`, `Iptc4xmpCore:Location`, `Iptc4xmpExt:LocationCreated`, …), as Lightroom looks up the address by itself (SF-79). If the EXIF block is damaged so that it isn't certain that the location is gone, the block is left out and the row says "damaged EXIF with the location not kept"; the same holds for XMP that isn't UTF-8 ("XMP that may have the location not kept"). The maker note, the camera's own data that only its maker can read, is emptied, too, except that of iPhones: some cameras write the names of places there. The row then says "the camera's own data that may have the location not kept" (SF-27). A place in the title, the description or the keywords stays, and so does the photographer's address.
 - **IM-8** Transparency: a picture with transparency that has to become a JPEG is flattened onto white. A BMP with 32 bits in which every pixel would be invisible is opaque: the program that wrote it didn't use the fourth value (SF-57).
 - **IM-9** Size guard: pictures over 100 megapixels are refused ("Too large: N MP, limit 100 MP") before they are decoded, as protection against decompression bombs. For HEIC the size comes from the grid or `ispe`. Files over 512 MB aren't read. The module's memory is limited to 64 MB.
-- **IM-10** Originals are never modified (as in SPEC-pdf); only Convert's folder mode may delete them (SPEC-folders FR-9).
+- **IM-10** Originals are never modified (as in SPEC-pdf); only folder mode may move them (SPEC-folders FM-1) or, for Convert, delete them (FR-9).
 - **IM-11** Existing files are never overwritten: when the output name is taken, ` (1)`, ` (2)`, … is added before the extension. The output is written to a temporary file and renamed without replacing (`fsutil.RenameNoReplace`) once its content is on the drive (flushed); if the name was taken meanwhile, the next one is tried. Two inputs that give the same name in one run get different names, in the order they finish.
 - **IM-12** A failed file doesn't stop the batch: it is skipped, and the result line counts it (as in MG-2).
 - **IM-13** Up to `min(NumCPU, 4)` files are processed at the same time; outputs keep the input order in the result list.
@@ -125,7 +125,7 @@ Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize
 ### 5.1 Convert
 
 - **CV-1** Target format: **JPEG** (default) or **PNG**, as radio buttons.
-- **CV-2** For JPEG, Quality: **High (90)** (default) / **Medium (80)** / **Small (70)**; disabled for PNG.
+- **CV-2** For JPEG, Quality: **High (90)** (default) / **Medium (80)** / **Low (70)**; disabled for PNG.
 - **CV-3** Files that are already in the target format are still processed (orientation is applied, IM-7b patches are made). Not in folder mode (SPEC-folders FC-2).
 
 ### 5.2 Resize
@@ -137,7 +137,7 @@ Convert also works on whole folders ([SPEC-folders.md](SPEC-folders.md)); Resize
 
 ### 5.3 Compress
 
-- **IC-1** Levels **Light** (quality 85, recommended, preselected) / **Medium** (75) / **Strong** (60). Light already makes files much smaller and keeps the quality (SF-109).
+- **IC-1** Quality **High** (85, recommended, preselected) / **Medium** (75) / **Low** (60). All tools name the quality of the result, never the strength of the compression (SF-121). The settings call them `light`, `medium` and `strong`. High already makes files much smaller and keeps the quality (SF-109).
 - **IC-2** Output is JPEG. Pictures with transparency stay PNG, written with the best PNG compression; the result column says "PNG kept (transparency)".
 - **IC-3** As in CP-4, an output that isn't smaller is still written, and its row says "already well optimized".
 
