@@ -619,6 +619,7 @@ func TestMoveOriginals(t *testing.T) { // SPEC-folders 4.1
 	m := w.a.pages["compress"].(*batchPage).folder
 	scanned := func() bool { return m.scan != nil }
 	w.until("the scan", scanned)
+	w.label("to", in+"-originals") // before it is chosen, too
 	w.set("originals", move)
 	w.label("to", in+"-originals")
 	if b, _ := w.screen().ButtonOf("run"); b.Text != "Co&mpress and move originals" {

@@ -152,12 +152,12 @@ With Archive (PDF/A):
 
 - [ ] The first three of these with a folder of PDFs.
 
-*Move to a separate folder* (SF-118), with Resize or Compress:
+*Move to this folder* (SF-118), with Resize or Compress:
 
 - [ ] The originals are in `<folder>-originals`, with the same subfolders; the new files are where they should be, and videos stayed.
-- [ ] The same on the NAS.
+- [x] The same on the NAS.
 - [x] The same in iCloud Drive (SF-125): after a minute, the originals are still in `<folder>-originals`.
-- [ ] *Choose where…* in the row *Originals* (SF-127): a folder on another drive gets the originals, and they are gone from their old place.
+- [ ] *Choose…* in the row *Originals* (SF-127): a folder on another drive gets the originals, and they are gone from their old place.
 - [ ] After a run and *Close*, *Originals* and its folder are still as chosen (SF-126); after *Delete*, it is back at *Leave where they are*.
 - [ ] A second run doesn't make the new files smaller again.
 

@@ -300,12 +300,10 @@ func (m *folderMode) check(id, text, tip string, v *bool, scan bool) view.Item {
 // showOptions adds the options of a folder run to the page.
 func (m *folderMode) showOptions(s *view.Screen) {
 	row := func(id string, items ...view.Item) { s.Blocks = append(s.Blocks, view.Row{ID: id, Items: items}) }
-	choose := view.Button{ID: "choose", Text: "Ch&oose folder…", Tip: "Ctrl+O", Do: m.choose}
-	path := m.root
-	if path == "" {
-		path = "No folder chosen"
-	}
-	row("folder", view.Label{Text: "Folder to " + m.work.do}, view.Label{ID: "root", Text: view.Escape(path), Tip: m.root, Strong: m.root != "", Quiet: m.root == "", Fill: true}, choose)
+	choose := view.Button{ID: "choose", Text: "Ch&oose…", Tip: "Ctrl+O", Do: m.choose}
+	root := folderLabel("root", m.root)
+	root.Strong, root.Quiet = m.root != "", m.root == ""
+	row("folder", view.Label{Text: "Folder to " + m.work.do + ":"}, root, choose)
 	if m.work.heic {
 		v := "heic"
 		if m.all {
@@ -320,7 +318,7 @@ func (m *folderMode) showOptions(s *view.Screen) {
 	if m.work.archives {
 		row("also", m.check("also", "Al&so convert files already marked PDF/A", "", &m.also, true))
 	}
-	s.Blocks = append(s.Blocks, output(m.inOut, m.out, "In t&his folder:", "&Choose…", func(in bool) { m.inOut = in; m.rescan() }, m.chooseOut))
+	s.Blocks = append(s.Blocks, output(m.inOut, m.out, "In &this folder:", "&Choose…", func(in bool) { m.inOut = in; m.rescan() }, m.chooseOut))
 	m.showOriginals(s)
 	if m.work.archives {
 		s.Blocks = append(s.Blocks, view.Text{ID: "slow", Text: slowNote, Quiet: true})
@@ -344,19 +342,20 @@ func (m *folderMode) showOptions(s *view.Screen) {
 
 // showOriginals is the choice of what becomes of the originals (FM-1, FR-8).
 func (m *folderMode) showOriginals(s *view.Screen) {
-	options := []view.Option{{Value: stay, Text: "Leave where they are"},
-		{Value: move, Text: "Move to a separate folder", Tip: "Each after its new file has been checked. Once you are happy with the result, delete that folder."}}
+	options := []view.Option{{Value: stay, Text: "Leave where they are"}}
 	if m.work.deletes {
 		options = append(options, view.Option{Value: away, Text: "Delete", Tip: "Each after its new file has been checked."})
 	}
+	options = append(options, view.Option{Value: move, Text: "Move to this folder:", // the last one, so that the folder follows it
+		Tip: "Each after its new file has been checked. Once you are happy with the result, delete that folder."})
 	to := m.moveTo
-	if to == "" && m.originals == move && m.root != "" {
+	if to == "" && m.root != "" {
 		to = m.options().OriginalsDir()
 	}
 	s.Blocks = append(s.Blocks, view.Row{ID: "originals", Items: []view.Item{view.Label{Text: "O&riginals"},
 		view.Field{ID: "originals", Kind: view.Radio, Value: m.originals, Options: options, Set: func(v string) { m.originals = v }},
-		view.Label{ID: "to", Text: view.Escape(to), Tip: to, Quiet: true, Fill: true},
-		view.Button{ID: "choose-originals", Text: "Choose &where…", Tip: "Choose the folder for the originals", Do: m.chooseOriginals}}})
+		folderLabel("to", to),
+		view.Button{ID: "choose-originals", Text: "C&hoose…", Tip: "Choose the folder for the originals", Do: m.chooseOriginals}}})
 }
 
 // cantMove is the reason why the originals can't be moved as chosen (FM-2).
