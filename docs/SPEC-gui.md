@@ -145,7 +145,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 ### 6.3 Compress
 
 - **CP-1** **Add PDFs…** (or a drop) lists PDFs; Remove and Clear as on the image pages (SPEC-images section 5), with the same list, thumbnails, output choice and result column. Unreadable files are listed with the reason and skipped.
-- **CP-2** **Quality of pictures**: Unchanged / High (85) / Medium (75, recommended, preselected) / Low (55) as radio buttons, with one line about the chosen one; the last choice is remembered (AR-9). It is the quality of the result, as on the image pages (SF-121). The settings and the code call them `lossless`, `light`, `medium` and `strong`.
+- **CP-2** **Quality of pictures**: Unchanged / High (85) / Medium (75, recommended, preselected) / Low (60) as radio buttons, with one line about the chosen one; the last choice is remembered (AR-9). It is the quality of the result, as on the image pages (SF-121). The settings and the code call them `lossless`, `light`, `medium` and `strong`.
 - **CP-2a** A source switch **Files / Folder** as on the image pages; folder mode as SPEC-folders 7.4.
 - **CP-3** With one readable file, the output choice is hidden and Compress opens the Save dialog with `<name>-compressed.pdf` next to the original.
 - **CP-4** Its result: `before → after (change %) · k of n images re-encoded · duration`; when the file didn't get smaller, the line adds " · already well optimized" (the file is still written).

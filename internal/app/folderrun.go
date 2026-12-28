@@ -38,7 +38,7 @@ func (m *folderMode) run(permanently bool) {
 		reported: func(p core.Progress) { m.progress = p },
 		done: func(err error, took time.Duration) {
 			m.step, m.err, m.took, m.rows, m.progress, m.originals = finished, err, took, rows, total, stay
-			m.problems = problemsOf(rows)
+			m.results = resultsOf(rows, m.work.done)
 		}})
 	if !started {
 		return
@@ -69,7 +69,7 @@ func percent(p core.Progress) string {
 
 // progressLines are the counters and times of a run (FR-15).
 func progressLines(p core.Progress, done string, elapsed time.Duration, originals string) (counters, times string) {
-	counters = join(" · ", strings.ToUpper(done[:1])+done[1:]+" "+count(p.Converted), "Skipped "+count(p.Skipped), "Failed "+count(p.Failed),
+	counters = join(" · ", capital(done)+" "+count(p.Converted), "Skipped "+count(p.Skipped), "Failed "+count(p.Failed),
 		when(originals == away, "Originals deleted "+count(p.Recycled+p.DeletedPermanently)), when(originals == move, "Originals moved "+count(p.Moved)))
 	times = join(" · ", when(p.Converted > 0, size(p.Before)+" → "+size(p.After)), clock(elapsed)+" elapsed",
 		when(p.EtaMs > 0, "about "+clock(time.Duration(p.EtaMs)*time.Millisecond)+" left"))
@@ -85,22 +85,33 @@ func (m *folderMode) showProgress(s *view.Screen) {
 		view.Text{ID: "current", Text: m.progress.Current}, view.Text{ID: "counters", Text: counters, Style: view.Strong}, view.Text{ID: "times", Text: times, Quiet: true}}
 }
 
-// problemsOf are the files the summary lists (FR-22): failed, original kept, skipped, each by reason.
-func problemsOf(rows []folderrun.Row) []problem {
-	order := map[string]int{"Failed": 0, "Original kept": 1, "Skipped": 2}
-	var out []problem
+// capital starts a word with a capital letter.
+func capital(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
+
+// resultsOf are the files the summary lists (FR-22): failed, original kept, skipped, each by reason, then the
+// others.
+func resultsOf(rows []folderrun.Row, done string) []result {
+	done = capital(done)
+	order := map[string]int{"Failed": 0, "Original kept": 1, "Skipped": 2, done: 3}
+	var out []result
 	for _, r := range rows {
 		switch {
 		case r.Outcome == folderrun.Failed:
-			out = append(out, problem{"Failed", r})
+			out = append(out, result{"Failed", r})
 		case r.Original == folderrun.Kept:
-			out = append(out, problem{"Original kept", r})
+			out = append(out, result{"Original kept", r})
 		case r.Outcome == folderrun.Skipped:
-			out = append(out, problem{"Skipped", r})
+			out = append(out, result{"Skipped", r})
+		default:
+			r.Reason = join(" · ", size(r.Before)+" → "+size(r.After), strings.Join(r.Warnings, "; "))
+			out = append(out, result{done, r})
 		}
 	}
-	slices.SortStableFunc(out, func(a, b problem) int {
-		return cmp.Or(cmp.Compare(order[a.group], order[b.group]), cmp.Compare(a.row.Reason, b.row.Reason))
+	slices.SortStableFunc(out, func(a, b result) int {
+		if c := cmp.Compare(order[a.group], order[b.group]); c != 0 || a.group == done {
+			return c
+		}
+		return cmp.Compare(a.row.Reason, b.row.Reason)
 	})
 	return out
 }
@@ -148,12 +159,12 @@ func (m *folderMode) showSummary(s *view.Screen) {
 	for i, t := range m.totals() {
 		s.Blocks = append(s.Blocks, view.Text{ID: "total-" + count(i), Text: t})
 	}
-	if len(m.problems) > 0 {
+	if len(m.results) > 0 {
 		tones := map[string]view.Tone{"Failed": view.Problem, "Original kept": view.Warning}
-		s.Blocks = append(s.Blocks, view.Table{ID: "problems", Name: "Files that failed, were kept or skipped", Count: len(m.problems), SortCol: -1,
-			Columns: []view.Column{{Title: "Outcome", Width: 120}, {Title: "File", Width: 240, Grow: 2}, {Title: "Reason", Width: 240, Grow: 2}},
+		s.Blocks = append(s.Blocks, view.Table{ID: "results", Name: "Files of this run", Count: len(m.results), SortCol: -1,
+			Columns: []view.Column{{Title: "Outcome", Width: 120}, {Title: "File", Width: 240, Grow: 2}, {Title: "Details", Width: 240, Grow: 2}},
 			Row: func(i int) view.Rec {
-				p := m.problems[i]
+				p := m.results[i]
 				return view.Rec{Tip: p.row.Path + "\n" + p.row.Reason, Cells: []view.Cell{{Text: p.group, Tone: tones[p.group]}, {Text: p.row.Path, Path: true}, {Text: p.row.Reason}}}
 			}})
 	}
