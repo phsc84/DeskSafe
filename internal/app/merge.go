@@ -339,6 +339,16 @@ func (p *editPages) begin(f *core.PDF) {
 	p.set(state[pdf.PageEdit]{items: original(f)})
 }
 
+// close empties the page again (PG-1a). A file that is still being read isn't shown any more.
+func (p *editPages) close() {
+	p.asked++
+	p.a.core.Forget(p.file.ID)
+	p.file, p.saved, p.large = nil, nil, 0
+	p.steps = history[pdf.PageEdit]{}
+	p.set(state[pdf.PageEdit]{})
+	p.clear()
+}
+
 func (p *editPages) moved(moves core.Moves) {
 	if p.file != nil {
 		f := *p.file
@@ -386,6 +396,7 @@ func (p *editPages) show(s *view.Screen) {
 		return view.Button{ID: id, Text: text, Tip: tip, Do: p.changes(f), Disabled: off}
 	}
 	choose := view.Button{ID: "open", Text: "&Open PDF…", Tip: "Ctrl+O", Do: p.choose}
+	shut := view.Button{ID: "close", Text: "&Close PDF", Do: func() { p.ask(p.close) }, Disabled: !open}
 	up, down := button("up", "Move &up", "Alt+Up", none, moveUp[E]), button("down", "Move &down", "Alt+Down", none, moveDown[E])
 	remove := view.Button{ID: "remove", Text: "De&lete", Tip: "Del", Do: p.deletePages, Disabled: none}
 	run := view.Button{ID: "run", Text: "&Save as…", Tip: "Ctrl+S", Primary: true, Disabled: !open, Do: func() { p.write(p.list, false) }}
@@ -395,7 +406,7 @@ func (p *editPages) show(s *view.Screen) {
 		path = p.file.Path
 		notes = p.notes()
 	}
-	rows := [][]view.Button{{choose}, {}, {up, down},
+	rows := [][]view.Button{{choose}, {shut}, {}, {up, down},
 		{button("top", "To &top", "Move to the top", none, moveTop[E]), button("bottom", "To &bottom", "Move to the bottom", none, moveBottom[E])}, {},
 		{button("left", "Rotat&e left", "", none, func(l []E, s []int) ([]E, []int) { return turn(l, s, -90) }),
 			button("right", "Rotate ri&ght", "", none, func(l []E, s []int) ([]E, []int) { return turn(l, s, 90) })}, {},

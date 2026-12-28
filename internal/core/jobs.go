@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/phsc84/desksafe/internal/batch"
 	"github.com/phsc84/desksafe/internal/folderrun"
@@ -112,12 +113,34 @@ func sum(rows []img.FileResult) Batch {
 // CompressAll makes several PDFs smaller (CP-5): each gets "<name>-compressed.pdf" beside it or in dir. One
 // after the other, as the pictures of one already use all CPUs.
 func (c *Core) CompressAll(ctx context.Context, files []*PDF, dir string, level pdf.Level, report func(Progress)) (Batch, error) {
+	return eachPDF(ctx, files, dir, "compressed", report, func(in, tmp string) (note string, err error) {
+		if _, err = c.pdf.Compress(ctx, in, tmp, level, nil); err == nil && size(tmp) >= size(in) {
+			note = "already well optimized"
+		}
+		return note, err
+	})
+}
+
+// ArchiveAll converts several PDFs to PDF/A, one after the other (PA-5): each gets "<name>-pdfa.pdf" beside it or
+// in dir.
+func (c *Core) ArchiveAll(ctx context.Context, files []*PDF, dir string, report func(Progress)) (Batch, error) {
+	return eachPDF(ctx, files, dir, "pdfa", report, func(in, tmp string) (note string, err error) {
+		r, err := c.PDFA.Convert(ctx, in, tmp, c.tempDir)
+		if err == nil && len(r.Failed) > 0 { // CK-2
+			note = "check failed: " + strings.Join(r.Failed, ", ")
+		}
+		return note, err
+	})
+}
+
+// eachPDF writes a new file for each of files, one after the other; do makes it and may add a note.
+func eachPDF(ctx context.Context, files []*PDF, dir, suffix string, report func(Progress), do func(in, tmp string) (string, error)) (Batch, error) {
 	names := &fsutil.Names{}
 	p := Progress{Total: len(files)}
 	rows, done := batch.Run(ctx, len(files), batch.Task[img.FileResult]{
 		Workers: 1,
 		Do: func(ctx context.Context, i int) (img.FileResult, bool) {
-			r := c.compressOne(ctx, files[i].Path, outDir(files[i].Path, dir), level, names)
+			r := onePDF(files[i].Path, outDir(files[i].Path, dir), suffix, names, do)
 			return r, r.Error == "" || ctx.Err() == nil
 		},
 		Failed: func(i int, err error) img.FileResult {
@@ -134,7 +157,7 @@ func (c *Core) CompressAll(ctx context.Context, files []*PDF, dir string, level 
 	return sum(rows), ctx.Err()
 }
 
-func (c *Core) compressOne(ctx context.Context, in, dir string, level pdf.Level, names *fsutil.Names) img.FileResult {
+func onePDF(in, dir, suffix string, names *fsutil.Names, do func(in, tmp string) (string, error)) img.FileResult {
 	r := img.FileResult{Name: filepath.Base(in), Before: size(in)}
 	// Written beside its place first, so that it gets there complete.
 	f, err := fsutil.CreateTemp(dir)
@@ -142,12 +165,12 @@ func (c *Core) compressOne(ctx context.Context, in, dir string, level pdf.Level,
 		tmp := f.Name()
 		f.Close()
 		// A damaged file may also cause a panic in pdfcpu: nothing may stay beside the user's files.
-		err = guard.Call(func() error { _, err := c.pdf.Compress(ctx, in, tmp, level, nil); return err })
+		err = guard.Call(func() (err error) { r.Note, err = do(in, tmp); return err })
 		if err != nil {
 			os.Remove(tmp)
 		} else {
 			r.After = size(tmp)
-			r.Path, err = names.Place(tmp, dir, fsutil.SiblingName(r.Name, "compressed"))
+			r.Path, err = names.Place(tmp, dir, fsutil.SiblingName(r.Name, suffix))
 		}
 	}
 	if err != nil {
@@ -155,9 +178,6 @@ func (c *Core) compressOne(ctx context.Context, in, dir string, level pdf.Level,
 		return r
 	}
 	r.Output = filepath.Base(r.Path)
-	if r.After >= r.Before {
-		r.Note = "already well optimized"
-	}
 	return r
 }
 

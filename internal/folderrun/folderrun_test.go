@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -478,7 +477,7 @@ func TestRunSmaller(t *testing.T) { // FS-1 to FS-3
 		o.SkipExisting = true
 		f, err := Find(t.Context(), o.Options, tool, nil)
 		s := Summarize(o.Options, f, (&bin{}).originals().NoBin)
-		if err != nil || s.Files != len(files)-1-c.again || s.Skipped["made by an earlier run"] != 8 || s.Skipped[c.done] != c.again {
+		if err != nil || s.Files != len(files)-1-c.again || s.Skipped[c.done] != 8+c.again {
 			t.Errorf("a later run: %+v %v", s, err)
 		}
 
@@ -499,12 +498,12 @@ func TestRunSmaller(t *testing.T) { // FS-1 to FS-3
 func TestSmallerNames(t *testing.T) {
 	tool := Smaller{Options: img.Options{Tool: img.Resize}}
 	for _, n := range []string{"a.jpg", "-resized.jpg", "a-compressed.jpg", "resized.jpg"} {
-		if s := tool.SourceNames(n); s != nil {
+		if s := tool.SkipName(n); s != "" {
 			t.Error(n, s)
 		}
 	}
 	for _, n := range []string{"a-resized.jpg", "a-RESIZED.PNG", "a-resized (12).jpg"} {
-		if s := tool.SourceNames(n); len(s) != len(ImageExts) || !slices.Contains(s, "a.heic") {
+		if s := tool.SkipName(n); s != "already resized" {
 			t.Error(n, s)
 		}
 	}

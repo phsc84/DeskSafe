@@ -152,6 +152,12 @@ With Archive (PDF/A):
 
 - [ ] The first three of these with a folder of PDFs.
 
+*Move to a separate folder* (SF-118), with Resize or Compress:
+
+- [ ] The originals are in `<folder>-originals`, with the same subfolders; the new files are where they should be, and videos stayed.
+- [ ] The same on the NAS.
+- [ ] A second run doesn't make the new files smaller again.
+
 ## 7. The window
 
 - [ ] It feels like TidySafe: starts at once, scrolling and typing are smooth, nothing flickers.

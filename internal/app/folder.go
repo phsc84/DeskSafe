@@ -11,7 +11,6 @@ import (
 	"github.com/phsc84/desksafe/internal/dialog"
 	"github.com/phsc84/desksafe/internal/folderrun"
 	"github.com/phsc84/desksafe/internal/gui/view"
-	"github.com/phsc84/desksafe/internal/img"
 )
 
 // The steps of a folder run, all on the page.
@@ -23,32 +22,44 @@ const (
 	finished
 )
 
-// folderWords are what a page calls its work.
-type folderWords struct{ do, done, button, running string }
+// folderWork is what a page does with a folder, and what it calls that.
+type folderWork struct {
+	do, done, button, running string
+	deletes                   bool // offers to delete originals (FS-3)
+	heic                      bool // offers HEIC only (FC-1)
+	archives                  bool // PDF/A
+}
 
 var (
-	convertWords  = folderWords{"convert", "converted", "Con&vert", "Converting pictures"}
-	archiveWords  = folderWords{"convert", "converted", "Con&vert", "Converting to PDF/A"}
-	resizeWords   = folderWords{"resize", "resized", "Re&size", "Resizing pictures"}
-	compressWords = folderWords{"compress", "compressed", "Comp&ress", "Compressing pictures"}
+	convertWork     = folderWork{do: "convert", done: "converted", button: "Con&vert", running: "Converting pictures", deletes: true, heic: true}
+	archiveWork     = folderWork{do: "convert", done: "converted", button: "Con&vert", running: "Converting to PDF/A", deletes: true, archives: true}
+	resizeWork      = folderWork{do: "resize", done: "resized", button: "Re&size", running: "Resizing pictures"}
+	compressWork    = folderWork{do: "compress", done: "compressed", button: "Co&mpress", running: "Compressing pictures"}
+	compressPDFWork = folderWork{do: "compress", done: "compressed", button: "Co&mpress", running: "Compressing PDFs"}
 )
 
-// folderMode works through a whole folder on the pages Archive (PDF/A), Convert, Resize and Compress for
-// pictures (SPEC-folders).
+// What becomes of the originals of a folder run.
+const (
+	stay = "stay"
+	move = "move"   // FM-1
+	away = "delete" // FR-8
+)
+
+// folderMode works through a whole folder, on all pages that make one new file of each (SPEC-folders).
 type folderMode struct {
-	c       *common
-	words   folderWords
-	options func() img.Options // of the pages for pictures
-	ready   func() bool        // the options are valid
+	c     *common
+	work  folderWork
+	tool  func(*folderMode) (folderrun.Tool, error)
+	ready func() bool // the options are valid
 
 	on        bool
 	root, out string
-	inOut     bool // the output goes to out
-	subs      bool // FR-2
-	skip      bool // FR-7
-	also      bool // FP-2
-	all       bool // FC-1
-	del       bool // Delete originals; never remembered (FR-8)
+	inOut     bool   // the output goes to out
+	subs      bool   // FR-2
+	skip      bool   // FR-7
+	also      bool   // FP-2
+	all       bool   // FC-1
+	originals string // stay, move or away; never remembered (FR-8)
 
 	scan     *folderrun.Scan
 	scanText string // instead of what a scan found
@@ -58,7 +69,7 @@ type folderMode struct {
 	understood bool // FR-12a
 	progress   core.Progress
 	began      time.Time
-	deleting   bool // of the run
+	did        string // originals, of the run
 	rows       []folderrun.Row
 	problems   []problem
 	err        error
@@ -70,14 +81,12 @@ type problem struct {
 	row   folderrun.Row
 }
 
-func newFolderMode(c *common, words folderWords, options func() img.Options) *folderMode {
-	return &folderMode{c: c, words: words, options: options, ready: func() bool { return true }, subs: true, skip: true}
+func newFolderMode(c *common, work folderWork, tool func(*folderMode) (folderrun.Tool, error)) *folderMode {
+	return &folderMode{c: c, work: work, tool: tool, ready: func() bool { return true }, originals: stay, subs: true, skip: true}
 }
 
-func (m *folderMode) pictures() bool { return m.options != nil }
-
-// converts is false for Resize and Compress: they take every picture and never delete originals (FS-3).
-func (m *folderMode) converts() bool { return m.words.do == "convert" }
+// originalsStay ends the description of a page as long as it is true.
+func originalsStay(m *folderMode) string { return when(!m.on, " The originals stay as they are.") }
 
 // source is the switch between files and a folder (FR-1).
 func (m *folderMode) source() view.Block {
@@ -92,15 +101,15 @@ func (m *folderMode) source() view.Block {
 
 func (m *folderMode) set(on bool) {
 	if m.on != on {
-		m.on, m.del = on, false
+		m.on, m.originals = on, stay
 		m.c.clear()
 		m.rescan()
 	}
 }
 
-// opened: Delete originals has to be chosen each time (FR-8), so its questions don't wait for the user either.
+// opened: moving or deleting originals has to be chosen each time (FR-8), so the questions don't wait for the user either.
 func (m *folderMode) opened(bool) {
-	if m.del = false; m.step == confirming || m.step == confirmingPermanent {
+	if m.originals = stay; m.step == confirming || m.step == confirmingPermanent {
 		m.step = choosing
 	}
 }
@@ -137,13 +146,7 @@ func (m *folderMode) request() (folderrun.Options, folderrun.Tool, error) {
 	if m.inOut {
 		o.OutDir = m.out
 	}
-	if !m.pictures() {
-		return o, m.c.a.core.ArchiveTool(m.also), nil
-	}
-	if !m.converts() {
-		return o, core.SmallerTool(m.options()), nil
-	}
-	t, err := core.ConvertTool(m.options(), m.all)
+	t, err := m.tool(m)
 	return o, t, err
 }
 
@@ -206,7 +209,7 @@ func (m *folderMode) cancelScan() {
 }
 
 func (m *folderMode) choose() {
-	m.c.a.choosePath(m.c, func(d dialog.Dialogs) (string, error) { return d.OpenFolder("Choose the folder to " + m.words.do) }, func(p string) {
+	m.c.a.choosePath(m.c, func(d dialog.Dialogs) (string, error) { return d.OpenFolder("Choose the folder to " + m.work.do) }, func(p string) {
 		m.root = p
 		m.c.clear()
 		m.rescan()
@@ -240,11 +243,13 @@ func unreadableFolders(n int) string { return when(n > 0, plural(n, "folder")+" 
 func (m *folderMode) info() string {
 	switch {
 	case m.root == "":
-		return "Choose a folder to see what would be " + m.words.done + "."
+		return "Choose a folder to see what would be " + m.work.done + "."
 	case m.inOut && m.out == "":
 		return "Choose an output folder."
+	case m.cantMove() != nil:
+		return core.Message(m.cantMove())
 	case m.scan != nil:
-		return scanLine(m.scan, m.words.do)
+		return scanLine(m.scan, m.work.do)
 	}
 	return m.scanText
 }
@@ -278,8 +283,8 @@ func (m *folderMode) showOptions(s *view.Screen) {
 	if path == "" {
 		path = "No folder chosen"
 	}
-	row("folder", view.Label{Text: "Folder to " + m.words.do}, view.Label{ID: "root", Text: view.Escape(path), Tip: m.root, Strong: m.root != "", Quiet: m.root == "", Fill: true}, choose)
-	if m.pictures() && m.converts() {
+	row("folder", view.Label{Text: "Folder to " + m.work.do}, view.Label{ID: "root", Text: view.Escape(path), Tip: m.root, Strong: m.root != "", Quiet: m.root == "", Fill: true}, choose)
+	if m.work.heic {
 		v := "heic"
 		if m.all {
 			v = "all"
@@ -288,21 +293,22 @@ func (m *folderMode) showOptions(s *view.Screen) {
 			Options: []view.Option{{Value: "heic", Text: "H&EIC only"}, {Value: "all", Text: "&All supported pictures"}}})
 	}
 	row("subs", m.check("subs", "Include sub&folders", "", &m.subs, true))
-	row("skip", m.check("skip", "Skip files that are alread&y "+m.words.done,
+	row("skip", m.check("skip", "Skip files that are alread&y "+m.work.done,
 		"Skips a file when its output already exists, so a second run continues where the first one stopped.", &m.skip, true))
-	if !m.pictures() {
+	if m.work.archives {
 		row("also", m.check("also", "Al&so convert files already marked PDF/A", "", &m.also, true))
 	}
 	s.Blocks = append(s.Blocks, output(m.inOut, m.out, "In t&his folder:", "&Choose…", func(in bool) { m.inOut = in; m.rescan() }, m.chooseOut))
-	if m.converts() {
-		row("delete", m.check("delete", "Dele&te originals after successful conversion", "", &m.del, false)) // FR-8
-	}
-	if !m.pictures() {
+	m.showOriginals(s)
+	if m.work.archives {
 		s.Blocks = append(s.Blocks, view.Text{ID: "slow", Text: slowNote, Quiet: true})
 	}
-	run := view.Button{ID: "run", Text: m.words.button, Tip: "Ctrl+S", Primary: true, Disabled: !m.ready() || m.scan == nil || m.scan.TooMany || m.scan.Files == 0, Do: func() { m.run(false) }}
-	if m.del { // FR-12
-		run.Text = "Con&vert and delete originals…"
+	run := view.Button{ID: "run", Text: m.work.button, Tip: "Ctrl+S", Primary: true, Disabled: !m.ready() || m.cantMove() != nil || m.scan == nil || m.scan.TooMany || m.scan.Files == 0, Do: func() { m.run(false) }}
+	switch m.originals {
+	case move:
+		run.Text += " and move originals"
+	case away: // FR-12
+		run.Text += " and delete originals…"
 		run.Do = func() { m.step, m.understood = confirming, false; m.c.clear() }
 	}
 	items := []view.Item{view.Label{ID: "info", Text: m.info(), Tip: m.info(), Quiet: true, Fill: true}}
@@ -312,6 +318,34 @@ func (m *folderMode) showOptions(s *view.Screen) {
 	row("bar", append(items, run)...)
 	key(s, "Ctrl+O", choose)
 	key(s, "Ctrl+S", run)
+}
+
+// showOriginals is the choice of what becomes of the originals (FM-1, FR-8).
+func (m *folderMode) showOriginals(s *view.Screen) {
+	options := []view.Option{{Value: stay, Text: "Leave where they are"},
+		{Value: move, Text: "Move to a separate folder", Tip: "Each after its new file has been checked. Once you are happy with the result, delete that folder."}}
+	if m.work.deletes {
+		options = append(options, view.Option{Value: away, Text: "Delete", Tip: "Each after its new file has been checked."})
+	}
+	to := ""
+	if m.originals == move && m.root != "" {
+		to = folderrun.OriginalsDir(m.root)
+	}
+	s.Blocks = append(s.Blocks, view.Row{ID: "originals", Items: []view.Item{view.Label{Text: "O&riginals"},
+		view.Field{ID: "originals", Kind: view.Radio, Value: m.originals, Options: options, Set: func(v string) { m.originals = v }},
+		view.Label{ID: "to", Text: view.Escape(to), Tip: to, Quiet: true, Fill: true}}})
+}
+
+// cantMove is the reason why the originals can't be moved as chosen (FM-2).
+func (m *folderMode) cantMove() error {
+	if m.originals != move || m.root == "" {
+		return nil
+	}
+	o := folderrun.Options{Root: m.root}
+	if m.inOut {
+		o.OutDir = m.out
+	}
+	return folderrun.CanMove(o)
 }
 
 const slowNote = "PDF/A converts one file at a time, up to half a second per page: large folders can take hours."
@@ -355,7 +389,7 @@ func (m *folderMode) showConfirm(s *view.Screen) {
 	if m.step == confirming {
 		s.Key += "-confirm"
 		s.Title, s.Focus = "Delete originals after the conversion?", "back"
-		for _, t := range confirmText(m.pictures(), m.scan) {
+		for _, t := range confirmText(!m.work.archives, m.scan) {
 			s.Blocks = append(s.Blocks, view.Text{Text: t})
 		}
 		s.Blocks = append(s.Blocks, view.Row{ID: "bar", Items: []view.Item{view.Button{ID: "back", Text: "&Back", Tip: "Esc", Do: back}, view.Space{},

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/phsc84/desksafe/internal/batch"
@@ -20,11 +21,12 @@ const (
 	Failed    = "failed"
 )
 
-// What happened to an original (FR-21, FR-23); "" when it wasn't to be
-// deleted or wasn't converted.
+// What happened to an original (FR-21, FR-23); "" when it was to stay
+// anyway or wasn't converted.
 const (
 	Recycled = "recycled"
 	Deleted  = "deleted permanently"
+	Moved    = "moved"
 	Kept     = "kept"
 )
 
@@ -51,6 +53,7 @@ type Progress struct {
 	Failed             int
 	Recycled           int
 	DeletedPermanently int
+	Moved              int
 	Kept               int
 	Before             int64 // of the converted files
 	After              int64
@@ -73,6 +76,44 @@ type RunOptions struct {
 	// DeletePermanently was confirmed for this run (FR-12a). It only counts
 	// on drives without a Recycle Bin.
 	DeletePermanently bool
+	// MoveOriginals puts converted originals into OriginalsDir instead (FM-1).
+	MoveOriginals bool
+}
+
+// away reports whether originals leave their place.
+func (o *RunOptions) away() bool { return o.DeleteOriginals || o.MoveOriginals }
+
+// OriginalsDir is the folder for moved originals: beside the chosen one, so that it is on the same drive. It is
+// "" for a whole drive or share, which has nothing beside it (FM-2).
+func OriginalsDir(root string) string {
+	root = filepath.Clean(root)
+	if rest := root[len(filepath.VolumeName(root)):]; rest == "" || rest == string(filepath.Separator) {
+		return ""
+	}
+	return root + "-originals"
+}
+
+// CanMove says why the originals of a run can't be moved, nil if they can. It compares only the names of the
+// folders, so that a page can ask while a drive is slow; Run looks at the folders themselves, too.
+func CanMove(o Options) error { return canMove(o, strings.EqualFold) }
+
+func canMove(o Options, same func(a, b string) bool) error {
+	to := OriginalsDir(o.Root)
+	if to == "" {
+		return errors.New("The originals of a whole drive can't be moved, as there is no place beside it. Choose a folder on it.")
+	}
+	if o.OutDir == "" {
+		return nil
+	}
+	// They are meant to be deleted together, so no output may get there.
+	for dir := filepath.Clean(o.OutDir); ; dir = filepath.Dir(dir) {
+		if same(dir, to) {
+			return errors.New("The originals will be moved to the output folder. Choose another one.")
+		}
+		if dir == filepath.Dir(dir) {
+			return nil
+		}
+	}
 }
 
 type run struct {
@@ -99,6 +140,13 @@ type run struct {
 func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func(Progress)) ([]Row, Progress, error) {
 	if o.DeleteOriginals && !t.MayDelete() { // FR-25; the page doesn't offer it
 		return nil, Progress{}, errors.New("The originals of this tool can't be deleted.")
+	}
+	if o.MoveOriginals {
+		same := func(a, b string) bool { return strings.EqualFold(a, b) || fsutil.SameFile(a, b) }
+		if err := canMove(o.Options, same); err != nil {
+			return nil, Progress{}, err
+		}
+		o.DeleteOriginals, o.DeletePermanently = false, false
 	}
 	files, err := Find(ctx, o.Options, t, nil)
 	if err != nil {
@@ -172,7 +220,7 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	in := filepath.Join(r.o.Root, f.Rel)
 	var held *os.File // nobody changes it before it goes
 	var heldErr error
-	if r.o.DeleteOriginals {
+	if r.o.away() {
 		if held, heldErr = openHeld(in); heldErr == nil {
 			defer held.Close() //nolint:errcheck // only read, and closed already before it goes
 		}
@@ -196,7 +244,7 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 		return fail(err)
 	}
 	row.Outcome, row.Output, row.Warnings = Converted, filepath.Base(out), append(row.Warnings, res.Warnings...)
-	if !r.o.DeleteOriginals {
+	if !r.o.away() {
 		return row, true
 	}
 
@@ -209,7 +257,11 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	}
 	if keep == "" {
 		held.Close() //nolint:errcheck // only read
-		row.Original, keep = r.delete(in)
+		if r.o.MoveOriginals {
+			row.Original, keep = r.move(in, f.Rel)
+		} else {
+			row.Original, keep = r.delete(in)
+		}
 	}
 	if keep != "" {
 		row.Original, row.Reason = Kept, keep
@@ -242,7 +294,7 @@ func (r *run) convert(ctx context.Context, in, rel string, before fs.FileInfo) (
 	tmp = tf.Name()
 	tf.Close()
 
-	err = guard.Call(func() (err error) { res, err = r.t.Convert(ctx, in, tmp, r.o.DeleteOriginals); return err })
+	err = guard.Call(func() (err error) { res, err = r.t.Convert(ctx, in, tmp, r.o.away()); return err })
 	if err == nil && res.Skip == "" {
 		err = r.complete(tmp, before)
 	}
@@ -313,12 +365,25 @@ func (r *run) takeName(row *Row, out string, before fs.FileInfo) {
 // complete gives a written output the original's times (FR-7a) and, before
 // an original is deleted, makes sure it is on the disk (FR-11).
 func (r *run) complete(tmp string, original fs.FileInfo) error {
-	if r.o.DeleteOriginals {
+	if r.o.away() {
 		if err := flush(tmp); err != nil {
 			return err
 		}
 	}
 	return fsutil.CopyTimes(original, tmp)
+}
+
+// move puts a converted original into the folder for originals, below the same subfolders (FM-1).
+func (r *run) move(path, rel string) (how, keep string) {
+	dir := filepath.Join(OriginalsDir(r.o.Root), filepath.Dir(rel))
+	err := os.MkdirAll(dir, 0o755)
+	if err == nil {
+		_, err = r.names.Move(path, dir, filepath.Base(rel))
+	}
+	if err != nil {
+		return "", "couldn't be moved: " + fsutil.Reason(err)
+	}
+	return Moved, ""
 }
 
 // delete removes a converted original (FR-10): to the Recycle Bin, or
@@ -376,6 +441,8 @@ func (r *run) count(row *Row) {
 		r.p.Recycled++
 	case Deleted:
 		r.p.DeletedPermanently++
+	case Moved:
+		r.p.Moved++
 	case Kept:
 		r.p.Kept++
 	}

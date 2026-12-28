@@ -19,8 +19,8 @@ one registry, `internal/app/tools.go`: a new tool is one entry there plus its pa
 |---|---|
 | **Merge** | Combine PDFs: add files (or drop them on the window), set the order, merge. |
 | **Edit pages** | Open a PDF, move, rotate, reverse or delete pages, then *Save as…*, or save only the selected pages. Bookmarks, attachments and forms stay; nothing of a deleted page remains in the file. Nothing is written until you save. |
-| **Compress** | Make one or several PDFs smaller: lossless optimization, or JPEG re-encoding (medium/high). |
-| **Archive (PDF/A)** | Convert a PDF, or a whole folder of them, to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
+| **Compress** | Make one or several PDFs, or a whole folder of them, smaller: without touching the pictures, or saving them again as JPEG in high, medium or low quality. |
+| **Archive (PDF/A)** | Convert one or several PDFs, or a whole folder of them, to PDF/A-2b for long-term storage, with Ghostscript compiled to WebAssembly. Shows what the conversion will change before it runs, checks the result, can be cancelled. Details: [docs/SPEC-pdfa.md](docs/SPEC-pdfa.md). |
 
 ### Images
 
@@ -47,13 +47,16 @@ embedded Ghostscript inside its sandbox. Nothing is stored on disk. Details:
 
 ### Whole folders
 
-Archive (PDF/A) and the three image tools have a switch **Files / Folder**. A folder run
+Compress and Archive for PDFs and the three image tools have a switch **Files / Folder**. A folder run
 goes through all subfolders, writes next to each original or mirrors the
 folders elsewhere, keeps the file dates, skips what is already converted (so
 a second run continues a cancelled one), and ends with a summary and a CSV
 report.
 
-**Delete originals** (Archive and Convert only) is off unless you tick it for a run. An original is deleted only
+**Originals** stay where they are unless you choose otherwise for a run. *Move to
+a separate folder* puts each one into `<folder>-originals`, next to the chosen
+folder, after its new file was checked: delete that folder once you are happy
+with the result. *Delete* (Archive and Convert only) is off unless you tick it for a run. An original is deleted only
 after its own output was written and checked, and stays whenever the
 conversion lost something. It goes to the Recycle Bin; on drives without one
 (network shares) it is deleted permanently, but only after a second
@@ -106,13 +109,14 @@ the intended tags) before it replaces it, keeping its creation date and
 attributes. **Undo** puts the files of the last run back byte for byte.
 
 
-**Compression levels**
+**Compress for PDFs: quality of the pictures**
 
-| Level | Effect |
+| Quality | Effect |
 |---|---|
-| Lossless | Dedupe fonts/images, drop unused objects, recompress streams, object streams. Visually identical. |
+| Unchanged | Dedupe fonts/images, drop unused objects, recompress streams, object streams. Visually identical. |
+| High | + JPEG images re-encoded at q85, max 3600 px longest side |
 | Medium (default) | + JPEG images re-encoded at q75, max 2400 px longest side |
-| High | + JPEG images re-encoded at q55, max 1600 px longest side |
+| Low | + JPEG images re-encoded at q55, max 1600 px longest side |
 
 ## How it works
 

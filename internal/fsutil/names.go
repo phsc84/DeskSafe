@@ -27,26 +27,33 @@ type Names struct {
 // next one is tried. The content is on the drive before the file gets its name, so that a power cut can't leave
 // a damaged file under it. On error tmp is removed.
 func (n *Names) Place(tmp, dir, name string) (string, error) {
-	if err := flush(tmp); err != nil {
-		os.Remove(tmp)
-		return "", err
+	err := flush(tmp)
+	dst := ""
+	if err == nil {
+		dst, err = n.Move(tmp, dir, name)
 	}
+	if err != nil {
+		os.Remove(tmp)
+	}
+	return dst, err
+}
+
+// Move renames file to name in dir, or to the first free "name (n).ext", and returns the path. It never replaces
+// a file and never copies one: dir must be on the same drive. On error the file is where it was.
+func (n *Names) Move(file, dir, name string) (string, error) {
 	for range 1000 {
 		dst, err := n.reserve(dir, name)
 		if err != nil {
-			os.Remove(tmp)
 			return "", err
 		}
-		err = RenameNoReplace(tmp, dst)
+		err = RenameNoReplace(file, dst)
 		if err == nil {
 			return dst, nil
 		}
 		if !errors.Is(err, fs.ErrExist) {
-			os.Remove(tmp)
 			return "", err
 		}
 	}
-	os.Remove(tmp)
 	return "", fmt.Errorf("no free name for %s", name)
 }
 

@@ -132,10 +132,10 @@ func TestRegistry(t *testing.T) {
 		more  bool
 		want  string
 	}{ // DB-4, UI-5a
-		{"a.PDF", false, "pages,compress,pdfa,rename"}, {"a.pdf", true, "merge,pages,compress,pdfa,rename"}, {"a.pdf b.pdf", false, "merge,compress,rename"},
+		{"a.PDF", false, "pages,compress,pdfa,rename"}, {"a.pdf", true, "merge,pages,compress,pdfa,rename"}, {"a.pdf b.pdf", false, "merge,compress,pdfa,rename"},
 		{"a.pdf b.jpg", false, "rename"}, {"", false, ""},
 		{"a.heic", false, "convert,resize,imgcompress,rename"}, {"a.mp3 b.flac", false, "rename,tags,tagclean,replaygain"},
-		{"dir/", false, "pdfa,convert,resize,imgcompress,rename,tags,tagclean,replaygain"}, {"export.zip", false, "rename,passwords"},
+		{"dir/", false, "compress,pdfa,convert,resize,imgcompress,rename,tags,tagclean,replaygain"}, {"export.zip", false, "rename,passwords"},
 	} {
 		var files []found
 		for _, f := range strings.Fields(c.files) {
@@ -182,7 +182,7 @@ func TestFolderTexts(t *testing.T) {
 		t.Error(got)
 	}
 	p := core.Progress{Done: 163, Total: 412, Converted: 158, Skipped: 3, Failed: 2, Recycled: 100, DeletedPermanently: 55, Before: 1258291, After: 820, EtaMs: 110000}
-	a, b := progressLines(p, "converted", 72*time.Second, true) // FR-15
+	a, b := progressLines(p, "converted", 72*time.Second, away) // FR-15
 	if percent(p) != "39 %" || a != "Converted 158 · Skipped 3 · Failed 2 · Originals deleted 155" || b != "1.2 MB → 820 B · 1 min 12 s elapsed · about 1 min 50 s left" {
 		t.Error(percent(p), a, b)
 	}
@@ -195,7 +195,7 @@ func TestFolderTexts(t *testing.T) {
 			t.Errorf("%q, want %q", got, c.want)
 		}
 	}
-	m := &folderMode{words: convertWords, progress: p, took: 261 * time.Second, deleting: true} // FR-21
+	m := &folderMode{work: convertWork, progress: p, took: 261 * time.Second, did: away} // FR-21
 	if got := lines(m.totals()); got != "158 converted · 3 skipped · 2 failed · 4 min 21 s\n1.2 MB → 820 B\nOriginals: 100 moved to the Recycle Bin · 55 deleted permanently · 0 kept" {
 		t.Error(got)
 	}

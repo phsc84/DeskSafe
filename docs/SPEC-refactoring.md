@@ -23,7 +23,7 @@ At most one round is open. A new round replaces the refactoring part of `PLAN.md
 
 No item may break one of these. A plan may add constraints, never remove one.
 
-1. **Originals stay as they are.** Only Rename, the audio tools and *Delete originals* of folder runs change them, each only for the files on its list (SPEC-gui SEC-6). Everything else writes a new file.
+1. **Originals stay as they are.** Only Rename, the audio tools and folder runs that move or delete originals change them, each only for the files on its list (SPEC-gui SEC-6). Everything else writes a new file.
 2. **A file is complete or it isn't there.** Outputs are written under a temporary name and get their own name at the end; nothing that exists is replaced without the user's word. There is no moment at which the only copy could be deleted.
 3. **Behavior and texts stay.** What the user can see changes in the specification first, in the same pull request.
 4. **No network, no port, no other program** (SEC-1). No new module without a decision in SPEC-thirdparty; own code or a large, maintained upstream.
@@ -71,7 +71,7 @@ No item may break one of these. A plan may add constraints, never remove one.
 - What does the user read when Windows refuses? No paths of temporary files, no names of functions.
 - An error that is dropped (`_`, a shorter result): what does the code take the missing data for?
 - Cancel, closing the window and a panic at each step of a job: no temporary file stays, finished files stay and are reported.
-- *Delete originals*: only after the output has been read back and checked.
+- Moving and deleting originals: only after the output has been read back and checked.
 
 ### 4.4 Security
 

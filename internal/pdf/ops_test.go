@@ -95,7 +95,7 @@ func TestNoHiddenCompression(t *testing.T) {
 }
 
 func TestCompress(t *testing.T) {
-	for _, lv := range []Level{Lossless, Medium, High} {
+	for _, lv := range []Level{Lossless, Light, Medium, Strong} {
 		o := filepath.Join(t.TempDir(), "c.pdf")
 		st, err := Compress(t.Context(), "testdata/photo.pdf", o, lv, nil)
 		if err != nil {
@@ -147,7 +147,7 @@ func TestMatte(t *testing.T) {
 		if err := api.WriteContextFile(t.Context(), pc, in); err != nil || n != 1 {
 			t.Fatal(n, err)
 		}
-		st, err := Compress(t.Context(), in, out, High, nil)
+		st, err := Compress(t.Context(), in, out, Strong, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

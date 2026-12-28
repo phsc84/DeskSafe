@@ -103,14 +103,14 @@ func TestLeaveFolderQuestion(t *testing.T) { // FR-8, FR-12
 	m := w.a.pages["convert"].(*batchPage).folder
 	w.set("filter", "all")
 	w.until("the scan", func() bool { return m.scan != nil })
-	w.set("delete", view.On)
+	w.set("originals", away)
 	w.click("run")
 	w.a.open("merge")
 	w.a.open("convert")
 	if s := w.screen(); s.Title != "Convert pictures" {
 		t.Error(s.Title)
 	}
-	if f, _ := w.screen().FieldOf("delete"); f.Value != "" {
+	if f, _ := w.screen().FieldOf("originals"); f.Value != stay {
 		t.Error("still deletes")
 	}
 

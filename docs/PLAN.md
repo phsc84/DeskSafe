@@ -35,7 +35,7 @@
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-118, RF-58.
+Next free IDs: SF-122, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
 
@@ -160,6 +160,10 @@ Next free IDs: SF-118, RF-58.
 | SF-115 | Low | Asked for by the user 2026-12-27: the list of Rename couldn't be sorted. | A click on a column header sorts, another one reverses (RN-7a). Counters follow the order by name or folder. | Done |
 | SF-116 | Low | Found by the user 2026-12-27: *All tools* in the sidebar sounded as if there were more tools behind it, but the sidebar lists them all. | It is called *Home*, also as the title of the page and in the breadcrumbs (UI-2). | Done |
 | SF-117 | Low | Asked for by the user 2026-12-27: Resize and Compress for pictures couldn't take a whole folder. | They have the switch *Files / Folder* like Convert, but never delete originals (SPEC-folders 7.3). The outputs of an earlier run are never processed again, also without *Skip files* (FR-7). | Done |
+| SF-118 | Low | Asked for by the user 2026-12-28: after Resize or Compress of a folder, the originals had to be picked out of all subfolders by hand. | All folder runs can move them to `<folder>-originals` with the same subfolders (SPEC-folders FM-1). | Done |
+| SF-119 | Low | Found by the user 2026-12-28: a PDF chosen on Archive (PDF/A) couldn't be taken back. | Archive has the list of Compress, with *Remove* and *Clear*, and takes several PDFs (SPEC-pdfa PU-1). Edit pages, where it was the same, has *Close PDF* (PG-1a). | Done |
+| SF-120 | Low | Asked for by the user 2026-12-28: Compress for PDFs couldn't take a folder. | It has the switch *Files / Folder* (SPEC-folders 7.4). All five pages that make one new file of each are the same page now. | Done |
+| SF-121 | Low | Found by the user 2026-12-28: the levels of Compress could mean the compression or the quality of the result. | All pages say *Quality*, with the JPEG value, from High to Low. PDFs have a new one, High (85). | Done |
 
 ## Refactoring: round 4, level 3
 

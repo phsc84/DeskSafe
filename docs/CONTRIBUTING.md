@@ -52,7 +52,7 @@ Deliberate bugs (mutants) are only tried on GitHub, never on a PC: they change c
 
 The standing constraints are in [SPEC-refactoring.md](SPEC-refactoring.md) section 2; they hold for every change, not only in a round. The ones that matter most:
 
-- **Originals stay as they are**, except for Rename, the audio tools and *Delete originals* (SPEC-gui SEC-6). A file is complete or it isn't there.
+- **Originals stay as they are**, except for Rename, the audio tools and folder runs that move or delete originals (SPEC-gui SEC-6). A file is complete or it isn't there.
 - **No network, no port, no other program** (SEC-1). A new module needs a decision in SPEC-thirdparty.
 - **Code from others in C runs only as WebAssembly** in a sandbox (SPEC-thirdparty TP-8, TP-9).
 - **Nothing of a Proton Pass export** gets into a file, a log, an error text or the settings.

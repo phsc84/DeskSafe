@@ -63,7 +63,7 @@
 DeskSafe has no server and no port, so other programs and web pages can't reach it. What remains is that files from elsewhere are read, and that some tools change files.
 
 - **SEC-1** DeskSafe never opens a network connection or a port. A test checks that none of its packages uses Go's network packages. Two dependencies contain network code that isn't used: pdfcpu, which is set to offline, and wazero, whose modules get no sockets.
-- **SEC-6** Only files the user chose in a dialog or dropped on the window are read. Existing files are changed only by Rename (names, RN-9), by folder runs that delete originals (SPEC-folders FR-25) and by the audio tools (tags, SPEC-audio section 4), each only for the files on its list.
+- **SEC-6** Only files the user chose in a dialog or dropped on the window are read. Existing files are changed only by Rename (names, RN-9), by folder runs that move or delete originals (SPEC-folders FR-25) and by the audio tools (tags, SPEC-audio section 4), each only for the files on its list.
 - **SEC-7** What comes from files (names, tags, titles) is shown as plain text: never as a link, as markup or as an access key (`&`).
 - **SEC-8** PDFs, HEIC pictures and audio are parsed by Go code or inside WebAssembly (SPEC-thirdparty). The window gets decoded pixels only.
 
@@ -73,7 +73,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **DLG-2** The dialog belongs to DeskSafe's window, appears on top of it and blocks it.
 - **DLG-2a** Leftovers of a crash or power cut (`.desksafe-<digits>.tmp`, `.<file>.desksafe-tmp`) that are older than a day are deleted when DeskSafe first writes to the same folder again; the second kind only if its file is there.
 - **DLG-3** File types: "PDF files (*.pdf)" and "All files (*.*)"; Open offers multiple selection where the page asks for it; Save proposes a name and folder (per tool, section 6) and asks before overwriting. Rename uses Open with "All files (*.*)" only and the folder picker, both with multiple selection. The image tools use their own picture filter (SPEC-images IU-1) and the folder picker for one folder. The audio pages use "Audio (*.mp3;*.flac)" (SPEC-audio AU-2); Edit tags picks a cover with "Pictures (*.jpg;*.jpeg;*.png)" and saves pictures with a JPEG or PNG Save dialog (ED-6).
-- **DND-1** Files and folders dropped on the window go to the page that is shown, with their real paths, as if they had been chosen in its dialog: nothing is copied. Each page says which it takes: PDFs, pictures, one export, or anything (Rename). Folders are taken by Rename, by the audio tools and by the folder mode of Archive and of the image tools. Others produce an error line. While a job runs or a dialog is open, a drop is refused.
+- **DND-1** Files and folders dropped on the window go to the page that is shown, with their real paths, as if they had been chosen in its dialog: nothing is copied. Each page says which it takes: PDFs, pictures, one export, or anything (Rename). Folders are taken by Rename, by the audio tools and by the folder mode of Compress, Archive and the image tools. Others produce an error line. While a job runs or a dialog is open, a drop is refused.
 - **DND-1a** A page can show where to drop files with an area that has a dotted border (Proton Pass viewer, SPEC-passwords PIN-1). The rest of the window takes them all the same.
 
 ## 6. Interface
@@ -116,7 +116,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **DB-1** One section per category, in registry order: heading, then a grid of tool cards (as many columns as fit, cards at least 220 DIP wide).
 - **DB-2** A card shows the tool's glyph, name and one-line description. The whole card is one button: click, Enter or Space opens the tool page. Cards are reachable with Tab.
 - **DB-3** Search filters the cards as you type, matching name, description, category and keywords (case- and accent-insensitive, every word must match). Categories without matches are hidden; with no match at all, the page says "No tool matches "…"." `Enter` in the search box opens the first match, `Esc` clears it.
-- **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge and Compress, for pictures the image tools. The choice opens the tool with the files in it. For folders: every tool that takes them; for other files: Rename; for MP3 and FLAC also the audio tools.
+- **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge, Compress and Archive, for pictures the image tools. The choice opens the tool with the files in it. For folders: every tool that takes them; for other files: Rename; for MP3 and FLAC also the audio tools.
 
 ### 6.1 Merge
 
@@ -132,6 +132,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 
 - **PG-1** Open PDF… (or a drop) loads one file and lists its pages in order. A file that can't be read leaves the current one in place; the result line says why. If the list was changed while the new file was being read, DeskSafe asks as in UI-10b before replacing it.
 - **PG-2** (Or as thumbnails, the default, SPEC-preview.) Rows `Position · Page · Change`. Change reads `moved` when the row's page differs from the page at the same position in the remaining pages sorted ascending, so deleting alone marks nothing as moved.
+- **PG-1a** **Close PDF** empties the page; with unsaved changes it asks first (UI-10b).
 - **PG-3** Move up/down/top/bottom act on the selection (blocks move together); Reverse all reverses the list; Delete removes the selection; Reset restores the original list. Nothing is written until Save as….
 - **PG-4** Deleting every page is refused ("At least one page must stay.").
 - **PG-5** Enabled: moves and Delete with a selection; Reverse all with two or more pages; Reset when the list differs from the original; **Save as…** when a file is open.
@@ -144,7 +145,8 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 ### 6.3 Compress
 
 - **CP-1** **Add PDFs…** (or a drop) lists PDFs; Remove and Clear as on the image pages (SPEC-images section 5), with the same list, thumbnails, output choice and result column. Unreadable files are listed with the reason and skipped.
-- **CP-2** Levels Lossless / Medium (recommended, preselected) / High as radio buttons, with one line about the chosen one; the last choice is remembered (AR-9).
+- **CP-2** **Quality of pictures**: Unchanged / High (85) / Medium (75, recommended, preselected) / Low (55) as radio buttons, with one line about the chosen one; the last choice is remembered (AR-9). It is the quality of the result, as on the image pages (SF-121). The settings and the code call them `lossless`, `light`, `medium` and `strong`.
+- **CP-2a** A source switch **Files / Folder** as on the image pages; folder mode as SPEC-folders 7.4.
 - **CP-3** With one readable file, the output choice is hidden and Compress opens the Save dialog with `<name>-compressed.pdf` next to the original.
 - **CP-4** Its result: `before → after (change %) · k of n images re-encoded · duration`; when the file didn't get smaller, the line adds " · already well optimized" (the file is still written).
 - **CP-5** With several, each output is `<name>-compressed.pdf`, or the first free `… (n)`, next to its original or in the chosen folder. One file after the other, as the pictures of one use all CPUs. The result column shows the size after or the error, the result line the sums. After a cancel, finished files stay.
