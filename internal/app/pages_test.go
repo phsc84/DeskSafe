@@ -533,8 +533,8 @@ func TestFolderRun(t *testing.T) { // SPEC-folders
 	if s := w.screen(); s.Title != "Done with problems" || recycled.Load() != 2 {
 		t.Error(s.Title, recycled.Load())
 	}
-	l := w.table("problems")
-	if l.Count != 1 || l.Row(0).Cells[0].Text != "Failed" || l.Row(0).Cells[1].Text != "bad.png" {
+	l := w.table("results")
+	if l.Count != 3 || l.Row(1).Cells[0].Text != "Converted" || l.Row(1).Cells[1].Text != "a.png" || !strings.Contains(l.Row(1).Cells[2].Text, " → ") || l.Row(0).Cells[0].Text != "Failed" || l.Row(0).Cells[1].Text != "bad.png" {
 		t.Error(l.Count, l.Row(0))
 	}
 	w.saving("report", filepath.Join(w.dir, "report.csv"))

@@ -71,12 +71,12 @@ type folderMode struct {
 	began      time.Time
 	did        string // originals, of the run
 	rows       []folderrun.Row
-	problems   []problem
+	results    []result
 	err        error
 	took       time.Duration
 }
 
-type problem struct {
+type result struct {
 	group string
 	row   folderrun.Row
 }

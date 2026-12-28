@@ -17,7 +17,7 @@ var levels = []struct{ option, note string }{
 	{"lossless", "Pictures stay as they are; only the structure of the file is optimized. It looks exactly the same."},
 	{"light", "Slightly smaller file: JPEG pictures are saved again with quality 85, at most 3600 px" + otherPictures},
 	{"medium", "Smaller file: JPEG pictures are saved again with quality 75, at most 2400 px" + otherPictures},
-	{"strong", "Smallest file: JPEG pictures are saved again with quality 55, at most 1600 px" + otherPictures},
+	{"strong", "Smallest file: JPEG pictures are saved again with quality 60, at most 1600 px" + otherPictures},
 }
 
 const otherPictures = ". Others, and those in print colours, stay as they are."
@@ -46,7 +46,7 @@ func newCompress(c common) page {
 		}
 		return []view.Block{p.folder.source(), view.Row{ID: "level", Items: []view.Item{view.Label{Text: "&Quality of pictures"}, view.Field{ID: "level", Kind: view.Radio, Value: level,
 			Set:     func(v string) { level = v; p.remember(map[string]string{"level": v}) },
-			Options: []view.Option{{Value: "lossless", Text: "Unchanged"}, {Value: "light", Text: "High (85)"}, {Value: "medium", Text: "Medium (75, recommended)"}, {Value: "strong", Text: "Low (55)"}}}}},
+			Options: []view.Option{{Value: "lossless", Text: "Unchanged"}, {Value: "light", Text: "High (85)"}, {Value: "medium", Text: "Medium (75, recommended)"}, {Value: "strong", Text: "Low (60)"}}}}},
 			view.Text{ID: "note", Text: note, Quiet: true}}
 	}
 	p.run = func(files []*entry, dir string) {

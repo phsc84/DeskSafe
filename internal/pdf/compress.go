@@ -26,7 +26,7 @@ const (
 	// Medium re-encodes JPEG images at quality 75, capped at 2400 px on the
 	// longest side. Good for office documents and scans.
 	Medium
-	// Strong re-encodes JPEG images at quality 55, capped at 1600 px.
+	// Strong re-encodes JPEG images at quality 60, capped at 1600 px.
 	Strong
 )
 
@@ -37,7 +37,7 @@ func (l Level) params() (quality, maxDim int) {
 	case Medium:
 		return 75, 2400
 	case Strong:
-		return 55, 1600
+		return 60, 1600
 	}
 	return 0, 0
 }

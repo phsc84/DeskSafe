@@ -199,13 +199,13 @@ func TestFolderTexts(t *testing.T) {
 	if got := lines(m.totals()); got != "158 converted · 3 skipped · 2 failed · 4 min 21 s\n1.2 MB → 820 B\nOriginals: 100 moved to the Recycle Bin · 55 deleted permanently · 0 kept" {
 		t.Error(got)
 	}
-	l := problemsOf([]folderrun.Row{{Path: "a", Outcome: folderrun.Skipped, Reason: "z"}, {Path: "b", Outcome: folderrun.Converted}, {Path: "c", Outcome: folderrun.Converted, Original: folderrun.Kept, Reason: "y"},
-		{Path: "d", Outcome: folderrun.Failed, Reason: "x"}, {Path: "e", Outcome: folderrun.Failed, Reason: "a"}}) // FR-22
+	l := resultsOf([]folderrun.Row{{Path: "a", Outcome: folderrun.Skipped, Reason: "z"}, {Path: "b", Outcome: folderrun.Converted}, {Path: "c", Outcome: folderrun.Converted, Original: folderrun.Kept, Reason: "y"},
+		{Path: "d", Outcome: folderrun.Failed, Reason: "x"}, {Path: "e", Outcome: folderrun.Failed, Reason: "a"}}, "converted") // FR-22
 	got := ""
 	for _, x := range l {
 		got += x.row.Path
 	}
-	if got != "edca" {
+	if got != "edcab" {
 		t.Error(got)
 	}
 }

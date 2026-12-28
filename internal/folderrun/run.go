@@ -122,6 +122,7 @@ type run struct {
 	del      Originals
 	noBin    bool
 	names    fsutil.Names
+	away     originalsDirs
 	progress func(Progress)
 	stop     context.CancelCauseFunc
 
@@ -174,6 +175,15 @@ func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func
 			continue
 		}
 		r.count(&rows[i])
+	}
+	if o.MoveOriginals {
+		rels := make([]string, len(todo))
+		for k, i := range todo {
+			rels[k] = files[i].Rel
+		}
+		r.away.root = OriginalsDir(o.Root)
+		r.away.prepare(rels)
+		defer r.away.tidy()
 	}
 	r.pending = len(todo)
 	r.report()
@@ -255,10 +265,14 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	if keep == "" {
 		keep = r.whyKeep(ctx, in, before, out, row.After)
 	}
+	dir := ""
+	if keep == "" && r.o.MoveOriginals { // still held, as this can take a while
+		dir, keep = r.away.ready(ctx, f.Rel)
+	}
 	if keep == "" {
 		held.Close() //nolint:errcheck // only read
 		if r.o.MoveOriginals {
-			row.Original, keep = r.move(in, f.Rel)
+			row.Original, keep = r.move(in, dir)
 		} else {
 			row.Original, keep = r.delete(in)
 		}
@@ -373,13 +387,9 @@ func (r *run) complete(tmp string, original fs.FileInfo) error {
 	return fsutil.CopyTimes(original, tmp)
 }
 
-// move puts a converted original into the folder for originals, below the same subfolders (FM-1).
-func (r *run) move(path, rel string) (how, keep string) {
-	dir := filepath.Join(OriginalsDir(r.o.Root), filepath.Dir(rel))
-	err := os.MkdirAll(dir, 0o755)
-	if err == nil {
-		_, err = r.names.Move(path, dir, filepath.Base(rel))
-	}
+// move puts a converted original into its folder of originalsDirs (FM-1).
+func (r *run) move(path, dir string) (how, keep string) {
+	_, err := r.names.Move(path, dir, filepath.Base(path))
 	if err != nil {
 		return "", "couldn't be moved: " + fsutil.Reason(err)
 	}
