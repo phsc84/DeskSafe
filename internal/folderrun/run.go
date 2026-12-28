@@ -76,17 +76,20 @@ type RunOptions struct {
 	// DeletePermanently was confirmed for this run (FR-12a). It only counts
 	// on drives without a Recycle Bin.
 	DeletePermanently bool
-	// MoveOriginals puts converted originals into OriginalsDir instead (FM-1).
+	// MoveOriginals puts converted originals into Options.OriginalsDir instead (FM-1).
 	MoveOriginals bool
 }
 
 // away reports whether originals leave their place.
 func (o *RunOptions) away() bool { return o.DeleteOriginals || o.MoveOriginals }
 
-// OriginalsDir is the folder for moved originals: beside the chosen one, so that it is on the same drive. It is
-// "" for a whole drive or share, which has nothing beside it (FM-2).
-func OriginalsDir(root string) string {
-	root = filepath.Clean(root)
+// OriginalsDir is the folder for moved originals: MoveTo, or one beside the chosen folder, so that it is on the
+// same drive. It is "" for a whole drive or share, which has nothing beside it (FM-2).
+func (o Options) OriginalsDir() string {
+	if o.MoveTo != "" {
+		return filepath.Clean(o.MoveTo)
+	}
+	root := filepath.Clean(o.Root)
 	if rest := root[len(filepath.VolumeName(root)):]; rest == "" || rest == string(filepath.Separator) {
 		return ""
 	}
@@ -98,22 +101,38 @@ func OriginalsDir(root string) string {
 func CanMove(o Options) error { return canMove(o, strings.EqualFold) }
 
 func canMove(o Options, same func(a, b string) bool) error {
-	to := OriginalsDir(o.Root)
-	if to == "" {
-		return errors.New("The originals of a whole drive can't be moved, as there is no place beside it. Choose a folder on it.")
+	to := o.OriginalsDir()
+	switch {
+	case to == "":
+		return errors.New("The originals of a whole drive have no place beside it. Choose a folder for them on another drive.")
+	case within(to, o.Root, same): // the next run would find them again
+		return errors.New("The folder for the originals is in the folder they come from. Choose another one.")
+	// They are meant to be deleted together, so nothing else may be there.
+	case within(o.Root, to, same):
+		return errors.New("The folder for the originals contains the folder they come from. Choose another one.")
+	case o.OutDir != "" && within(o.OutDir, to, same):
+		return errors.New("The originals will be moved to the output folder. Choose another one.")
 	}
-	if o.OutDir == "" {
-		return nil
-	}
-	// They are meant to be deleted together, so no output may get there.
-	for dir := filepath.Clean(o.OutDir); ; dir = filepath.Dir(dir) {
-		if same(dir, to) {
-			return errors.New("The originals will be moved to the output folder. Choose another one.")
+	return nil
+}
+
+// within reports whether path is dir or below it.
+func within(path, dir string, same func(a, b string) bool) bool {
+	for path, dir = filepath.Clean(path), filepath.Clean(dir); ; path = filepath.Dir(path) {
+		if same(path, dir) {
+			return true
 		}
-		if dir == filepath.Dir(dir) {
-			return nil
+		if path == filepath.Dir(path) {
+			return false
 		}
 	}
+}
+
+// mustCopy reports whether originals can't simply be renamed into their folder: a cloud service would undo that,
+// and it is impossible from one drive or share to another.
+func mustCopy(o Options) bool {
+	to := o.OriginalsDir()
+	return !strings.EqualFold(filepath.VolumeName(filepath.Clean(o.Root)), filepath.VolumeName(to)) || inCloud(o.Root) || o.MoveTo != "" && inCloud(to)
 }
 
 type run struct {
@@ -122,7 +141,7 @@ type run struct {
 	del      Originals
 	noBin    bool
 	names    fsutil.Names
-	cloud    bool // a cloud service keeps the originals in step
+	copies   bool // originals are moved by a checked copy
 	progress func(Progress)
 	stop     context.CancelCauseFunc
 
@@ -146,6 +165,9 @@ func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func
 		same := func(a, b string) bool { return strings.EqualFold(a, b) || fsutil.SameFile(a, b) }
 		if err := canMove(o.Options, same); err != nil {
 			return nil, Progress{}, err
+		}
+		if o.MoveTo != "" && !reachable(o.MoveTo) { // it was chosen, so it isn't made here
+			return nil, Progress{}, errors.New("The folder for the originals can't be reached any more.")
 		}
 		o.DeleteOriginals, o.DeletePermanently = false, false
 	}
@@ -176,7 +198,7 @@ func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func
 		}
 		r.count(&rows[i])
 	}
-	r.cloud = o.MoveOriginals && inCloud(o.Root)
+	r.copies = o.MoveOriginals && mustCopy(o.Options)
 	r.pending = len(todo)
 	r.report()
 
@@ -377,9 +399,9 @@ func (r *run) complete(tmp string, original fs.FileInfo) error {
 
 // move puts a converted original into the folder for originals, below the same subfolders (FM-1).
 func (r *run) move(held *os.File, before fs.FileInfo, path, rel string) (how, keep string) {
-	dir := filepath.Join(OriginalsDir(r.o.Root), filepath.Dir(rel))
+	dir := filepath.Join(r.o.OriginalsDir(), filepath.Dir(rel))
 	err := os.MkdirAll(dir, 0o755)
-	if err == nil && r.cloud {
+	if err == nil && r.copies {
 		err = r.moveByCopy(held, before, path, dir)
 	} else if err == nil {
 		held.Close() //nolint:errcheck // only read

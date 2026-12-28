@@ -37,7 +37,8 @@ func (m *folderMode) run(permanently bool) {
 		},
 		reported: func(p core.Progress) { m.progress = p },
 		done: func(err error, took time.Duration) {
-			m.step, m.err, m.took, m.rows, m.progress, m.originals = finished, err, took, rows, total, stay
+			m.step, m.err, m.took, m.rows, m.progress = finished, err, took, rows, total
+			m.dontDelete()
 			m.results = resultsOf(rows, m.work.done)
 		}})
 	if !started {
@@ -140,7 +141,7 @@ func (m *folderMode) totals() []string {
 		out = append(out, size(p.Before)+" → "+size(p.After))
 		switch m.did {
 		case move:
-			out = append(out, "Originals: "+count(p.Moved)+" moved to "+folderrun.OriginalsDir(m.root)+" · "+count(p.Kept)+" kept")
+			out = append(out, "Originals: "+count(p.Moved)+" moved to "+m.options().OriginalsDir()+" · "+count(p.Kept)+" kept")
 		case away:
 			out = append(out, "Originals: "+join(" · ", when(p.Recycled > 0 || p.DeletedPermanently == 0, count(p.Recycled)+" moved to the Recycle Bin"),
 				when(p.DeletedPermanently > 0, count(p.DeletedPermanently)+" deleted permanently"), count(p.Kept)+" kept"))

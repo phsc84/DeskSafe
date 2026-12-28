@@ -59,7 +59,8 @@ type folderMode struct {
 	skip      bool   // FR-7
 	also      bool   // FP-2
 	all       bool   // FC-1
-	originals string // stay, move or away; never remembered (FR-8)
+	originals string // stay, move or away (FR-8)
+	moveTo    string // the folder chosen for moved originals, "" for the one beside root (FM-1)
 
 	scan     *folderrun.Scan
 	scanText string // instead of what a scan found
@@ -101,15 +102,23 @@ func (m *folderMode) source() view.Block {
 
 func (m *folderMode) set(on bool) {
 	if m.on != on {
-		m.on, m.originals = on, stay
+		m.on = on
+		m.dontDelete()
 		m.c.clear()
 		m.rescan()
 	}
 }
 
-// opened: moving or deleting originals has to be chosen each time (FR-8), so the questions don't wait for the user either.
+// dontDelete: deleting originals has to be chosen for each run, everything else stays as it is (FR-8).
+func (m *folderMode) dontDelete() {
+	if m.originals == away {
+		m.originals = stay
+	}
+}
+
+// opened: the questions before deleting don't wait for the user either.
 func (m *folderMode) opened(bool) {
-	if m.originals = stay; m.step == confirming || m.step == confirmingPermanent {
+	if m.dontDelete(); m.step == confirming || m.step == confirmingPermanent {
 		m.step = choosing
 	}
 }
@@ -138,16 +147,23 @@ func (m *folderMode) moved(moves core.Moves) {
 	if m.out != "" {
 		m.out = moves.Of(m.out)
 	}
+	if m.moveTo != "" {
+		m.moveTo = moves.Of(m.moveTo)
+	}
+}
+
+func (m *folderMode) options() folderrun.Options {
+	o := folderrun.Options{Root: m.root, Subfolders: m.subs, SkipExisting: m.skip, MoveTo: m.moveTo}
+	if m.inOut {
+		o.OutDir = m.out
+	}
+	return o
 }
 
 // request is what a scan and a run have in common.
 func (m *folderMode) request() (folderrun.Options, folderrun.Tool, error) {
-	o := folderrun.Options{Root: m.root, Subfolders: m.subs, SkipExisting: m.skip}
-	if m.inOut {
-		o.OutDir = m.out
-	}
 	t, err := m.tool(m)
-	return o, t, err
+	return m.options(), t, err
 }
 
 // rescan counts the files again (FR-4); one that is going on is given up.
@@ -220,6 +236,12 @@ func (m *folderMode) chooseOut() {
 	m.c.a.choosePath(m.c, func(d dialog.Dialogs) (string, error) { return d.OpenFolder("Choose the output folder") }, func(p string) {
 		m.out, m.inOut = p, true
 		m.rescan()
+	})
+}
+
+func (m *folderMode) chooseOriginals() {
+	m.c.a.choosePath(m.c, func(d dialog.Dialogs) (string, error) { return d.OpenFolder("Choose the folder for the originals") }, func(p string) {
+		m.moveTo, m.originals = p, move
 	})
 }
 
@@ -327,13 +349,14 @@ func (m *folderMode) showOriginals(s *view.Screen) {
 	if m.work.deletes {
 		options = append(options, view.Option{Value: away, Text: "Delete", Tip: "Each after its new file has been checked."})
 	}
-	to := ""
-	if m.originals == move && m.root != "" {
-		to = folderrun.OriginalsDir(m.root)
+	to := m.moveTo
+	if to == "" && m.originals == move && m.root != "" {
+		to = m.options().OriginalsDir()
 	}
 	s.Blocks = append(s.Blocks, view.Row{ID: "originals", Items: []view.Item{view.Label{Text: "O&riginals"},
 		view.Field{ID: "originals", Kind: view.Radio, Value: m.originals, Options: options, Set: func(v string) { m.originals = v }},
-		view.Label{ID: "to", Text: view.Escape(to), Tip: to, Quiet: true, Fill: true}}})
+		view.Label{ID: "to", Text: view.Escape(to), Tip: to, Quiet: true, Fill: true},
+		view.Button{ID: "choose-originals", Text: "Choose &where…", Tip: "Choose the folder for the originals", Do: m.chooseOriginals}}})
 }
 
 // cantMove is the reason why the originals can't be moved as chosen (FM-2).
@@ -341,11 +364,7 @@ func (m *folderMode) cantMove() error {
 	if m.originals != move || m.root == "" {
 		return nil
 	}
-	o := folderrun.Options{Root: m.root}
-	if m.inOut {
-		o.OutDir = m.out
-	}
-	return folderrun.CanMove(o)
+	return folderrun.CanMove(m.options())
 }
 
 const slowNote = "PDF/A converts one file at a time, up to half a second per page: large folders can take hours."

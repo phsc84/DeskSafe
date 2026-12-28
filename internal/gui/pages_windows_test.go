@@ -385,6 +385,8 @@ func TestPicturePagesFit(t *testing.T) {
 	p.set("filter", "all")
 	p.wait("the scan", scanned)
 	p.fits("convert-folder")
+	p.set("originals", "move")
+	p.fits("convert-folder-move")
 	p.set("originals", "delete")
 	p.click("run")
 	p.fits("convert-confirm")
