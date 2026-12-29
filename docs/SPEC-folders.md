@@ -91,7 +91,7 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 │                                                                │
 │ ▾ Failed (4)                                                   │
 │   2021\IMG_0003.HEIC   HEIC variant not supported (iPhone …)   │
-│ ▾ Original kept (4)                                            │
+│ ▾ Converted, original kept (4)                                 │
 │   2022\IMG_1200.HEIC   EXIF too large, not kept                │
 │ ▸ Skipped (3)                                                  │
 │                                                                │
@@ -99,9 +99,9 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 └────────────────────────────────────────────────────────────────┘
 ```
 
-- **FR-20** When the run ends, the summary takes the place of the progress. Heading: **Done**, **Done with problems** (any failed file or kept original), **Cancelled**, or **Failed** (the run itself couldn't continue, e.g. the folder disappeared).
+- **FR-20** When the run ends, the summary takes the place of the progress. Heading: **Done**, **Done with problems** (any failed file), **Done – please check N files** (none failed, but N originals were kept: their new files are there, but may lack something, SF-129), **Cancelled**, or **Failed** (the run itself couldn't continue, e.g. the folder disappeared).
 - **FR-21** Totals: converted, skipped, failed, duration, size before → after; with FR-8 also originals moved to the Recycle Bin, originals deleted permanently (only if any), and originals kept.
-- **FR-22** One list of all files of the run: first everything that needs a look, sorted by outcome (Failed, Original kept, Skipped), then by reason and path; then the finished files by path (SF-123). It has the outcome, the path relative to the folder and the details: the reason, or for a finished file its size before → after and the warnings.
+- **FR-22** One list of all files of the run: first everything that needs a look, sorted by outcome (Failed, Converted/Resized/Compressed, original kept, Skipped), then by reason and path; then the finished files by path (SF-123). It has the outcome, the path relative to the folder and the details: the reason, which says what is different or missing in the new file, or for a finished file its size before → after and the warnings.
 - **FR-23** Buttons: **Show in Explorer** (the output folder, or the chosen folder for *Next to each original*); **Save report…** opens the Save dialog with `DeskSafe-<tool>-<yyyy-mm-dd-hhmm>.csv` in Documents and writes one row per file: relative path, output, outcome, reason, size before, size after, original (`recycled` / `deleted permanently` / `kept` / –), warnings. UTF-8 with BOM, separator `;`, so Excel opens it directly; a text that starts with `=`, `+`, `-` or `@` gets a leading `'`, so Excel doesn't run a file name as a formula. **Close** returns to the page, whose result line keeps the totals (FR-21) until the next run.
 - **FR-24** The report can be saved until **Close**.
 
@@ -112,7 +112,7 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 - **FP-1** Files `*.pdf`. One file at a time (PA-5 memory, API-1); the per-file limits PA-7 (size), PA-9 (timeout) and PA-10 (errors) apply to each file, and a failure only fails that file (IM-12).
 - **FP-2** Each file is analysed first (SPEC-pdfa section 4). Blocking findings (AN-2) → skipped with the message. Files already marked PDF/A → skipped ("already PDF/A-2b"), unless **Also convert files already marked PDF/A** (off by default) is on. Warnings (AN-3) don't stop a file; they go into the report.
 - **FP-3** Names: `<name>-pdfa.pdf` (as PU-3). With **Delete originals**, the output takes the original's name `<name>.pdf` instead, so the folder looks the same afterwards: the output is written as `<name>-pdfa.pdf` (IM-11), verified, the original is deleted (FR-10), and then the output is renamed to `<name>.pdf`. If the original stays (any FR-9 reason), the output keeps `<name>-pdfa.pdf`. A crash between deleting and renaming leaves `<name>-pdfa.pdf`, which FR-7 recognises as already converted. For FR-7, a file counts as already converted when `<name>-pdfa.pdf` exists, or, with *Delete originals*, when `<name>.pdf` itself is marked PDF/A-2b (FP-2).
-- **FP-4** Verification: every CK-1 check passed. A failed check → the output is written, the original stays ("basic check failed: …"). This includes a PDF that Ghostscript couldn't read completely (CK-1, SF-55).
+- **FP-4** Verification: every CK-1 check passed. A failed check → the output is written, the original stays ("the new file may not be valid PDF/A, a check failed: …"). This includes a PDF that Ghostscript couldn't read completely (CK-1, SF-55).
 - **FP-5** The original also stays when the conversion loses content, i.e. with these AN-3 findings: attachments, form fields, fonts not embedded, a damaged file (SF-69), layers that are only printed (SF-73), or a file structure that had to be repaired (AN-2 warning). Digital signatures count too: the converted file is a new, unsigned document. So do notes, links and media that Ghostscript leaves out (AN-3, SF-47), and document properties that it doesn't keep, such as a copyright (AN-3, SF-60). The tags for screen readers don't count, as most Office files have them; the warning names them. Removing scripts or an owner-only encryption and converting colours to RGB don't keep it. The confirmation (FR-12) says so.
 - **FP-6** The scan result and the confirmation (FR-12) say that PDF/A converts one file at a time and that large folders can take hours (up to half a second per page, PPERF-3).
 

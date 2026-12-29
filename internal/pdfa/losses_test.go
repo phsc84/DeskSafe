@@ -65,7 +65,7 @@ const (
 
 // TestRemovedNotesNamed: what Ghostscript leaves out is named, and a folder run keeps the original (FP-5, SF-47).
 func TestRemovedNotesNamed(t *testing.T) {
-	loss := []string{"notes, links or media are removed"}
+	loss := []string{"notes, links or media are missing in the new file"}
 	for name, c := range map[string]struct {
 		file     string
 		losses   []string

@@ -90,17 +90,18 @@ func (m *folderMode) showProgress(s *view.Screen) {
 func capital(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 
 // resultsOf are the files the summary lists (FR-22): failed, original kept, skipped, each by reason, then the
-// others.
+// others. A kept original is no failure: its new file is there (SF-129).
 func resultsOf(rows []folderrun.Row, done string) []result {
 	done = capital(done)
-	order := map[string]int{"Failed": 0, "Original kept": 1, "Skipped": 2, done: 3}
+	kept := done + originalKept
+	order := map[string]int{"Failed": 0, kept: 1, "Skipped": 2, done: 3}
 	var out []result
 	for _, r := range rows {
 		switch {
 		case r.Outcome == folderrun.Failed:
 			out = append(out, result{"Failed", r})
 		case r.Original == folderrun.Kept:
-			out = append(out, result{"Original kept", r})
+			out = append(out, result{kept, r})
 		case r.Outcome == folderrun.Skipped:
 			out = append(out, result{"Skipped", r})
 		default:
@@ -117,6 +118,8 @@ func resultsOf(rows []folderrun.Row, done string) []result {
 	return out
 }
 
+const originalKept = ", original kept"
+
 // heading is that of the summary (FR-20).
 func (m *folderMode) heading() string {
 	switch {
@@ -124,8 +127,10 @@ func (m *folderMode) heading() string {
 		return "Cancelled"
 	case m.err != nil:
 		return "Failed"
-	case m.progress.Failed > 0 || m.progress.Kept > 0:
+	case m.progress.Failed > 0:
 		return "Done with problems"
+	case m.progress.Kept > 0:
+		return "Done – please check " + plural(m.progress.Kept, "file")
 	}
 	return "Done"
 }
@@ -161,9 +166,9 @@ func (m *folderMode) showSummary(s *view.Screen) {
 		s.Blocks = append(s.Blocks, view.Text{ID: "total-" + count(i), Text: t})
 	}
 	if len(m.results) > 0 {
-		tones := map[string]view.Tone{"Failed": view.Problem, "Original kept": view.Warning}
+		tones := map[string]view.Tone{"Failed": view.Problem, capital(m.work.done) + originalKept: view.Warning}
 		s.Blocks = append(s.Blocks, view.Table{ID: "results", Name: "Files of this run", Count: len(m.results), SortCol: -1,
-			Columns: []view.Column{{Title: "Outcome", Width: 120}, {Title: "File", Width: 240, Grow: 2}, {Title: "Details", Width: 240, Grow: 2}},
+			Columns: []view.Column{{Title: "Outcome", Width: 190}, {Title: "File", Width: 240, Grow: 2}, {Title: "Details", Width: 240, Grow: 2}},
 			Row: func(i int) view.Rec {
 				p := m.results[i]
 				return view.Rec{Tip: p.row.Path + "\n" + p.row.Reason, Cells: []view.Cell{{Text: p.group, Tone: tones[p.group]}, {Text: p.row.Path, Path: true}, {Text: p.row.Reason}}}

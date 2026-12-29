@@ -33,7 +33,7 @@ func TestHiddenStaysHidden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(a.Losses, "layers for printing are removed") {
+	if !slices.Contains(a.Losses, "layers for printing are missing in the new file") {
 		t.Errorf("losses %q", a.Losses)
 	}
 	dir := t.TempDir()
@@ -76,7 +76,7 @@ func TestHiddenStaysHidden(t *testing.T) {
 func TestFieldsWithoutLook(t *testing.T) {
 	for v, c := range map[string]struct{ warning, loss string }{
 		"(a)":        {"may look different", "form fields may no longer be editable"},
-		"<FEFF0391>": {"it will be wrong in the new file", "the text of form fields is wrong"},
+		"<FEFF0391>": {"it will be wrong in the new file", "the text of some form fields is wrong in the new file"},
 	} {
 		a, err := Analyze(t.Context(), withAnnotations(t, "/AcroForm<</Fields[6 0 R]/DA(/F 9 Tf)>>", "<</Type/Annot/Subtype/Widget/T(f)/FT/Tx/DA(/F 9 Tf)/V"+v+"/Rect[0 0 9 9]/F 4>>"))
 		if err != nil {

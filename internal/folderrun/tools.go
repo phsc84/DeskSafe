@@ -322,7 +322,7 @@ func (t PDFA) Convert(ctx context.Context, in, tmp string, _ bool) (Outcome, err
 	o := Outcome{Warnings: append([]string{}, a.Warnings...)}
 	keep := append([]string{}, a.Losses...) // FP-5
 	if len(r.Failed) > 0 {                  // FP-4
-		failed := "basic check failed: " + strings.Join(r.Failed, ", ")
+		failed := "the new file may not be valid PDF/A, a check failed: " + strings.Join(r.Failed, ", ")
 		o.Warnings = append(o.Warnings, failed)
 		keep = append([]string{failed}, keep...)
 	}

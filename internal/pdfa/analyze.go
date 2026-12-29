@@ -81,7 +81,7 @@ func (f *facts) aboutForm(a *Analysis) {
 	a.Losses = append(a.Losses, "form fields may no longer be editable")
 	if f.looks.Wrong > 0 {
 		a.Warnings = append(a.Warnings, "The text of some form fields can't be drawn: it will be wrong in the new file.")
-		a.Losses = append(a.Losses, "the text of form fields is wrong")
+		a.Losses = append(a.Losses, "the text of some form fields is wrong in the new file")
 	} else if f.looks.Undrawn > 0 {
 		a.Warnings = append(a.Warnings, "Some form fields don't say how their text looks; it is drawn anew and may look different.")
 	}
@@ -107,14 +107,14 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 		// AN-2: Ghostscript repairs many broken files, so conversion stays
 		// possible; the warning says why there are no details.
 		a.Warnings = append(a.Warnings, "The file structure couldn't be read completely; Ghostscript will try to repair it.")
-		a.Losses = append(a.Losses, "the file had to be repaired")
+		a.Losses = append(a.Losses, "something may be missing: the original is damaged and had to be repaired")
 		return a, nil
 	}
 	a.Version, a.Pages, a.PDFA = f.version, f.pages, f.claim
 	w := &a.Warnings
 	if f.damaged {
 		*w = append(*w, "The file is damaged: a part can't be read and may be missing.")
-		a.Losses = append(a.Losses, "the file is damaged")
+		a.Losses = append(a.Losses, "something may be missing: a part of the original is damaged")
 	}
 	if f.encrypted {
 		*w = append(*w, "Encryption is removed (PDF/A doesn't allow it).")
@@ -124,16 +124,16 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 	}
 	if f.attachments {
 		*w = append(*w, "Attachments are removed.")
-		a.Losses = append(a.Losses, "attachments are removed")
+		a.Losses = append(a.Losses, "attachments are missing in the new file")
 	}
 	f.aboutForm(a)
 	if f.byUse {
 		*w = append(*w, "Layers that are only shown on the screen, or only printed, stay as they are on the screen.")
-		a.Losses = append(a.Losses, "layers for printing are removed")
+		a.Losses = append(a.Losses, "layers for printing are missing in the new file")
 	}
 	if f.signed {
 		*w = append(*w, "Digital signatures are lost: the converted file is a new, unsigned document.")
-		a.Losses = append(a.Losses, "digital signatures are lost")
+		a.Losses = append(a.Losses, "the new file has no digital signature")
 	}
 	if f.unembedded > 0 {
 		font := "fonts are"
@@ -141,18 +141,18 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 			font = "font is"
 		}
 		*w = append(*w, fmt.Sprintf("%d %s not embedded; similar fonts are substituted, so text may look different.", f.unembedded, font))
-		a.Losses = append(a.Losses, "fonts are not embedded")
+		a.Losses = append(a.Losses, "text may look different: fonts weren't embedded in the original, so similar ones were used")
 	}
 	if f.unprinted > 0 || f.actions { // Ghostscript leaves them out without a word (SF-47)
 		*w = append(*w, "Notes, links and media that aren't printed, and links that start programs, are removed (PDF/A doesn't allow them).")
-		a.Losses = append(a.Losses, "notes, links or media are removed")
+		a.Losses = append(a.Losses, "notes, links or media are missing in the new file")
 	}
 	if f.tagged {
 		*w = append(*w, "The structure for screen readers is removed.")
 	}
 	if f.moreAbout {
 		*w = append(*w, "Only the title, author, subject, keywords and date in the document's properties are kept.")
-		a.Losses = append(a.Losses, "document properties are removed")
+		a.Losses = append(a.Losses, "some document properties are missing in the new file")
 	}
 	if f.printColours {
 		*w = append(*w, "Print colours are converted to RGB.")
