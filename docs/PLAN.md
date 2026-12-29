@@ -35,7 +35,7 @@
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-130, RF-58.
+Next free IDs: SF-132, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
 
@@ -172,6 +172,8 @@ Next free IDs: SF-130, RF-58.
 | SF-127 | Low | Found by the user 2026-12-28: the folder for moved originals couldn't be chosen. | *Choose…* is always in the row *Originals*. To another drive or share, originals are moved by the checked copy (FM-1, FM-2). | Done |
 | SF-128 | Low | Asked for by the user 2026-12-28: the three buttons for folders in a folder run had three names, and only one folder had a colon before it. | All are called *Choose…*, and a text with a colon stands before each folder; *Move to a separate folder* is now *Move to this folder:* (FR-1, FR-8). | Done |
 | SF-129 | Low | Found by the user 2026-12-29: "Done with problems", "Original kept" and "fonts are not embedded" read as if the conversion to PDF/A had failed. | Without a failed file, the heading is *Done – please check N files*; the outcome is *Converted, original kept*, and the details say what may be different in the new file (FR-20, FR-22). | Done |
+| SF-130 | Low | Found by the user 2026-12-29: after *Delete* in iCloud Drive, two PDF/A files kept `-pdfa` in their names, "in use". The Recycle Bin takes about 3 s there; meanwhile iCloud uploads the new file and holds it, 2 to 10 s for 17 MB (measured). | A name that is in use is tried again after the last file, as long as others get theirs or for 30 s (FP-3). | Done |
+| SF-131 | Low | Found by the user 2026-12-29: long details in the summary didn't fit. | The selected row is shown in full below the table; a file that is PDF/A already no longer gets a note about it when converting it again was chosen (FR-22). | Done |
 
 ## Refactoring: round 4, level 3
 

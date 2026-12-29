@@ -73,6 +73,7 @@ type folderMode struct {
 	did        string // originals, of the run
 	rows       []folderrun.Row
 	results    []result
+	selected   []int // of results
 	err        error
 	took       time.Duration
 }
