@@ -39,7 +39,7 @@ func (m *folderMode) run(permanently bool) {
 		done: func(err error, took time.Duration) {
 			m.step, m.err, m.took, m.rows, m.progress = finished, err, took, rows, total
 			m.dontDelete()
-			m.results = resultsOf(rows, m.work.done)
+			m.results, m.selected = resultsOf(rows, m.work.done), nil
 		}})
 	if !started {
 		return
@@ -105,7 +105,11 @@ func resultsOf(rows []folderrun.Row, done string) []result {
 		case r.Outcome == folderrun.Skipped:
 			out = append(out, result{"Skipped", r})
 		default:
-			r.Reason = join(" · ", size(r.Before)+" → "+size(r.After), strings.Join(r.Warnings, "; "))
+			notes := make([]string, len(r.Warnings))
+			for i, w := range r.Warnings {
+				notes[i] = strings.TrimSuffix(w, ".")
+			}
+			r.Reason = join(" · ", size(r.Before)+" → "+size(r.After), strings.Join(notes, "; "))
 			out = append(out, result{done, r})
 		}
 	}
@@ -168,11 +172,12 @@ func (m *folderMode) showSummary(s *view.Screen) {
 	if len(m.results) > 0 {
 		tones := map[string]view.Tone{"Failed": view.Problem, capital(m.work.done) + originalKept: view.Warning}
 		s.Blocks = append(s.Blocks, view.Table{ID: "results", Name: "Files of this run", Count: len(m.results), SortCol: -1,
+			Single: true, Selected: m.selected, Select: func(l []int) { m.selected = l },
 			Columns: []view.Column{{Title: "Outcome", Width: 190}, {Title: "File", Width: 240, Grow: 2}, {Title: "Details", Width: 240, Grow: 2}},
 			Row: func(i int) view.Rec {
 				p := m.results[i]
 				return view.Rec{Tip: p.row.Path + "\n" + p.row.Reason, Cells: []view.Cell{{Text: p.group, Tone: tones[p.group]}, {Text: p.row.Path, Path: true}, {Text: p.row.Reason}}}
-			}})
+			}}, m.details())
 	}
 	shut := func() {
 		m.step = choosing
@@ -188,6 +193,15 @@ func (m *folderMode) showSummary(s *view.Screen) {
 	s.Keys["Esc"] = shut
 	s.Blocks = append(s.Blocks, view.Row{ID: "bar", Items: []view.Item{view.Button{ID: "show", Text: "Show in &Explorer", Do: func() { m.c.reveal(m.outDir()) }},
 		view.Button{ID: "report", Text: "Save &report…", Do: m.report}, view.Space{}, view.Button{ID: "close", Text: "&Close", Tip: "Esc", Primary: true, Do: shut}}})
+}
+
+// details is the selected row in full, as the table has only one line for it (SF-131).
+func (m *folderMode) details() view.Block {
+	if len(m.selected) == 0 {
+		return view.Text{ID: "details", Text: "Select a file to read its details in full.", Quiet: true}
+	}
+	r := m.results[m.selected[0]]
+	return view.Text{ID: "details", Text: r.row.Path + "\n" + r.group + ": " + r.row.Reason}
 }
 
 func (m *folderMode) outDir() string {

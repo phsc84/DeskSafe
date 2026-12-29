@@ -87,6 +87,9 @@ func (f *facts) aboutForm(a *Analysis) {
 	}
 }
 
+// AlreadyMarked begins the warning about a file that is PDF/A already.
+const AlreadyMarked = "Already marked as "
+
 // Analyze reads a PDF's structure, without rendering pages (AN-4).
 func Analyze(ctx context.Context, path string) (*Analysis, error) {
 	fi, err := os.Stat(path)
@@ -158,7 +161,7 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 		*w = append(*w, "Print colours are converted to RGB.")
 	}
 	if f.claim != nil {
-		*w = append(*w, fmt.Sprintf("Already marked as %s. Converting again is possible but usually not needed.", f.claim))
+		*w = append(*w, fmt.Sprintf(AlreadyMarked+"%s. Converting again is possible but usually not needed.", f.claim))
 	}
 	return a, nil
 }

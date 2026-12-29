@@ -41,6 +41,8 @@ type Row struct {
 	After    int64
 	Original string
 	Warnings []string
+
+	late *lateName
 }
 
 // Progress are the counters of a run (FR-15).
@@ -213,6 +215,7 @@ func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func
 		Finished: func(k int, row Row) { rows[todo[k]] = row; r.finished(&row) },
 	})
 
+	r.nameLate(ctx, rows)
 	done := rows[:0]
 	for _, row := range rows {
 		if row.Outcome != "" {
@@ -368,22 +371,6 @@ func (r *run) whyKeep(ctx context.Context, in string, before fs.FileInfo, out st
 		return "the output couldn't be written to the drive for certain"
 	}
 	return ""
-}
-
-// takeName gives an output its final name after the original is gone, if it has another one (FP-3).
-func (r *run) takeName(row *Row, out string, before fs.FileInfo) {
-	name := filepath.Base(row.Path)
-	final := r.t.FinalName(name)
-	if final == r.t.OutputNames(name)[0] {
-		return
-	}
-	to := filepath.Join(filepath.Dir(out), final)
-	if err := fsutil.RenameNoReplace(out, to); err != nil {
-		row.Warnings = append(row.Warnings, "couldn't be renamed to "+final+": "+fsutil.Reason(err))
-		return
-	}
-	fsutil.CopyTimes(before, to) //nolint:errcheck // Windows may keep other times for a reused name
-	row.Output = final
 }
 
 // complete gives a written output the original's times (FR-7a) and, before

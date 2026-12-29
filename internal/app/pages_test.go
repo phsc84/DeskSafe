@@ -537,6 +537,11 @@ func TestFolderRun(t *testing.T) { // SPEC-folders
 	if l.Count != 3 || l.Row(1).Cells[0].Text != "Converted" || l.Row(1).Cells[1].Text != "a.png" || !strings.Contains(l.Row(1).Cells[2].Text, " → ") || l.Row(0).Cells[0].Text != "Failed" || l.Row(0).Cells[1].Text != "bad.png" {
 		t.Error(l.Count, l.Row(0))
 	}
+	w.label("details", "Select a file to read its details in full.")
+	l.Select([]int{1})
+	if b, _ := view.BlockOf[view.Text](w.screen(), "details"); !strings.HasPrefix(b.Text, "a.png\nConverted: ") { // SF-131
+		t.Error(b.Text)
+	}
 	w.saving("report", filepath.Join(w.dir, "report.csv"))
 	w.until("the report", func() bool { return w.screen().Foot != nil })
 	if w.foot(view.OK, "Saved report.csv"); !regexp.MustCompile(`Documents.DeskSafe-convert-\d{4}-\d\d-\d\d-\d{4}\.csv$`).MatchString(w.dlg.suggested) { // FR-23
