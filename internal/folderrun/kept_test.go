@@ -32,6 +32,9 @@ func keptTree(t *testing.T) string {
 		"in/pages.pdf": "ppp", "in/pages-pdfa.pdf": "ARCHIVED p",
 		"in/plain.pdf": "p", "in/plain-pdfa.pdf": "p",
 		"in/changed.pdf": "p", "in/changed-pdfa.pdf": "ARCHIVED p",
+		"in/unsure.pdf": "FORM UNCHECKED p", "in/unsure-pdfa.pdf": "ARCHIVED p",
+		"in/again.pdf": "BROKEN p", "in/again-pdfa.pdf": "ARCHIVED p",
+		"in/locked.pdf": "PASSWORD p", "in/locked-pdfa.pdf": "ARCHIVED p",
 		"in/alone.pdf": "p", "in/orphan-pdfa.pdf": "ARCHIVED p"})
 }
 
@@ -60,6 +63,9 @@ func TestFindKept(t *testing.T) { // KO-1, KO-2
 	}
 	eq(t, "pairs", got, map[string][]string{"good.pdf": {"", ""}, "sub/form.pdf": {"form fields may no longer be editable", ""},
 		"pages.pdf": {"", "the number of pages differs: 1 instead of 3"}, "plain.pdf": {"", "the new file isn't PDF/A-2b"},
+		"unsure.pdf":  {"the new file may not be valid PDF/A, a check failed: output intent; form fields may no longer be editable", ""}, // SF-133
+		"again.pdf":   {"the conversion couldn't be checked again: conversion failed (Ghostscript error): x", ""},
+		"locked.pdf":  {"", "the original can't be compared: This PDF needs a password to open. Remove the password first"},
 		"changed.pdf": {"", "the original was changed after the conversion; convert it again"}})
 }
 

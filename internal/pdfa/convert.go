@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -180,6 +181,34 @@ func check(ctx context.Context, before *facts, out string) (*Result, error) {
 	}
 	fail(o.looks.Unreadable == 0 || before != nil && before.looks.Unreadable > 0, "text that can be searched")
 	return r, nil
+}
+
+// Recheck names the checks that failed when in was converted to out, perhaps weeks ago (SPEC-folders KO-2). What
+// Ghostscript couldn't read is written nowhere, so in is converted once more, and that file thrown away.
+func Recheck(ctx context.Context, in, out, workRoot string) (failed []string, err error) {
+	work, err := os.MkdirTemp(workRoot, "recheck-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(work)
+	again, err := Convert(ctx, in, filepath.Join(work, "again.pdf"), workRoot)
+	if err != nil {
+		return nil, err
+	}
+	before, err := read(ctx, in) // nil if it is broken, as in Convert
+	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	r, err := check(ctx, before, out)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range again.Failed {
+		if !slices.Contains(r.Failed, f) {
+			r.Failed = append(r.Failed, f)
+		}
+	}
+	return r.Failed, nil
 }
 
 // deliver copies what Ghostscript wrote to the output.

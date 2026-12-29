@@ -41,7 +41,7 @@ func FindKept(ctx context.Context, o Options, t PDFA, progress func(Progress)) (
 		}
 	}
 	p := Progress{Total: len(kept)}
-	batch.Run(ctx, len(kept), batch.Task[Pair]{Workers: 4,
+	batch.Run(ctx, len(kept), batch.Task[Pair]{Workers: t.Workers(),
 		Do: func(ctx context.Context, i int) (Pair, bool) {
 			k := kept[i]
 			k.look(ctx, t)
@@ -81,6 +81,9 @@ func (k *Pair) look(ctx context.Context, t PDFA) {
 		if err != nil {
 			return "the original can't be read: " + fsutil.Reason(err)
 		}
+		if len(was.Blocking) > 0 { // then the PDF/A wasn't made from it as it is now
+			return "the original can't be compared: " + strings.TrimSuffix(was.Blocking[0], ".")
+		}
 		k.Differs = strings.Join(was.Losses, "; ")
 		is, err := t.Analyzer(ctx, k.Output)
 		switch {
@@ -91,8 +94,22 @@ func (k *Pair) look(ctx context.Context, t PDFA) {
 		case was.Pages > 0 && was.Pages != is.Pages: // 0: too damaged to count
 			return fmt.Sprintf("the number of pages differs: %d instead of %d", is.Pages, was.Pages)
 		}
+		// What the run said of its checks is remembered nowhere (SF-133).
+		if failed, err := t.Rechecker(ctx, k.Path, k.Output, t.WorkRoot); err != nil {
+			k.differs("the conversion couldn't be checked again: " + fsutil.Reason(err))
+		} else if len(failed) > 0 {
+			k.differs(checkFailed + strings.Join(failed, ", "))
+		}
 		return ""
 	}()
+}
+
+// differs puts what before the other differences.
+func (k *Pair) differs(what string) {
+	if k.Differs != "" {
+		what += "; " + k.Differs
+	}
+	k.Differs = what
 }
 
 // ReplaceKept moves or deletes originals that the user has compared with their PDF/A, which then takes their name

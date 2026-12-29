@@ -194,6 +194,8 @@ func (p fakePDFA) Convert(ctx context.Context, in, out, _ string) (*pdfa.Result,
 	return &pdfa.Result{Pages: 5}, os.WriteFile(out, b, 0o600)
 }
 
+func (fakePDFA) Recheck(context.Context, string, string, string) ([]string, error) { return nil, nil }
+
 func TestArchive(t *testing.T) {
 	c, dir := newCore(t)
 	c.PDFA = fakePDFA{}

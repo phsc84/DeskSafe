@@ -446,6 +446,8 @@ func (p fakePDFA) Convert(ctx context.Context, in, out, _ string) (*pdfa.Result,
 	return &pdfa.Result{Pages: 5}, os.WriteFile(out, b, 0o644)
 }
 
+func (fakePDFA) Recheck(context.Context, string, string, string) ([]string, error) { return nil, nil }
+
 func TestArchiveAndCancel(t *testing.T) { // SPEC-pdfa PU-1 to PU-7
 	w := start(t)
 	w.a.core.PDFA = fakePDFA{}

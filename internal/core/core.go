@@ -56,6 +56,7 @@ func (realPDF) Compress(ctx context.Context, in, out string, l pdf.Level, progre
 type PDFA interface {
 	Analyze(ctx context.Context, in string) (*pdfa.Analysis, error)
 	Convert(ctx context.Context, in, out, workRoot string) (*pdfa.Result, error)
+	Recheck(ctx context.Context, in, out, workRoot string) (failed []string, err error)
 }
 
 type realPDFA struct{}
@@ -65,6 +66,10 @@ func (realPDFA) Analyze(ctx context.Context, in string) (*pdfa.Analysis, error) 
 }
 func (realPDFA) Convert(ctx context.Context, in, out, work string) (*pdfa.Result, error) {
 	return pdfa.Convert(ctx, in, out, work)
+}
+
+func (realPDFA) Recheck(ctx context.Context, in, out, work string) ([]string, error) {
+	return pdfa.Recheck(ctx, in, out, work)
 }
 
 // Core has what the tools share: the temporary folder, the previews and the Undo of the audio tools.
