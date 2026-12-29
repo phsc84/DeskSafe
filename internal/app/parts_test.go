@@ -190,7 +190,7 @@ func TestFolderTexts(t *testing.T) {
 		p    core.Progress
 		err  error
 		want string
-	}{{core.Progress{}, nil, "Done"}, {core.Progress{Kept: 1}, nil, "Done with problems"}, {p, nil, "Done with problems"}, {p, context.Canceled, "Cancelled"}, {p, errors.New("x"), "Failed"}} { // FR-20
+	}{{core.Progress{}, nil, "Done"}, {core.Progress{Kept: 1}, nil, "Done – please check 1 file"}, {core.Progress{Kept: 6}, nil, "Done – please check 6 files"}, {core.Progress{Kept: 6, Failed: 1}, nil, "Done with problems"}, {p, nil, "Done with problems"}, {p, context.Canceled, "Cancelled"}, {p, errors.New("x"), "Failed"}} { // FR-20
 		if got := (&folderMode{progress: c.p, err: c.err}).heading(); got != c.want {
 			t.Errorf("%q, want %q", got, c.want)
 		}
@@ -201,6 +201,9 @@ func TestFolderTexts(t *testing.T) {
 	}
 	l := resultsOf([]folderrun.Row{{Path: "a", Outcome: folderrun.Skipped, Reason: "z"}, {Path: "b", Outcome: folderrun.Converted}, {Path: "c", Outcome: folderrun.Converted, Original: folderrun.Kept, Reason: "y"},
 		{Path: "d", Outcome: folderrun.Failed, Reason: "x"}, {Path: "e", Outcome: folderrun.Failed, Reason: "a"}}, "converted") // FR-22
+	if l[2].group != "Converted, original kept" { // SF-129
+		t.Error(l[2].group)
+	}
 	got := ""
 	for _, x := range l {
 		got += x.row.Path

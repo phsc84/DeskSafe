@@ -51,7 +51,7 @@ func TestDocumentProperties(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, err)
 		}
-		if more := slices.Contains(a.Losses, "document properties are removed"); more != c.more || more != (len(a.Warnings) == 1) {
+		if more := slices.Contains(a.Losses, "some document properties are missing in the new file"); more != c.more || more != (len(a.Warnings) == 1) {
 			t.Errorf("%s: losses %q, warnings %q", name, a.Losses, a.Warnings)
 		}
 		f, err := read(t.Context(), c.file)
@@ -129,7 +129,7 @@ func TestDamagedNamed(t *testing.T) {
 		if len(a.Losses) == 0 {
 			t.Errorf("%q destroyed: nothing said", b[at[0]:at[1]])
 		}
-		found = found || slices.Contains(a.Losses, "the file is damaged")
+		found = found || slices.Contains(a.Losses, "something may be missing: a part of the original is damaged")
 	}
 	if !found {
 		t.Error("no file was named as damaged")

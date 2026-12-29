@@ -264,7 +264,7 @@ func TestRunDelete(t *testing.T) { // FR-9 to FR-13, FP-3 to FP-5
 	r := rowsByPath(rows)
 	eq(t, "a", []string{r["a.pdf"].Output, r["a.pdf"].Original}, []string{"a.pdf", Recycled})
 	eq(t, "form", []string{r["form.pdf"].Original, r["form.pdf"].Reason}, []string{Kept, "form fields may no longer be editable"})
-	eq(t, "unchecked", r["unchecked.pdf"].Reason, "basic check failed: output intent")
+	eq(t, "unchecked", r["unchecked.pdf"].Reason, "the new file may not be valid PDF/A, a check failed: output intent")
 	eq(t, "bad", []string{r["bad.pdf"].Outcome, r["bad.pdf"].Original}, []string{Failed, ""})
 	if p.Recycled != 1 || p.Kept != 2 || p.DeletedPermanently != 0 {
 		t.Errorf("%+v", p)
