@@ -151,6 +151,8 @@ With Convert:
 With Archive (PDF/A):
 
 - [ ] The first three of these with a folder of PDFs.
+- [ ] *Check kept originals…* (SF-132): *Open both* shows both files; after *Mark as fine* and *Replace*, the original is in the Recycle Bin and the PDF/A has its name. On the NAS, the question about deleting permanently appears.
+- [ ] After *Delete* in iCloud Drive, no new file is still called `-pdfa` (SF-130), except those whose originals were kept.
 
 *Move to this folder* (SF-118), with Resize or Compress:
 

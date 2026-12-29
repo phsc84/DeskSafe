@@ -154,24 +154,33 @@ type run struct {
 	worked  int // of these, finished
 }
 
+// settle checks what is to become of the originals. Moving wins over deleting.
+func (o *RunOptions) settle(t Tool) error {
+	if o.DeleteOriginals && !t.MayDelete() { // FR-25; the page doesn't offer it
+		return errors.New("The originals of this tool can't be deleted.")
+	}
+	if !o.MoveOriginals {
+		return nil
+	}
+	same := func(a, b string) bool { return strings.EqualFold(a, b) || fsutil.SameFile(a, b) }
+	if err := canMove(o.Options, same); err != nil {
+		return err
+	}
+	if o.MoveTo != "" && !reachable(o.MoveTo) { // it was chosen, so it isn't made here
+		return errors.New("The folder for the originals can't be reached any more.")
+	}
+	o.DeleteOriginals, o.DeletePermanently = false, false
+	return nil
+}
+
 // Run scans again (FR-5a) and converts every file. A failed file doesn't
 // end the run (IM-12). On cancel, finished outputs stay and the files being
 // processed are discarded (FR-17). Run returns the rows of all finished
 // files and the final counters; err is the context's error after a cancel,
 // or says why the run couldn't go on.
 func Run(ctx context.Context, o RunOptions, t Tool, del Originals, progress func(Progress)) ([]Row, Progress, error) {
-	if o.DeleteOriginals && !t.MayDelete() { // FR-25; the page doesn't offer it
-		return nil, Progress{}, errors.New("The originals of this tool can't be deleted.")
-	}
-	if o.MoveOriginals {
-		same := func(a, b string) bool { return strings.EqualFold(a, b) || fsutil.SameFile(a, b) }
-		if err := canMove(o.Options, same); err != nil {
-			return nil, Progress{}, err
-		}
-		if o.MoveTo != "" && !reachable(o.MoveTo) { // it was chosen, so it isn't made here
-			return nil, Progress{}, errors.New("The folder for the originals can't be reached any more.")
-		}
-		o.DeleteOriginals, o.DeletePermanently = false, false
+	if err := o.settle(t); err != nil {
+		return nil, Progress{}, err
 	}
 	files, err := Find(ctx, o.Options, t, nil)
 	if err != nil {
@@ -275,7 +284,21 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 		return row, true
 	}
 
-	keep := res.Keep
+	r.sendAway(ctx, &row, res.Keep, original{in, before, held, heldErr}, out)
+	return row, true
+}
+
+// original is one that is about to go, open so that nobody changes it.
+type original struct {
+	path    string
+	before  fs.FileInfo
+	held    *os.File
+	heldErr error
+}
+
+// sendAway moves or deletes an original whose output is out, unless there is a reason to keep it (FR-9).
+func (r *run) sendAway(ctx context.Context, row *Row, keep string, f original, out string) {
+	in, before, held, heldErr := f.path, f.before, f.held, f.heldErr
 	if keep == "" && heldErr != nil {
 		keep = "couldn't be protected from changes: " + fsutil.Reason(heldErr)
 	}
@@ -284,7 +307,7 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	}
 	if keep == "" {
 		if r.o.MoveOriginals {
-			row.Original, keep = r.move(held, before, in, f.Rel)
+			row.Original, keep = r.move(held, before, in, row.Path)
 		} else {
 			held.Close() //nolint:errcheck // only read
 			row.Original, keep = r.delete(in)
@@ -292,10 +315,9 @@ func (r *run) file(ctx context.Context, f File) (row Row, ok bool) {
 	}
 	if keep != "" {
 		row.Original, row.Reason = Kept, keep
-		return row, true
+		return
 	}
-	r.takeName(&row, out, before)
-	return row, true
+	r.takeName(row, out, before)
 }
 
 // stopIfHopeless ends the run after an error that every other file would have, too.
@@ -416,59 +438,6 @@ func (r *run) delete(path string) (how, keep string) {
 		return "", "couldn't be moved to the Recycle Bin"
 	}
 	return Recycled, ""
-}
-
-// --- counters ---------------------------------------------------------------
-
-func (r *run) started(rel string) {
-	r.p.Current = rel
-	r.report()
-}
-
-func (r *run) finished(row *Row) {
-	r.worked++
-	r.count(row)
-	r.p.EtaMs = eta(time.Since(r.start), r.worked, r.pending)
-	r.report()
-}
-
-func (r *run) report() {
-	if r.progress != nil {
-		r.progress(r.p)
-	}
-}
-
-func (r *run) count(row *Row) {
-	r.p.Done++
-	switch row.Outcome {
-	case Converted:
-		r.p.Converted++
-		r.p.Before += row.Before
-		r.p.After += row.After
-	case Skipped:
-		r.p.Skipped++
-	case Failed:
-		r.p.Failed++
-	}
-	switch row.Original {
-	case Recycled:
-		r.p.Recycled++
-	case Deleted:
-		r.p.DeletedPermanently++
-	case Moved:
-		r.p.Moved++
-	case Kept:
-		r.p.Kept++
-	}
-}
-
-// eta is the estimated time left in ms, from the average so far; 0 before 5
-// files or 10 s (FR-15).
-func eta(elapsed time.Duration, done, total int) int64 {
-	if done == 0 || (done < 5 && elapsed < 10*time.Second) {
-		return 0
-	}
-	return (elapsed * time.Duration(total-done) / time.Duration(done)).Milliseconds()
 }
 
 func reachable(dir string) bool { _, err := os.Stat(dir); return err == nil }
