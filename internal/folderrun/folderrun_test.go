@@ -102,6 +102,16 @@ func fakePDFA(also bool) PDFA {
 			}
 			return r, os.WriteFile(out, append([]byte("PDFA "), b...), 0o600)
 		},
+		Rechecker: func(_ context.Context, in, _, _ string) ([]string, error) {
+			b, err := os.ReadFile(in)
+			if bytes.Contains(b, []byte("BROKEN")) {
+				err = errors.New("conversion failed (Ghostscript error): x")
+			}
+			if bytes.Contains(b, []byte("UNCHECKED")) {
+				return []string{"output intent"}, err
+			}
+			return nil, err
+		},
 	}
 }
 

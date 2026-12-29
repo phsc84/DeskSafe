@@ -22,7 +22,7 @@ type keptOriginals struct {
 }
 
 func (m *folderMode) checkButton() view.Button {
-	return view.Button{ID: "check-kept", Text: "Chec&k kept originals…", Tip: "Compare the originals that are still there with their PDF/A, and let them go.", Do: m.checkKept}
+	return view.Button{ID: "check-kept", Text: "Chec&k kept originals…", Tip: "Compare the originals that are still there with their PDF/A, and let them go. Each is converted once more to check it, so this can take long.", Do: m.checkKept}
 }
 
 func (m *folderMode) checkKept() {

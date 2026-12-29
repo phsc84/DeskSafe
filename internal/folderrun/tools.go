@@ -280,6 +280,8 @@ func unique(in []string) []string {
 type PDFA struct {
 	Analyzer  func(ctx context.Context, in string) (*pdfa.Analysis, error)
 	Converter func(ctx context.Context, in, out, workRoot string) (*pdfa.Result, error)
+	// Rechecker names the checks that failed when in was converted to out (KO-2).
+	Rechecker func(ctx context.Context, in, out, workRoot string) (failed []string, err error)
 	WorkRoot  string // for Ghostscript's private folders
 	Also      bool   // also convert files already marked PDF/A (FP-2)
 }
@@ -302,6 +304,8 @@ func (PDFA) SourceName(name string) string {
 func (PDFA) OutputNames(name string) []string {
 	return []string{strings.TrimSuffix(name, filepath.Ext(name)) + "-pdfa.pdf"}
 }
+
+const checkFailed = "the new file may not be valid PDF/A, a check failed: "
 
 // Convert always runs the checks of CK-1; they are FP-4's verification.
 func (t PDFA) Convert(ctx context.Context, in, tmp string, _ bool) (Outcome, error) {
@@ -327,7 +331,7 @@ func (t PDFA) Convert(ctx context.Context, in, tmp string, _ bool) (Outcome, err
 	}
 	keep := append([]string{}, a.Losses...) // FP-5
 	if len(r.Failed) > 0 {                  // FP-4
-		failed := "the new file may not be valid PDF/A, a check failed: " + strings.Join(r.Failed, ", ")
+		failed := checkFailed + strings.Join(r.Failed, ", ")
 		o.Warnings = append(o.Warnings, failed)
 		keep = append([]string{failed}, keep...)
 	}

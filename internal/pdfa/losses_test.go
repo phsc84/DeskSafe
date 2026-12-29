@@ -146,12 +146,18 @@ func TestDamagedContentNamed(t *testing.T) {
 		"photo":           {page(t, draw, stream(picture+"/Filter/DCTDecode", "damaged")), 1},
 		"picture cut off": {page(t, draw, stream(picture, "xxx")), 1},
 	} {
-		r, err := Convert(t.Context(), c.file, filepath.Join(t.TempDir(), "out.pdf"), t.TempDir())
+		out, work := filepath.Join(t.TempDir(), "out.pdf"), t.TempDir()
+		r, err := Convert(t.Context(), c.file, out, work)
 		if err != nil {
 			t.Fatal(name, err)
 		}
 		if len(r.Failed) != c.failed {
 			t.Errorf("%s: %q", name, r.Failed)
+		}
+		// Later, the same is found again (SF-133), and nothing stays behind.
+		again, err := Recheck(t.Context(), c.file, out, work)
+		if left, _ := os.ReadDir(work); err != nil || !slices.Equal(again, r.Failed) || len(left) != 0 {
+			t.Errorf("%s: %q later, %v, left %v", name, again, err, left)
 		}
 	}
 }

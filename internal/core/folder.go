@@ -15,7 +15,7 @@ import (
 func (c *Core) ArchiveTool(also bool) folderrun.Tool { return c.archive(also) }
 
 func (c *Core) archive(also bool) folderrun.PDFA {
-	return folderrun.PDFA{Analyzer: c.PDFA.Analyze, Converter: c.PDFA.Convert, WorkRoot: c.tempDir, Also: also}
+	return folderrun.PDFA{Analyzer: c.PDFA.Analyze, Converter: c.PDFA.Convert, Rechecker: c.PDFA.Recheck, WorkRoot: c.tempDir, Also: also}
 }
 
 // ConvertTool is Convert for a folder run; all takes every picture instead of HEIC only (FC-1).
