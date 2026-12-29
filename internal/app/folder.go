@@ -20,6 +20,8 @@ const (
 	confirmingPermanent
 	converting
 	finished
+	comparing          // originals with their PDF/A (section 6a)
+	comparingPermanent // the question before deleting for good there
 )
 
 // folderWork is what a page does with a folder, and what it calls that.
@@ -74,6 +76,7 @@ type folderMode struct {
 	rows       []folderrun.Row
 	results    []result
 	selected   []int // of results
+	kept       keptOriginals
 	err        error
 	took       time.Duration
 }
@@ -119,8 +122,11 @@ func (m *folderMode) dontDelete() {
 
 // opened: the questions before deleting don't wait for the user either.
 func (m *folderMode) opened(bool) {
-	if m.dontDelete(); m.step == confirming || m.step == confirmingPermanent {
+	switch m.dontDelete(); m.step {
+	case confirming, confirmingPermanent:
 		m.step = choosing
+	case comparingPermanent:
+		m.step = comparing
 	}
 }
 
@@ -240,9 +246,13 @@ func (m *folderMode) chooseOut() {
 	})
 }
 
-func (m *folderMode) chooseOriginals() {
+func (m *folderMode) chooseOriginals() { m.chooseFolderFor(func() { m.originals = move }) }
+
+// chooseFolderFor asks for the folder of moved originals.
+func (m *folderMode) chooseFolderFor(chosen func()) {
 	m.c.a.choosePath(m.c, func(d dialog.Dialogs) (string, error) { return d.OpenFolder("Choose the folder for the originals") }, func(p string) {
-		m.moveTo, m.originals = p, move
+		m.moveTo = p
+		chosen()
 	})
 }
 
@@ -287,6 +297,10 @@ func (m *folderMode) show(s *view.Screen) {
 		m.showProgress(s)
 	case finished:
 		m.showSummary(s)
+	case comparing:
+		m.showKept(s)
+	case comparingPermanent:
+		m.showKeptPermanent(s)
 	}
 }
 
@@ -322,7 +336,10 @@ func (m *folderMode) showOptions(s *view.Screen) {
 	s.Blocks = append(s.Blocks, output(m.inOut, m.out, "In &this folder:", "&Choose…", func(in bool) { m.inOut = in; m.rescan() }, m.chooseOut))
 	m.showOriginals(s)
 	if m.work.archives {
+		check := m.checkButton()
+		check.Disabled = m.scan == nil || m.skip && m.scan.Skipped[folderrun.PDFA{}.Done()] == 0
 		s.Blocks = append(s.Blocks, view.Text{ID: "slow", Text: slowNote, Quiet: true})
+		row("kept", check, view.Label{ID: "kept-note", Text: "Originals that still have their PDF/A beside them", Quiet: true, Fill: true})
 	}
 	run := view.Button{ID: "run", Text: m.work.button, Tip: "Ctrl+S", Primary: true, Disabled: !m.ready() || m.cantMove() != nil || m.scan == nil || m.scan.TooMany || m.scan.Files == 0, Do: func() { m.run(false) }}
 	switch m.originals {
@@ -421,12 +438,18 @@ func (m *folderMode) showConfirm(s *view.Screen) {
 			}}}})
 		return
 	}
+	m.askPermanent(s, m.scan, func() { m.step = confirming },
+		view.Button{ID: "delete-now", Text: "&Delete permanently", Do: func() { m.run(true) }, Disabled: !m.understood},
+		view.Button{ID: "keep", Text: "&Keep these originals", Primary: true, Do: func() { m.run(false) }})
+	s.Focus = "keep"
+}
+
+// askPermanent is the question before originals are deleted for good (FR-12a).
+func (m *folderMode) askPermanent(s *view.Screen, scan *folderrun.Scan, back func(), buttons ...view.Item) {
 	s.Key += "-permanent"
-	s.Title, s.Focus = "Delete permanently?", "keep"
-	s.Keys["Esc"] = func() { m.step = confirming }
-	s.Blocks = []view.Block{view.Text{Text: permanentText(m.scan), Tone: view.Warning},
+	s.Title, s.Focus, s.Drop = "Delete permanently?", "back", nil
+	s.Keys["Esc"] = back
+	s.Blocks = []view.Block{view.Text{Text: permanentText(scan), Tone: view.Warning},
 		view.Row{ID: "understood", Items: []view.Item{m.check("understood", "&I understand that these files can't be restored", "", &m.understood, false)}},
-		view.Row{ID: "bar", Items: []view.Item{view.Button{ID: "back", Text: "&Back", Tip: "Esc", Do: func() { m.step = confirming }}, view.Space{},
-			view.Button{ID: "delete-now", Text: "&Delete permanently", Do: func() { m.run(true) }, Disabled: !m.understood},
-			view.Button{ID: "keep", Text: "&Keep these originals", Primary: true, Do: func() { m.run(false) }}}}}
+		view.Row{ID: "bar", Items: append([]view.Item{view.Button{ID: "back", Text: "&Back", Tip: "Esc", Do: back}, view.Space{}}, buttons...)}}
 }

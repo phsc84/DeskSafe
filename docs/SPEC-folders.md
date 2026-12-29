@@ -105,6 +105,16 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 - **FR-23** Buttons: **Show in Explorer** (the output folder, or the chosen folder for *Next to each original*); **Save report…** opens the Save dialog with `DeskSafe-<tool>-<yyyy-mm-dd-hhmm>.csv` in Documents and writes one row per file: relative path, output, outcome, reason, size before, size after, original (`recycled` / `deleted permanently` / `kept` / –), warnings. UTF-8 with BOM, separator `;`, so Excel opens it directly; a text that starts with `=`, `+`, `-` or `@` gets a leading `'`, so Excel doesn't run a file name as a formula. **Close** returns to the page, whose result line keeps the totals (FR-21) until the next run.
 - **FR-24** The report can be saved until **Close**.
 
+## 6a. Check kept originals
+
+Archive (PDF/A) only. A run keeps each original whose PDF/A may lack something (FP-5); only a person can tell whether that matters. **Check kept originals…** (Alt+K), below the options of a folder run and in the summary, leads to a page for that, right after a run or weeks later.
+
+- **KO-1** The page lists every original in the folder (with subfolders as chosen, FR-2) whose `<name>-pdfa.pdf` is at its place (next to it, or in the output folder). The names alone tell the pairs, so nothing is remembered between runs; an original that a run was to leave is listed, too. The button on the page is off as long as the scan found none.
+- **KO-2** Both files of each pair are read again. The page says what is different in the PDF/A (the AN-3 findings of the original, "no difference known" if none), or why it can't take the place of its original: one of them can't be read, it isn't marked as PDF/A-2b, the number of pages differs, or the original was changed after the conversion (its time is more than 2 s later than that of the PDF/A).
+- **KO-3** **Open both** (Enter, double click) opens the original and its PDF/A in the default program. **Mark as fine** marks the selected files or takes the mark away, **Mark all as fine** does so for all; a file with a reason against it can't be marked. Nothing is marked at first.
+- **KO-4** **Replace N originals** lets the marked originals go: **Delete** (Recycle Bin; default, unless the run was to move them) or **Move to this folder:** (FM-1), and each PDF/A takes the name of its original (FP-3). The conditions 1, 4 and 5 of FR-9 apply as in a run, and neither file may have changed since the page read it. There is no further question, as the user has marked each file and it can be restored, except on a drive without a Recycle Bin: that of FR-12a.
+- **KO-5** Replaced originals leave the list. One that stayed is still there with the reason, such as a file that is open in another program, and can be tried again.
+
 ## 7. Tool specifics
 
 ### 7.1 Archive (PDF/A)
@@ -138,7 +148,7 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 
 ## 8. Security
 
-- **FR-25** Folder runs are the only part of DeskSafe that deletes or moves files. They delete only originals that this run found itself, converted and verified (FR-9); to the Recycle Bin, or permanently only on drives without one and only after the second confirmation of this run (FR-12a); never folders. In a cloud folder, a moved original is a checked copy, and the original is deleted (FM-1). Tests: a deletion outside the scanned files, a permanent deletion without the confirmation, a deletion for Resize or Compress, a move that replaces a file or goes into the output folder.
+- **FR-25** Folder runs are the only part of DeskSafe that deletes or moves files. They delete only originals that this run found itself, converted and verified (FR-9), or that the user marked under *Check kept originals* (KO-4); to the Recycle Bin, or permanently only on drives without one and only after the second confirmation of this run (FR-12a); never folders. In a cloud folder, a moved original is a checked copy, and the original is deleted (FM-1). Tests: a deletion outside the scanned files, a permanent deletion without the confirmation, a deletion for Resize or Compress, a move that replaces a file or goes into the output folder.
 
 ## 10. Decisions
 
@@ -161,6 +171,7 @@ Shared by all: choosing a folder, scanning it (with subfolders), output options,
 | 14 | `-experimental-delete` for the tests, so that the converters and *Delete originals* can be tested in one go (FR-8a). Replaced by decision 17. | 2026-12-14 |
 | 16 | Progress and summary are shown on the page instead of a modal window (decision 5), since every other page stays usable for looking; one list of problems instead of three folding ones with at most 500 rows. | 2026-12-24 |
 | 15 | A run ends as Failed when the folder can't be reached any more or the output drive is full, instead of failing every remaining file. | 2026-12-14 |
+| 20 | Kept originals are compared and replaced on a page of their own (section 6a), which finds the pairs by their names instead of remembering runs. PDF/A only for now. | 2026-12-29 |
 | 19 | Originals can be moved to a folder of their own, in all folder runs: they are often in many subfolders together with other files, where nobody wants to pick them out by hand. On a NAS, *Delete* is for good, moving isn't. Compress for PDFs has folder mode, too. | 2026-12-28 |
 | 18 | Resize and Compress for pictures have folder mode, too, but never delete originals (FS-3). Replaces decision 3. | 2026-12-27 |
 | 17 | *Delete originals* is always offered, off by default (FR-8). FR-8a and `-experimental-delete` are gone (SPEC-gui decision 17). | 2026-12-27 |

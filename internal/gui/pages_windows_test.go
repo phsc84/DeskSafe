@@ -361,6 +361,16 @@ func TestArchivePagesFit(t *testing.T) {
 	p.pick()
 	p.set("source", "folder")
 	p.fits("pdfa-folder")
+
+	folder := filepath.Join(p.dir, "kept")
+	p.put(filepath.Join("kept", long, "Signed.pdf"), p.read("pdf/testdata/signed.pdf"))
+	p.put(filepath.Join("kept", long, "Signed-pdfa.pdf"), p.read("pdf/testdata/signed.pdf"))
+	p.drop(folder)
+	p.wait("the button", func(s view.Screen) bool { b, ok := s.ButtonOf("check-kept"); return ok && !b.Disabled && !s.Busy })
+	p.fits("pdfa-folder-kept")
+	p.click("check-kept")
+	p.wait("the list", func(s view.Screen) bool { _, ok := s.ButtonOf("replace"); return ok && !s.Busy })
+	p.fits("pdfa-kept")
 }
 
 func TestPicturePagesFit(t *testing.T) {

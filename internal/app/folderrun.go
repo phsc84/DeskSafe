@@ -191,8 +191,12 @@ func (m *folderMode) showSummary(s *view.Screen) {
 		m.rescan() // what is left now
 	}
 	s.Keys["Esc"] = shut
-	s.Blocks = append(s.Blocks, view.Row{ID: "bar", Items: []view.Item{view.Button{ID: "show", Text: "Show in &Explorer", Do: func() { m.c.reveal(m.outDir()) }},
-		view.Button{ID: "report", Text: "Save &report…", Do: m.report}, view.Space{}, view.Button{ID: "close", Text: "&Close", Tip: "Esc", Primary: true, Do: shut}}})
+	buttons := []view.Item{view.Button{ID: "show", Text: "Show in &Explorer", Do: func() { m.c.reveal(m.outDir()) }},
+		view.Button{ID: "report", Text: "Save &report…", Do: m.report}}
+	if m.work.archives && m.progress.Kept > 0 {
+		buttons = append(buttons, m.checkButton())
+	}
+	s.Blocks = append(s.Blocks, view.Row{ID: "bar", Items: append(buttons, view.Space{}, view.Button{ID: "close", Text: "&Close", Tip: "Esc", Primary: true, Do: shut})})
 }
 
 // details is the selected row in full, as the table has only one line for it (SF-131).

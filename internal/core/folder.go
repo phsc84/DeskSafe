@@ -12,7 +12,9 @@ import (
 
 // ArchiveTool is Archive (PDF/A) for a folder run (docs/SPEC-folders.md); also converts files that are
 // marked as PDF/A already (FP-2).
-func (c *Core) ArchiveTool(also bool) folderrun.Tool {
+func (c *Core) ArchiveTool(also bool) folderrun.Tool { return c.archive(also) }
+
+func (c *Core) archive(also bool) folderrun.PDFA {
 	return folderrun.PDFA{Analyzer: c.PDFA.Analyze, Converter: c.PDFA.Convert, WorkRoot: c.tempDir, Also: also}
 }
 
@@ -59,6 +61,25 @@ func (c *Core) RunFolder(ctx context.Context, o folderrun.RunOptions, t folderru
 	del, end := c.Originals()
 	defer end()
 	return folderrun.Run(ctx, o, t, del, report)
+}
+
+// FindKept lists the originals of a folder that have their PDF/A (SPEC-folders section 6a). drive is that of the
+// folder if it has no Recycle Bin.
+func (c *Core) FindKept(ctx context.Context, o folderrun.Options, report func(Progress)) (kept []folderrun.Pair, drive string, err error) {
+	kept, err = folderrun.FindKept(ctx, o, c.archive(true), report)
+	del, end := c.Originals()
+	defer end()
+	if name, none := del.NoBin(o.Root); none {
+		drive = name
+	}
+	return kept, drive, err
+}
+
+// ReplaceKept puts the PDF/A in the place of the originals that the user has compared with it.
+func (c *Core) ReplaceKept(ctx context.Context, o folderrun.RunOptions, kept []folderrun.Pair, report func(Progress)) ([]folderrun.Row, Progress, error) {
+	del, end := c.Originals()
+	defer end()
+	return folderrun.ReplaceKept(ctx, o, c.archive(true), del, kept, report)
 }
 
 // WriteReport saves the results of a folder run as CSV (FR-23).

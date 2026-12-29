@@ -58,7 +58,7 @@ this folder* puts each one into `<folder>-originals`, next to the chosen
 folder, or into any folder you choose, after its new file was checked: delete that folder once you are happy
 with the result. *Delete* (Archive and Convert only) is off unless you tick it for a run. An original is deleted only
 after its own output was written and checked, and stays whenever the
-conversion lost something. It goes to the Recycle Bin; on drives without one
+conversion lost something; *Check kept originals* in Archive then lets you compare both files and replace the original. It goes to the Recycle Bin; on drives without one
 (network shares) it is deleted permanently, but only after a second
 confirmation. Details: [docs/SPEC-folders.md](docs/SPEC-folders.md).
 
