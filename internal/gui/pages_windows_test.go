@@ -237,6 +237,56 @@ func TestNavFits(t *testing.T) {
 	}
 }
 
+// The cards of the dashboard keep their size while the window gets wider, and their texts fit (DB-1, SF-137).
+func TestCardsKeepTheirSize(t *testing.T) {
+	p := newPages(t)
+	for _, dpi := range []widget.Scale{96, 120, 144, 192} {
+		p.w.setScale(dpi)
+		px, fonts := dpi.Px, p.w.theme.Fonts
+		for w := int32(820); w <= 1600; w += 60 {
+			resize(t, p.w, dpi, w, 760)
+			p.layout()
+			columns := map[int32]bool{}
+			for _, it := range p.a.Nav() {
+				h := p.bodyB.focus[it.ID]
+				if h == 0 {
+					continue
+				}
+				r := win32.WindowRect(h)
+				columns[r.Left] = true
+				if r.Width() != px(cardWidth) {
+					t.Errorf("%d%%, %d wide: %s is %d px wide, not %d", dpi*100/96, w, it.ID, r.Width(), px(cardWidth))
+				}
+			}
+			if len(columns) < 2 || w >= 1000 && len(columns) < 3 {
+				t.Errorf("%d%%, %d wide: %d columns", dpi*100/96, w, len(columns))
+			}
+		}
+		for _, w := range []int32{1000, 1300, 1600} {
+			resize(t, p.w, dpi, w, 760)
+			p.layout()
+			guitest.Shot(t, p.w.hwnd, fmt.Sprint("dashboard-", int(dpi)*100/96, "-", w))
+		}
+		// What safekit's CardButton leaves for the description.
+		room, high := px(cardWidth)-px(12)-px(20)-px(8)-px(12), px(widget.CardHeight)-px(12)-px(20)-px(2)-px(4)
+		cards := 0
+		for _, b := range p.cur.Blocks {
+			if c, ok := b.(view.Cards); ok {
+				for _, c := range c.Cards {
+					cards++
+					if h := fonts.MeasureWrapped(c.Desc, widget.TextSmall, room); h > high {
+						t.Errorf("%d%%: %q is cut off", dpi*100/96, c.Desc)
+					}
+				}
+			}
+		}
+		if cards < 12 {
+			t.Errorf("only %d cards", cards)
+		}
+	}
+	p.w.setScale(96)
+}
+
 // A drop area has dots along all its edges, also in the corners (DND-1a).
 func TestDots(t *testing.T) {
 	r := win32.Rect{Left: 3, Top: 5, Right: 104, Bottom: 55}

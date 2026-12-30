@@ -114,7 +114,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 
 ### 6.0a Dashboard
 
-- **DB-1** One section per category, in registry order: heading, then a grid of tool cards (as many columns as fit, cards at least 220 DIP wide).
+- **DB-1** One section per category, in registry order: heading, then a grid of tool cards (as many columns as fit). Every card is 248 DIP wide, however wide the window is; the rest of the row stays empty (SF-137). Descriptions fit into two lines.
 - **DB-2** A card shows the tool's glyph, name and one-line description. The whole card is one button: click, Enter or Space opens the tool page. Cards are reachable with Tab.
 - **DB-3** Search filters the cards as you type, matching name, description, category and keywords (case- and accent-insensitive, every word must match). Categories without matches are hidden; with no match at all, the page says "No tool matches "…"." `Enter` in the search box opens the first match, `Esc` clears it.
 - **DB-4** Files dropped on the dashboard: a dialog asks what to do with them and lists the tools that take them, e.g. for one PDF Edit pages, Compress and Archive, for several Merge, Compress and Archive, for pictures the image tools. The choice opens the tool with the files in it. For folders: every tool that takes them; for other files: Rename; for MP3 and FLAC also the audio tools.

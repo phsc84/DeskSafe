@@ -290,7 +290,7 @@ type Card struct {
 	Do              func()
 }
 
-// Cards are cards side by side, in as many columns as fit.
+// Cards are cards of one size side by side, in as many columns as fit.
 type Cards struct {
 	ID    string
 	Cards []Card

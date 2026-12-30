@@ -42,8 +42,10 @@ func (b *builder) picture(st *stack, gap int32, v view.Picture) {
 	b.updates = append(b.updates, func(bl view.Block) { show(bl.(view.Picture)) })
 }
 
+// A card is as wide in every window, so that it keeps its size while the window gets wider (DB-1, SF-137).
+// Three fit into the window as it opens, and every description fits into two lines.
 const (
-	cardWidth = 220
+	cardWidth = 248
 	cardGap   = 10
 )
 
@@ -67,8 +69,8 @@ func (b *builder) cards(st *stack, gap int32, v view.Cards) {
 	}
 	layout := func(w int32) (cols int, each, high int32) {
 		g := sc.Px(cardGap)
-		cols = max(int((w+g)/(sc.Px(cardWidth)+g)), 1)
-		return cols, (w - g*int32(cols-1)) / int32(cols), sc.Px(widget.CardHeight)
+		each = min(sc.Px(cardWidth), w)
+		return max(int((w+g)/(each+g)), 1), each, sc.Px(widget.CardHeight)
 	}
 	st.add(gap, 0, cell{fill: true, size: func(w int32) int32 {
 		cols, _, high := layout(w)
