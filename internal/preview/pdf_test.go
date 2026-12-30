@@ -19,6 +19,12 @@ import (
 
 const fivePages = "../pdf/testdata/five-pages.pdf"
 
+// With the race detector on a busy machine, a run can take longer than the minute the user would wait (RF-58).
+func TestMain(m *testing.M) {
+	runTimeout = 5 * time.Minute
+	os.Exit(m.Run())
+}
+
 func open(t *testing.T, m *Maker, path string) PDF {
 	t.Helper()
 	m.TempDir = t.TempDir()
@@ -147,8 +153,8 @@ func TestBrokenPDF(t *testing.T) { // PV-5
 }
 
 func TestSlow(t *testing.T) { // PD-4
+	defer func(d time.Duration) { runTimeout = d }(runTimeout)
 	runTimeout = time.Millisecond
-	defer func() { runTimeout = time.Minute }()
 	m := New(idle)
 	d := open(t, m, fivePages)
 	for range 2 { // the second time without trying

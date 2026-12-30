@@ -27,7 +27,7 @@ const (
 	maxPDF = 200 << 20
 )
 
-var runTimeout = 60 * time.Second // PD-4; tests shorten it
+var runTimeout = 60 * time.Second // PD-4; tests change it
 
 // Errors shown as the reason for "No preview" (PV-5).
 var (
