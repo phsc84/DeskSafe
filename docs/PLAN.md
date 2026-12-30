@@ -35,7 +35,7 @@
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-136, RF-58.
+Next free IDs: SF-137, RF-58.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
 
@@ -178,6 +178,7 @@ Next free IDs: SF-136, RF-58.
 | SF-133 | Serious | Found by a check for serious bugs on 2026-12-29: *Check kept originals* said "no difference known" of PDF/A files whose conversion had failed a check, such as one with an empty page because Ghostscript couldn't read it; the good original could then be deleted without a warning. | The page converts the original again and names the checks that fail; an original that needs a password or is too large can't be replaced (KO-2). | Done |
 | SF-134 | Low | Found by the user 2026-12-30: in a selected row, columns with a path (*Original*, *File*, *Folder*) were light blue, the others strong blue. | Paths, which DeskSafe draws itself, get the colours that Windows gives the rest of the row, with and without the focus. | Done |
 | SF-135 | Low | Found by the user 2026-12-30: on *Check kept originals*, neither the breadcrumbs nor the sidebar led back to *Archive (PDF/A)*, only *Back*. | The later steps of a folder run name their tool in the breadcrumbs; it and the sidebar lead to its options (UI-2b). | Done |
+| SF-136 | Low | Found by the user 2026-12-30: next to *Leave where they are*, *Check kept originals…* seemed to make no sense, as "kept" sounds like that choice. | The text beside the button says that it is about earlier runs, and what the page is for (section 6a). | Done |
 
 ## Refactoring: round 4, level 3
 

@@ -151,7 +151,7 @@ With Convert:
 With Archive (PDF/A):
 
 - [ ] The first three of these with a folder of PDFs.
-- [ ] *Check kept originals…* (SF-132): *Open both* shows both files; after *Mark as fine* and *Replace*, the original is in the Recycle Bin and the PDF/A has its name. On the NAS, the question about deleting permanently appears. Passed in iCloud Drive 2026-12-30 with six files; open: the NAS.
+- [ ] *Check kept originals…* (SF-132): *Open both* shows both files; after *Mark as fine* and *Replace*, the original is in the Recycle Bin and the PDF/A has its name. On the NAS, the question about deleting permanently appears. Passed in iCloud Drive 2026-12-30 with six files, also the colour of selected rows (SF-134) and the way back to *Archive (PDF/A)* (SF-135); open: the NAS.
 - [ ] *Check kept originals…* names the same reasons as the summary of the run, also a failed check (SF-133). It takes about as long to open as the conversion of these files took.
 - [ ] After *Delete* in iCloud Drive, no new file is still called `-pdfa` (SF-130), except those whose originals were kept.
 
