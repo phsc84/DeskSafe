@@ -353,7 +353,7 @@ func (m *folderMode) showOptions(s *view.Screen) {
 		check := m.checkButton()
 		check.Disabled = m.scan == nil || m.skip && m.scan.Skipped[folderrun.PDFA{}.Done()] == 0
 		s.Blocks = append(s.Blocks, view.Text{ID: "slow", Text: slowNote, Quiet: true})
-		row("kept", check, view.Label{ID: "kept-note", Text: "Originals that still have their PDF/A beside them", Quiet: true, Fill: true})
+		row("kept", check, view.Label{ID: "kept-note", Text: "From earlier runs: compare originals with their PDF/A, then replace those that are fine", Quiet: true, Fill: true})
 	}
 	run := view.Button{ID: "run", Text: m.work.button, Tip: "Ctrl+S", Primary: true, Disabled: !m.ready() || m.cantMove() != nil || m.scan == nil || m.scan.TooMany || m.scan.Files == 0, Do: func() { m.run(false) }}
 	switch m.originals {
