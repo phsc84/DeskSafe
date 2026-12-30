@@ -7,6 +7,9 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"image/png"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +17,8 @@ import (
 
 	"github.com/phsc84/desksafe/internal/guard"
 	"github.com/phsc84/desksafe/internal/gui/view"
+
+	"golang.org/x/sys/windows"
 
 	"github.com/phsc84/safekit/guitest"
 	"github.com/phsc84/safekit/widget"
@@ -34,6 +39,7 @@ type fakeSource struct {
 	count   int
 	drops   []string
 	open    bool
+	paths   bool // the new names are drawn as paths
 }
 
 func newFake(f view.Front) *fakeSource {
@@ -93,7 +99,7 @@ func (s *fakeSource) list() view.Screen {
 			view.Beside{Main: []view.Block{view.Table{ID: "files", Name: "Files", Count: s.count, Rows: 6, Empty: "Drop files here",
 				Columns: []view.Column{{Title: "Name", Width: 180, Grow: 1, Sort: true}, {Title: "New name", Width: 180, Grow: 1}, {Title: "Size", Width: 70, Right: true, Sort: true}, {Title: "Result", Width: 110}},
 				Row: func(i int) view.Rec {
-					return view.Rec{Cells: []view.Cell{{Text: fmt.Sprintf("IMG_%04d.jpg", i)}, {Text: fmt.Sprintf("Holiday %d.jpg", i), Strong: i%3 == 0}, {Text: "1.2 MB", Quiet: true},
+					return view.Rec{Cells: []view.Cell{{Text: fmt.Sprintf("IMG_%04d.jpg", i)}, {Text: fmt.Sprintf("Holiday %d.jpg", i), Strong: i%3 == 0, Path: s.paths}, {Text: "1.2 MB", Quiet: true},
 						{Text: []string{"", "Name is taken", "renamed"}[i%3], Tone: []view.Tone{0, view.Problem, view.OK}[i%3]}}, Tip: `C:\Pictures\IMG.jpg`}
 				},
 				Selected: s.sel, Select: func(sel []int) { s.sel = sel }, Open: func(i int) { s.note("open %d", i)() }, Sort: func(c int) { s.note("sort %d", c)() }, SortCol: 0}},
@@ -366,6 +372,67 @@ func TestTable(t *testing.T) {
 	n.until(t, "fewer rows", func() bool { return !n.dirty })
 	if got := win32.ListSelection(lv); !slices.Equal(got, []int{2}) {
 		t.Fatalf("selected %v", got)
+	}
+}
+
+// A path is drawn by DeskSafe itself, and has to look like the other cells of its row (SF-134).
+func TestPathIsDrawnAsOthers(t *testing.T) {
+	n, s := newTest(t)
+	n.show(t, s, "list")
+	dir := t.TempDir()
+	t.Setenv("GUITEST_SHOTS", dir)
+	// The background of the cell in row 1, and the colour of its text: the one that is most unlike it.
+	look := func(name string) (back, text color.RGBA) {
+		lv := n.bodyB.focus["files"]
+		win32.RedrawAll(lv)
+		guitest.Shot(t, windows.HWND(lv), name)
+		f, err := os.Open(filepath.Join(dir, name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		m, err := png.Decode(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, count := win32.ListSubItemRect(lv, 1, 1), map[color.RGBA]int{}
+		for y := r.Top + 3; y < r.Bottom-3; y++ {
+			for x := r.Left + 3; x < r.Right-3; x++ {
+				c := color.RGBAModel.Convert(m.At(int(x), int(y))).(color.RGBA)
+				if count[c]++; count[c] > count[back] {
+					back = c
+				}
+			}
+		}
+		far := func(c color.RGBA) (d int) {
+			for _, v := range []int{int(c.R) - int(back.R), int(c.G) - int(back.G), int(c.B) - int(back.B)} {
+				d += v * v
+			}
+			return d
+		}
+		text = back
+		for c := range count {
+			if far(c) > far(text) {
+				text = c
+			}
+		}
+		return back, text
+	}
+	for name, set := range map[string]func(){
+		"plain":    func() { s.sel = nil },
+		"selected": func() { s.sel = []int{1}; win32.SetFocus(n.bodyB.focus["files"]) },
+		"no focus": func() { s.sel = []int{1}; win32.SetFocus(n.bodyB.focus["name"]) },
+	} {
+		var back, text [2]color.RGBA
+		for i, paths := range []bool{false, true} {
+			n.do(func() { s.paths = paths; set() })
+			n.until(t, name, func() bool { return !n.dirty })
+			back[i], text[i] = look(fmt.Sprint(name, i))
+		}
+		t.Log(name, back, text)
+		if back[0] != back[1] || text[0] != text[1] {
+			t.Errorf("%s: background and text %v %v, a path %v %v", name, back[0], text[0], back[1], text[1])
+		}
 	}
 }
 

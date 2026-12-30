@@ -289,11 +289,12 @@ func (g *grid) drawPath(cd *win32.NMLVCustomDraw, c view.Cell, style widget.Text
 	if cd.SubItem == 0 {
 		r.Right = r.Left + win32.ListColumnWidth(g.hwnd, 0)
 	}
-	back := t.Palette.Surface
-	if win32.ListIsSelected(g.hwnd, int(cd.ItemSpec)) {
-		back = t.Palette.Selection
-		if win32.Focus() != g.hwnd {
-			back = t.Palette.Control
+	back, fore := t.Palette.Surface, toneColor(t.Palette, c.Tone, c.Quiet)
+	if win32.ListIsSelected(g.hwnd, int(cd.ItemSpec)) { // as Windows draws the other cells of the row
+		system := func(index int32) widget.Color { return widget.Color(win32.SysColor(index)) }
+		back, fore = system(win32.COLOR_BTNFACE), system(win32.COLOR_BTNTEXT)
+		if win32.Focus() == g.hwnd {
+			back, fore = system(win32.COLOR_HIGHLIGHT), system(win32.COLOR_HIGHLIGHTTEXT)
 		}
 	}
 	widget.FillRect(cd.HDC, r, back)
@@ -312,7 +313,7 @@ func (g *grid) drawPath(cd *win32.NMLVCustomDraw, c view.Cell, style widget.Text
 		}
 		text = "…" + string(runes[from:])
 	}
-	widget.DrawText(cd.HDC, t, text, r, style, toneColor(t.Palette, c.Tone, c.Quiet), win32.DT_SINGLELINE|win32.DT_VCENTER|win32.DT_NOPREFIX)
+	widget.DrawText(cd.HDC, t, text, r, style, fore, win32.DT_SINGLELINE|win32.DT_VCENTER|win32.DT_NOPREFIX)
 }
 
 func toneColor(p widget.Palette, t view.Tone, quiet bool) widget.Color {
