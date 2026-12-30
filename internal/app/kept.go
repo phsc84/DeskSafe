@@ -85,7 +85,7 @@ func (m *folderMode) showKept(s *view.Screen) {
 	k := &m.kept
 	s.Key += "-kept"
 	s.Title, s.Desc, s.Drop = "Check kept originals", "Compare each original with its PDF/A and mark those that are fine. Their originals go, and the PDF/A takes the name.", nil
-	back := func() { m.step = choosing; m.c.clear(); m.rescan() }
+	back := m.toStart
 	s.Keys["Esc"] = back
 	s.Blocks = append(s.Blocks, view.Table{ID: "pairs", Name: "Originals with a PDF/A", Count: len(k.pairs), SortCol: -1,
 		Selected: k.selected, Select: func(l []int) { k.selected = l }, Open: m.openBoth, Empty: "No original in this folder has its PDF/A beside it.",

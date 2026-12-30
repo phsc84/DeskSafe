@@ -61,6 +61,8 @@ func (p *batchPage) opened(shown bool) {
 	p.folder.opened(shown)
 }
 
+func (p *batchPage) toStart() { p.folder.toStart() }
+
 func (p *batchPage) take(files []found) {
 	if p.folder.take(files) {
 		return
@@ -274,6 +276,9 @@ func (p *batchPage) load(i int, large bool) func(context.Context) (image.Image, 
 
 func (p *batchPage) show(s *view.Screen) {
 	if p.folder.step != choosing {
+		if p.folder.step != converting {
+			s.Crumbs = append(s.Crumbs, view.Crumb{Text: p.tool.name, Do: func() { p.a.open(p.tool.id) }})
+		}
 		p.folder.show(s)
 		return
 	}

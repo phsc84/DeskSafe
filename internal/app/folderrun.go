@@ -159,6 +159,19 @@ func (m *folderMode) totals() []string {
 	return out
 }
 
+// shut closes the summary.
+func (m *folderMode) shut() {
+	m.step = choosing
+	m.c.clear()
+	text := m.heading() + ": " + join(" · ", m.totals()...) // FR-23
+	if m.err == nil && (m.progress.Converted > 0 || m.progress.Failed == 0) {
+		m.c.ok(text, "", m.outDir(), false)
+	} else {
+		m.c.error(text, "")
+	}
+	m.rescan() // what is left now
+}
+
 func (m *folderMode) showSummary(s *view.Screen) {
 	s.Key += "-summary"
 	s.Title, s.Focus = m.heading(), "close"
@@ -179,24 +192,13 @@ func (m *folderMode) showSummary(s *view.Screen) {
 				return view.Rec{Tip: p.row.Path + "\n" + p.row.Reason, Cells: []view.Cell{{Text: p.group, Tone: tones[p.group]}, {Text: p.row.Path, Path: true}, {Text: p.row.Reason}}}
 			}}, m.details())
 	}
-	shut := func() {
-		m.step = choosing
-		m.c.clear()
-		text := m.heading() + ": " + join(" · ", m.totals()...) // FR-23
-		if m.err == nil && (m.progress.Converted > 0 || m.progress.Failed == 0) {
-			m.c.ok(text, "", m.outDir(), false)
-		} else {
-			m.c.error(text, "")
-		}
-		m.rescan() // what is left now
-	}
-	s.Keys["Esc"] = shut
+	s.Keys["Esc"] = m.shut
 	buttons := []view.Item{view.Button{ID: "show", Text: "Show in &Explorer", Do: func() { m.c.reveal(m.outDir()) }},
 		view.Button{ID: "report", Text: "Save &report…", Do: m.report}}
 	if m.work.archives && m.progress.Kept > 0 {
 		buttons = append(buttons, m.checkButton())
 	}
-	s.Blocks = append(s.Blocks, view.Row{ID: "bar", Items: append(buttons, view.Space{}, view.Button{ID: "close", Text: "&Close", Tip: "Esc", Primary: true, Do: shut})})
+	s.Blocks = append(s.Blocks, view.Row{ID: "bar", Items: append(buttons, view.Space{}, view.Button{ID: "close", Text: "&Close", Tip: "Esc", Primary: true, Do: m.shut})})
 }
 
 // details is the selected row in full, as the table has only one line for it (SF-131).

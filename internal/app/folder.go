@@ -130,6 +130,20 @@ func (m *folderMode) opened(bool) {
 	}
 }
 
+// toStart goes back to the options from any later step, except while a run goes on (UI-2b).
+func (m *folderMode) toStart() {
+	switch m.step {
+	case confirming, confirmingPermanent:
+		m.step = choosing
+	case finished:
+		m.shut()
+	case comparing, comparingPermanent:
+		m.step = choosing
+		m.c.clear()
+		m.rescan()
+	}
+}
+
 // take switches to the mode that fits what was dropped or handed over.
 func (m *folderMode) take(files []found) bool {
 	if !slices.ContainsFunc(files, func(f found) bool { return !f.dir }) && len(files) > 1 {

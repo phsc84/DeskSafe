@@ -53,6 +53,26 @@ func TestCheckKept(t *testing.T) { // SPEC-folders section 6a
 	if s := w.screen(); s.Title != "Done – please check 3 files" {
 		t.Error(s.Title, m.rows)
 	}
+	// Every step names the tool above the title, and leads back to its options, as the sidebar does (UI-2b, SF-135).
+	for _, step := range []int{confirming, confirmingPermanent, finished, comparing, comparingPermanent} {
+		for _, back := range []func(){func() { w.screen().Crumbs[2].Do() }, func() { w.a.open("pdfa") }} {
+			m.step = step
+			if c := w.screen().Crumbs; len(c) != 3 || c[2].Text != "Archive (PDF/A)" {
+				t.Fatal(step, c)
+			}
+			back()
+			if m.step != choosing || len(w.screen().Crumbs) != 2 {
+				t.Error("not back from step", step)
+			}
+		}
+	}
+	if m.step = converting; len(w.screen().Crumbs) != 2 {
+		t.Error("a run can't be left")
+	}
+	if w.a.open("pdfa"); m.step != converting {
+		t.Error("a run was left")
+	}
+	m.step = finished
 	w.click("check-kept")
 	w.settle()
 	if s := w.screen(); s.Title != "Check kept originals" || w.table("pairs").Count != 3 || w.enabled("replace") {
