@@ -73,6 +73,18 @@ Source:   https://github.com/adobe-type-tools/agl-aglfn
 Copyright: 2002-2019 Adobe
 
 
+Roboto Regular 2.137 (font)
+---------------------------
+Used for: inside pdfcpu, which has it for filling in forms; DeskSafe doesn't
+          use it
+Licence:  Apache License 2.0
+Text:     the same as that of pdfcpu
+          (in a release: licenses/Go-modules.txt, pdfcpu: LICENSE.txt)
+Source:   https://github.com/pdfcpu/pdfcpu,
+          pkg/pdfcpu/model/resources/Roboto-Regular.ttf
+Copyright: 2011 Google Inc.; Roboto is a trademark of Google
+
+
 Go modules
 ----------
 Each line begins with the module; CI compares the list with what is built.

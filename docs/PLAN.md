@@ -33,10 +33,11 @@
 | RF-56 | The window toolkit (`gui/win32`, `gui/widget`) comes from safekit too, instead of a copy; then a complete measurement again | Developer | done 2026-12-25: level 3 again |
 | RF-57 | Tests of the pages wait for the end of the work instead of taking the next event: `TestPictures` failed on a busy PC when a timer of an earlier job came first | Developer | done 2026-12-26 |
 | RF-58 | The tests of the previews get five minutes for a run instead of one: `TestPages` failed on a busy GitHub machine with the race detector. DeskSafe itself still stops after 60 s (PD-4) | Developer | done 2026-12-30 |
+| RF-59 | safekit 1.0.0 instead of 0.7.0, with what its changelog asks of DeskSafe: SF-138, SF-139, and the text of SPEC-quality | Developer | done 2026-12-30 |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-138, RF-59.
+Next free IDs: SF-140, RF-60.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
 
@@ -181,6 +182,8 @@ Next free IDs: SF-138, RF-59.
 | SF-135 | Low | Found by the user 2026-12-30: on *Check kept originals*, neither the breadcrumbs nor the sidebar led back to *Archive (PDF/A)*, only *Back*. | The later steps of a folder run name their tool in the breadcrumbs; it and the sidebar lead to its options (UI-2b). | Done |
 | SF-136 | Low | Found by the user 2026-12-30: next to *Leave where they are*, *Check kept originals…* seemed to make no sense, as "kept" sounds like that choice. | The text beside the button says that it is about earlier runs, and what the page is for (section 6a). | Done |
 | SF-137 | Low | Found by the user 2026-12-30: while the window got wider, the cards of the dashboard suddenly became smaller, each time one more column fitted; the end of a description could be cut off. | All cards have one fixed width, in which three columns fit into the window as it opens and every description into two lines (DB-1). | Done |
+| SF-138 | Low | Found by the reviews of safekit 1.0: a release lacked three licence texts of code inside modules (LZW in tiff and in pdfcpu, PKCS #7 in pdfcpu), and nothing named the font Roboto inside pdfcpu. | safekit 1.0.0 writes the three texts; the font is in THIRD_PARTY_LICENSES (TP-16). | Done |
+| SF-139 | Low | Found by the reviews of safekit 1.0: a text field takes 30,000 characters, and Windows cut a longer paste there without a word. | The line below the field says so until there is room again (UI-10c). | Done |
 
 ## Refactoring: round 4, level 3
 

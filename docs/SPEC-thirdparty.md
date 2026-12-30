@@ -76,6 +76,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 
 - **TP-14** DeskSafe is GPL-3.0. libde265 is LGPL-3.0 and may be combined with it. Ghostscript is AGPL-3.0; GPL-3.0 section 13 allows combining it, and the Ghostscript part keeps its AGPL terms. The AGPL network clause doesn't come into play because DeskSafe has no network interface. Fork repositories keep the upstream licences: `wazero-ghostscript` under AGPL-3.0 (`LICENSE`), `wazero-libde265` under LGPL-3.0-or-later (`COPYING.LESSER` with `COPYING`). libFLAC is BSD-3-Clause; only the library is built, not Xiph's GPL command-line tools, and `wazero-libflac` keeps upstream's licence files. libmpg123 is LGPL-2.1, which may be combined into a GPL-3.0 work; `wazero-mpg123` keeps upstream's `COPYING`. DeskSafe's `THIRD_PARTY_LICENSES` lists every module (TP-7).
 - **TP-15** Data of others: `third_party/glyphlist` has the Adobe Glyph List (`glyphlist.txt`, table version 2.0 of 2002, BSD-3-Clause), unchanged and with its licence. It says which letters the names of glyphs in fonts stand for (SPEC-pdfa PA-14). It is a finished table, so nothing checks for updates.
+- **TP-16** What a Go module embeds counts as third-party code too. `go tool licences` finds the modules and their licence texts, but not a font or a picture inside one: after an update of pdfcpu, look at its `go:embed` lines. Today it has the font Roboto (Apache-2.0), which is in `THIRD_PARTY_LICENSES`.
 
 ## 7. Decisions
 
