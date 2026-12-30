@@ -75,6 +75,8 @@ type page interface {
 type (
 	// opener is told when the page is shown and left.
 	opener interface{ opened(shown bool) }
+	// starter goes back to the first step of a page that has several (UI-2b).
+	starter interface{ toStart() }
 	// unsaver says what closing the window would lose, "" for nothing (UI-10b).
 	unsaver interface{ unsaved() string }
 	// mover learns that files have got other names (Rename).
@@ -242,9 +244,12 @@ func (a *App) keys(s *view.Screen) {
 	}
 }
 
-// open shows a page (UI-2).
+// open shows a page (UI-2), or the first step of the one that is shown (UI-2b).
 func (a *App) open(id string) {
 	if a.pages[id] == nil || id == a.cur {
+		if p, ok := a.page().(starter); ok && id == a.cur && a.job == nil && !a.modal {
+			p.toStart()
+		}
 		a.front.Render()
 		return
 	}
