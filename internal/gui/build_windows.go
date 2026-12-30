@@ -255,7 +255,11 @@ func (b *builder) items(st *stack, items []view.Item) ([]cell, func([]view.Item)
 func (b *builder) row(st *stack, gap int32, v view.Row) {
 	cells, set := b.items(st, v.Items)
 	st.add(gap, lineHeight, cells...).wraps = true
-	b.updates = append(b.updates, func(bl view.Block) { set(bl.(view.Row).Items) })
+	cut := b.cutNote(st, 0, v.Items)
+	b.updates = append(b.updates, func(bl view.Block) {
+		set(bl.(view.Row).Items)
+		cut()
+	})
 }
 
 const formLabel = 96
@@ -269,6 +273,7 @@ func (b *builder) form(st *stack, gap int32, v view.Form) {
 	}
 	type parts struct {
 		set  func([]view.Item)
+		cut  func()
 		note func(view.Line)
 	}
 	var all []parts
@@ -281,6 +286,7 @@ func (b *builder) form(st *stack, gap int32, v view.Form) {
 			gap = 6
 		}
 		st.add(gap, widget.EditHeight, label, cell{fill: true, size: in.height, place: func(r win32.Rect) { in.place(r.Left, r.Top, r.Width()) }})
+		cut := b.cutNote(st, wide, l.Items)
 		note := st.panel.Paragraph("", widget.TextSmall, pal.TextSecondary)
 		nr := st.add(2, 0, cell{dip: wide}, cell{hwnd: note, style: widget.TextSmall, wrap: true, raw: true, fill: true})
 		showNote := func(l view.Line) {
@@ -289,11 +295,12 @@ func (b *builder) form(st *stack, gap int32, v view.Form) {
 			st.show(nr, l.Note != "")
 		}
 		showNote(l)
-		all = append(all, parts{set, showNote})
+		all = append(all, parts{set, cut, showNote})
 	}
 	b.updates = append(b.updates, func(bl view.Block) {
 		for i, l := range bl.(view.Form).Lines {
 			all[i].set(l.Items)
+			all[i].cut()
 			all[i].note(l)
 		}
 	})

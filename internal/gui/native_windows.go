@@ -62,8 +62,9 @@ type native struct {
 	kept      win32.HWND // the control that gets the focus back then
 	back      string     // the control that gets the focus back when the page isn't busy any more
 	filling   bool
-	scrolls   bool // the page is higher than the window
-	modal     bool // a question or menu is open
+	cut       map[string]bool // text fields that had no room for all of the input, by page and ID (UI-10c)
+	scrolls   bool            // the page is higher than the window
+	modal     bool            // a question or menu is open
 	hidden    bool
 
 	pics  *pictures
@@ -77,7 +78,7 @@ func newNative(opt Options) (*native, error) {
 	if err != nil {
 		return nil, err
 	}
-	n := &native{w: w, opt: opt, scroll: map[string]int32{}, widths: map[string][]int32{}, navHover: -1, hints: map[win32.HWND]func() []view.Fact{}}
+	n := &native{w: w, opt: opt, scroll: map[string]int32{}, widths: map[string][]int32{}, cut: map[string]bool{}, navHover: -1, hints: map[win32.HWND]func() []view.Fact{}}
 	n.pics = newPictures(w.post)
 	n.src = opt.Source(n)
 	if err := n.panels(); err != nil {

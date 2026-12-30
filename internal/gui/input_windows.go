@@ -2,6 +2,7 @@ package gui
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/phsc84/desksafe/internal/gui/view"
 
@@ -15,6 +16,7 @@ type input struct {
 	hwnd   win32.HWND
 	radios []win32.HWND
 	v      view.Field
+	said   string // the message that screen readers know
 }
 
 // changed gives the page what the control holds.
@@ -123,12 +125,81 @@ func (b *builder) edit(p *widget.Panel, f *input) []cell {
 		style |= win32.ES_PASSWORD
 	}
 	f.hwnd = p.Edit(style, widget.TextBody, uintptr(b.id(func(code uint16) {
-		if code == win32.EN_CHANGE && f.v.Kind == view.Edit {
-			f.changed(win32.Text(f.hwnd))
+		switch code {
+		case win32.EN_MAXTEXT: // comes before the change
+			f.setCut(true)
+		case win32.EN_CHANGE:
+			f.setCut(f.cut())
+			if f.v.Kind == view.Edit {
+				f.changed(win32.Text(f.hwnd))
+			}
 		}
 	})))
-	win32.SendMessage(f.hwnd, win32.EM_SETLIMITTEXT, 30000, 0)
+	win32.SendMessage(f.hwnd, win32.EM_SETLIMITTEXT, fieldLimit, 0)
 	return []cell{{hwnd: f.hwnd, fill: f.v.Width == 0, dip: int32(f.v.Width), height: widget.EditHeight}}
+}
+
+// fieldLimit is how many characters a text field takes.
+const fieldLimit = 30000
+
+const cutMessage = "Only 30,000 characters fit here. The rest was left out."
+
+// setCut keeps whether the field had no room for all of the input. It is kept for each page, as the text is.
+func (f *input) setCut(on bool) {
+	key := f.n.cur.Key + "/" + f.v.ID
+	if f.n.cut[key] != on {
+		f.n.cut[key] = on
+		f.n.Render()
+	}
+}
+
+// cut reports whether a part of the input is missing and there is still no room for it. Half of a character
+// that did not fit leaves room for one.
+func (f *input) cut() bool {
+	const getTextLength = 0x000E // WM_GETTEXTLENGTH
+	return f.n.cut[f.n.cur.Key+"/"+f.v.ID] && int(win32.SendMessage(f.hwnd, getTextLength, 0, 0))+1 >= win32.TextLimit(f.hwnd)
+}
+
+// cutNote adds the room below a line for the message that a text field in it was cut off (UI-10c), after label
+// DIPs. It returns how to bring the message up to date, after the fields.
+func (b *builder) cutNote(st *stack, label int32, items []view.Item) func() {
+	var fields []*input
+	for _, it := range items {
+		if v, ok := it.(view.Field); ok && isText(v.Kind) {
+			fields = append(fields, b.fields[b.focus[v.ID]])
+		}
+	}
+	if len(fields) == 0 {
+		return func() {}
+	}
+	c := st.text("", widget.TextSmall, b.n.w.theme.Palette.Error)
+	cells := []cell{c}
+	if label > 0 {
+		cells = []cell{{dip: label}, c}
+	}
+	r := st.add(2, 0, cells...)
+	show := func() {
+		var list []string
+		for _, f := range fields {
+			said := ""
+			if f.cut() {
+				said = cutMessage
+				if len(fields) > 1 {
+					list = append(list, f.v.Name+": "+said)
+				} else {
+					list = append(list, said)
+				}
+			}
+			if said != f.said {
+				f.said = said
+				win32.SetAccessibleDescription(f.hwnd, said)
+			}
+		}
+		setText(c.hwnd, strings.Join(list, " "))
+		st.show(r, len(list) > 0)
+	}
+	show()
+	return show
 }
 
 // show brings the control, which showed old, to the value of the field; not for a Radio.
