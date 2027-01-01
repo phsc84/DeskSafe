@@ -26,6 +26,8 @@ type stack struct {
 	rows  []*row
 	// placed is where the last place has put the cells.
 	placed []win32.Rect
+	// moving, when set, is called before a control moves.
+	moving func()
 }
 
 // row is a line of cells at least min DIPs high, with a gap above it. One that wraps continues on the
@@ -257,6 +259,9 @@ func (s *stack) place(left, top, width int32) int32 {
 					cr.Bottom = cr.Top + ch
 				}
 				placed = append(placed, cr)
+				if s.moving != nil && c.hwnd != 0 && !isAt(c.hwnd, s.panel.HWND(), cr) {
+					s.moving()
+				}
 				switch {
 				case c.place != nil:
 					c.place(cr)
@@ -273,6 +278,12 @@ func (s *stack) place(left, top, width int32) int32 {
 		win32.InvalidateAll(s.panel.HWND())
 	}
 	return y - top
+}
+
+// isAt tells whether the control h is at r in its panel.
+func isAt(h, panel win32.HWND, r win32.Rect) bool {
+	at := win32.ClientToScreen(panel, win32.Point{})
+	return win32.WindowRect(h) == win32.Rect{Left: at.X + r.Left, Top: at.Y + r.Top, Right: at.X + r.Right, Bottom: at.Y + r.Bottom}
 }
 
 // setShown shows or hides a control. A hidden one is also disabled, so the dialog manager skips it.

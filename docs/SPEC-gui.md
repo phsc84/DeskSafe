@@ -112,6 +112,7 @@ DeskSafe has no server and no port, so other programs and web pages can't reach 
 - **UI-10b** No work is lost by accident. Opening or dropping another PDF on Edit pages while the list differs from the opened or last saved one asks "Discard the changes to <name>?" with **Discard** and **Keep editing** (default; Esc). Closing the window asks one question for everything that would be lost: these changes, two or more files in Merge that weren't merged, and unsaved changes in Edit tags (SPEC-audio ED-7). Going to another page asks nothing, as every page keeps its state.
 - **UI-10c** A text field takes 30,000 characters. Input that doesn't fit is cut off there, and the line below the field says so ("Only 30,000 characters fit here. The rest was left out.", with the name of the field if the line has several) until there is room again. Screen readers read it with the field.
 - **UI-11** Nothing overlaps or is cut off at 100, 150 and 200 % and at the smallest window size: rows of controls wrap, texts wrap or end in "…" with the whole text as tooltip, and a page higher than the window scrolls. Tests check this for every page.
+- **UI-15** A page changes at once: while its controls are made anew or move, a picture of the window as it was covers it, and goes when the new page is painted completely. Texts that change in place, such as the progress of a job, need none.
 
 ### 6.0a Dashboard
 

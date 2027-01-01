@@ -62,7 +62,7 @@ func (n *native) panels() error {
 		}
 		return n.items[n.navHover].Tip
 	})
-	n.sideSt = newStack(n.w.theme, n.side)
+	n.sideSt = n.newStack(n.side)
 	n.sideB = newBuilder(n, firstSideID)
 	n.sideB.always = true
 	for _, bt := range n.src.Foot() {
@@ -78,8 +78,27 @@ func (n *native) panels() error {
 	return nil
 }
 
+// hold keeps the page as it is in front of the user until the end of renderNow, before something on it is made
+// anew or moves (UI-15).
+func (n *native) hold() {
+	if n.rendering && n.cover == nil {
+		n.cover = widget.NewCover(n.w.hwnd)
+	}
+}
+
+// newStack is a stack on a panel of the window: when a render moves its controls, the page is covered.
+func (n *native) newStack(p *widget.Panel) *stack {
+	st := newStack(n.w.theme, p)
+	st.moving = n.hold
+	return st
+}
+
 func (n *native) renderNow() {
-	n.dirty = false
+	n.dirty, n.rendering = false, true
+	defer func() {
+		n.cover.Lift()
+		n.cover, n.rendering = nil, false
+	}()
 	had := n.focused()
 	old := n.cur
 	n.cur = n.src.Screen()
@@ -169,9 +188,10 @@ func (n *native) renderHead(c view.Screen) {
 	if sig == n.headSig {
 		return
 	}
+	n.hold()
 	n.headSig = sig
 	n.head.Clear()
-	st := newStack(n.w.theme, n.head)
+	st := n.newStack(n.head)
 	b := newBuilder(n, firstHeadID)
 	b.always = true
 	n.headSt, n.headB = st, b
@@ -214,9 +234,10 @@ func (n *native) renderFoot(c view.Screen) {
 	if sig == n.footSig {
 		return
 	}
+	n.hold()
 	n.footSig = sig
 	n.foot.Clear()
-	st := newStack(n.w.theme, n.foot)
+	st := n.newStack(n.foot)
 	b := newBuilder(n, firstFootID)
 	b.always = true
 	n.footSt, n.footB = st, b
@@ -225,7 +246,7 @@ func (n *native) renderFoot(c view.Screen) {
 		win32.RedrawAll(n.foot.HWND())
 		return
 	}
-	in := newStack(n.w.theme, n.foot) // sign and text, centered beside the buttons, which are higher
+	in := n.newStack(n.foot) // sign and text, centered beside the buttons, which are higher
 	var cells []cell
 	set := func(float64) {}
 	if f.Running {
@@ -264,6 +285,7 @@ func (n *native) renderBody(c view.Screen, fresh bool) {
 		n.bodyB.update(c.Blocks)
 		return
 	}
+	n.hold()
 	n.bodySig = sig
 	var was place
 	if n.bodyB != nil && !fresh {
@@ -274,7 +296,7 @@ func (n *native) renderBody(c view.Screen, fresh bool) {
 	clear(n.hints)
 	n.body.Clear()
 	n.pics.want(nil, 0)
-	n.bodySt = newStack(n.w.theme, n.body)
+	n.bodySt = n.newStack(n.body)
 	n.bodyB = newBuilder(n, firstBodyID)
 	n.body.OnCommand, n.body.OnNotify = n.bodyB.command, n.bodyB.notify
 	n.bodyB.blocks(n.bodySt, c.Blocks)

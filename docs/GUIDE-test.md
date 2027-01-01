@@ -167,6 +167,7 @@ With Archive (PDF/A):
 ## 7. The window
 
 - [ ] It feels like TidySafe: starts at once, scrolling and typing are smooth, nothing flickers.
+- [ ] Click through the sidebar and start a job: each page changes at once, without flicker, and a long page scrolls without flicker (SF-140).
 - [ ] Drop files and folders from Explorer: on the start page (it asks for the tool), on Rename, Merge, Convert (a folder switches to *Folder*) and the audio pages.
 - [ ] The native dialogs open in front of the window.
 - [ ] Display scaling of 150 % and a high-contrast theme look right; also when you drag the window to a monitor with another scaling.
