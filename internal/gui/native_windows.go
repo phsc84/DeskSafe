@@ -66,6 +66,8 @@ type native struct {
 	scrolls   bool            // the page is higher than the window
 	modal     bool            // a question or menu is open
 	hidden    bool
+	rendering bool          // renderNow runs: what changes the page covers it first
+	cover     *widget.Cover // the page as it was, until the new one is complete
 
 	pics  *pictures
 	hint  hint

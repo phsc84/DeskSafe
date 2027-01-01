@@ -266,7 +266,7 @@ const formLabel = 96
 
 // form adds lines with a label in front and room for a note below each.
 func (b *builder) form(st *stack, gap int32, v view.Form) {
-	pal, t := b.n.w.theme.Palette, b.n.w.theme
+	pal := b.n.w.theme.Palette
 	wide := int32(v.Label)
 	if wide == 0 {
 		wide = formLabel
@@ -279,7 +279,7 @@ func (b *builder) form(st *stack, gap int32, v view.Form) {
 	var all []parts
 	for i, l := range v.Lines {
 		label := cell{hwnd: st.panel.AccessLabel(l.Label, widget.TextBody, pal.TextSecondary), dip: wide, height: lineHeight - 2}
-		in := newStack(t, st.panel)
+		in := b.n.newStack(st.panel)
 		cells, set := b.items(in, l.Items)
 		in.add(0, widget.EditHeight, cells...).wraps = true
 		if i > 0 {
@@ -368,7 +368,7 @@ func (b *builder) facts(st *stack, gap int32, v view.Facts) {
 			gap = 4
 		}
 		if v.Wide > 0 {
-			parts = append(parts, newStack(t, st.panel))
+			parts = append(parts, b.n.newStack(st.panel))
 			parts[i].add(0, lineHeight, cells...)
 		} else {
 			st.add(gap, lineHeight, cells...)

@@ -128,7 +128,7 @@ const sideWidth = 172
 func (b *builder) beside(st *stack, gap int32, v view.Beside) {
 	t := b.n.w.theme
 	b.updates = append(b.updates, func(view.Block) {})
-	main, side := newStack(t, st.panel), newStack(t, st.panel)
+	main, side := b.n.newStack(st.panel), b.n.newStack(st.panel)
 	had := b.fill
 	b.blocks(main, v.Main)
 	fill := b.fill
@@ -170,7 +170,7 @@ func (b *builder) box(st *stack, gap int32, v view.Box) {
 	}
 	st.panel.Adopt(p.HWND())
 	p.OnCommand, p.OnNotify = b.command, b.notify
-	in := newStack(t, p)
+	in := b.n.newStack(p)
 	pad := t.Scale.Px(widget.CardPadding)
 	st.add(gap, 0, cell{hwnd: p.HWND(), fill: true, size: func(w int32) int32 { return in.height(w-2*pad) + 2*pad },
 		place: func(r win32.Rect) {
