@@ -24,8 +24,9 @@ function Expand-Download($what, $to) {
     Remove-Item $zip
 }
 
-# Made beside its place, so that a download that was interrupted isn't taken for a whole one.
-$work = "$target.part"
+# The program is written last: a folder without it is left from a download that was interrupted. Giving the finished
+# folder another name instead fails on GitHub, where something keeps it open.
+$work = $target
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 New-Item -ItemType Directory -Force $work | Out-Null
 Expand-Download $java "$work\java"
@@ -50,14 +51,9 @@ $log = & "$jre\bin\java.exe" '-Djava.awt.headless=true' -jar $installer $answers
 if ($LASTEXITCODE) { throw "the installer of veraPDF failed:`n$($log -join "`n")" }
 $jar = @(Get-ChildItem "$work\program\bin" -Filter "cli-*.jar")
 if ($jar.Count -ne 1) { throw "veraPDF has $($jar.Count) programs in $work\program\bin" }
-# Paths relative to the file itself: the folder gets its name last.
+Remove-Item -Recurse -Force "$work\installer", $answers -ErrorAction SilentlyContinue # only to save space
+# Paths relative to the file itself, so that the folder can be moved.
 @"
 @"%~dp0java\$(Split-Path -Leaf $jre)\bin\java.exe" -Dfile.encoding=UTF-8 -Dapp.home="%~dp0program" -cp "%~dp0program\bin\$($jar[0].Name)" org.verapdf.apps.GreenfieldCliWrapper %*
 "@ | Set-Content -Encoding ascii "$work\verapdf.cmd"
-Remove-Item -Recurse -Force "$work\installer", $answers
-# A virus scanner may still look at the new files: Windows refuses to rename their folder then.
-for ($try = 1; ; $try++) {
-    try { Rename-Item $work $target -ErrorAction Stop; break }
-    catch { if ($try -ge 30) { throw }; Start-Sleep -Seconds 2 }
-}
 $program
