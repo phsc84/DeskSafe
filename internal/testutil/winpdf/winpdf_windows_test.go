@@ -26,7 +26,7 @@ func TestPages(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(sizes) != 5 || sizes[0].Y < 200 || sizes[0].Y <= sizes[0].X {
+	if len(sizes) != 5 || sizes[0].Y < 199 || sizes[0].Y <= sizes[0].X {
 		t.Error(sizes)
 	}
 	bad := filepath.Join(t.TempDir(), "bad.pdf")

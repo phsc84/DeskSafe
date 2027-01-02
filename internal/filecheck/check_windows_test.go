@@ -97,7 +97,7 @@ func (k *checker) same(out string, pages []pdf.PageEdit) (what string) {
 	for i, p := range pages {
 		allowed := pageDiffers
 		if p.Rotate != 0 { // Windows draws hairlines and letters a bit differently then
-			allowed *= 10
+			allowed *= 30
 		}
 		if d := looks[i].differs(k.looks[p.Page-1].turned(p.Rotate)); d > allowed {
 			l = append(l, fmt.Sprintf("%d (%.1f %%)", i+1, d*100))

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | All tools are built; round 4 done: level 3 (2026-12-25). Next: the test with real files, then 1.0 |
+| Status | All tools are built; round 4 done: level 3 (2026-12-25, again 2027-01-02). Next: the test with real files, then 1.0 |
 | Goal | Release 1.0 at level 3 of [SPEC-quality.md](SPEC-quality.md) |
 | Earlier plans | The phases 0 to 6: `git show e945568:docs/PLAN.md`; refactoring rounds 1 to 3: `docs/PLAN-refactoring.md` at `8be5873`, `def3556` and `e945568` |
 
@@ -36,11 +36,12 @@
 | RF-59 | safekit 1.0.0 instead of 0.7.0, with what its changelog asks of DeskSafe: SF-138, SF-139, and the text of SPEC-quality | Developer | done 2026-12-30 |
 | RF-60 | safekit 1.1.0 instead of 1.0.0: `widget.Cover` (SF-140), pages that scroll without flicker, and texts that are measured only once | Developer | done 2027-01-01 |
 | RF-61 | As much of the manual test as possible done by tests: PDFs compared with the PDF reader of Windows, `pdftotext` and veraPDF, in CI and with one command for a folder of real files; all dialogs, dropping from Explorer, another scaling, high contrast, staying awake, closing during a run. GUIDE-test has only what a person must judge | Developer | done 2027-01-02: found SF-141 to SF-145 |
-| RF-62 | Eighteenth full review. Questions: what do three other programs say of the results for 251 public PDFs; and what of the changes since RF-54 (folder runs, moved originals, iCloud Drive) can lose a file? | Developer | open |
+| RF-62 | Eighteenth full review. Questions: what do three other programs say of the results for 251 public PDFs; and what of the changes since RF-54 (folder runs, moved originals, iCloud Drive) can lose a file? | Developer | done 2027-01-02: 4 serious (SF-141, SF-144, SF-146, SF-148, all rare), 2 low (SF-145, SF-147) |
+| RF-63 | Nineteenth full review: read all critical packages. Questions: are the fixes of SF-141 to SF-148 right themselves, over all 251 PDFs again; and what lies outside the place where the code looks (edges, limits, units)? | Developer | done 2027-01-02: no serious finding |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-149, RF-63.
+Next free IDs: SF-149, RF-64.
 
 ## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91, RF-62: SF-144 to SF-148) and by the test with real files (from SF-92)
 
@@ -207,9 +208,9 @@ Next free IDs: SF-149, RF-63.
 
 | Measure | Start | Result |
 |---|---|---|
-| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 80.6 %, with a new choice of 150 for each package, after RF-54 |
+| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 81.3 %, with a new choice of 150 for each package, after RF-63 (80.6 % after RF-54) |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47), 5 (RF-48), 2 (RF-49), 2 (RF-50), 3 (RF-51), 2 (RF-52) and 1 (RF-53), all fixed; **0 (RF-54)** |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47), 5 (RF-48), 2 (RF-49), 2 (RF-50), 3 (RF-51), 2 (RF-52) and 1 (RF-53), 0 (RF-54), then 4 (RF-62), all fixed; **0 (RF-63)** |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.
