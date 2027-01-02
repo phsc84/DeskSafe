@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | All tools are built; round 4 done: level 3 (2026-12-25). Next: the test with real files, then 1.0 |
+| Status | All tools are built; round 4 done: level 3 (2026-12-25, again 2027-01-02). Next: the test with real files, then 1.0 |
 | Goal | Release 1.0 at level 3 of [SPEC-quality.md](SPEC-quality.md) |
 | Earlier plans | The phases 0 to 6: `git show e945568:docs/PLAN.md`; refactoring rounds 1 to 3: `docs/PLAN-refactoring.md` at `8be5873`, `def3556` and `e945568` |
 
@@ -35,12 +35,15 @@
 | RF-58 | The tests of the previews get five minutes for a run instead of one: `TestPages` failed on a busy GitHub machine with the race detector. DeskSafe itself still stops after 60 s (PD-4) | Developer | done 2026-12-30 |
 | RF-59 | safekit 1.0.0 instead of 0.7.0, with what its changelog asks of DeskSafe: SF-138, SF-139, and the text of SPEC-quality | Developer | done 2026-12-30 |
 | RF-60 | safekit 1.1.0 instead of 1.0.0: `widget.Cover` (SF-140), pages that scroll without flicker, and texts that are measured only once | Developer | done 2027-01-01 |
+| RF-61 | As much of the manual test as possible done by tests: PDFs compared with the PDF reader of Windows, `pdftotext` and veraPDF, in CI and with one command for a folder of real files; all dialogs, dropping from Explorer, another scaling, high contrast, staying awake, closing during a run. GUIDE-test has only what a person must judge | Developer | done 2027-01-02: found SF-141 to SF-145 |
+| RF-62 | Eighteenth full review. Questions: what do three other programs say of the results for 251 public PDFs; and what of the changes since RF-54 (folder runs, moved originals, iCloud Drive) can lose a file? | Developer | done 2027-01-02: 4 serious (SF-141, SF-144, SF-146, SF-148, all rare), 2 low (SF-145, SF-147) |
+| RF-63 | Nineteenth full review: read all critical packages. Questions: are the fixes of SF-141 to SF-148 right themselves, over all 251 PDFs again; and what lies outside the place where the code looks (edges, limits, units)? | Developer | done 2027-01-02: no serious finding |
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-141, RF-61.
+Next free IDs: SF-149, RF-64.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91, RF-62: SF-144 to SF-148) and by the test with real files (from SF-92)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -186,6 +189,14 @@ Next free IDs: SF-141, RF-61.
 | SF-138 | Low | Found by the reviews of safekit 1.0: a release lacked three licence texts of code inside modules (LZW in tiff and in pdfcpu, PKCS #7 in pdfcpu), and nothing named the font Roboto inside pdfcpu. | safekit 1.0.0 writes the three texts; the font is in THIRD_PARTY_LICENSES (TP-16). | Done |
 | SF-139 | Low | Found by the reviews of safekit 1.0: a text field takes 30,000 characters, and Windows cut a longer paste there without a word. | The line below the field says so until there is room again (UI-10c). | Done |
 | SF-140 | Low | Found 2027-01-01, after the same in TidySafe (C238): when a click changes what is on a page, its controls are made anew, and each was painted in front of the user. Filmed from the screen, one page went through up to 8 pictures. | A picture of the old page covers the window until the new one is complete (UI-15, `widget.Cover` of safekit). | Done |
+| SF-141 | Serious, rare | Found by RF-61 with veraPDF: the archived file of a PDF with layers without a name or an order, as some programs write them, wasn't valid PDF/A, and neither was one in which Ghostscript left an empty object. The result said "basic checks passed". | The prepared copy names and lists the layers (PA-12); empty objects go (PA-15). | Done |
+| SF-142 | Low | Found by RF-61: the warning says that attachments are removed, but Ghostscript kept them. The check failed then, and the original stayed. | They are removed first (PA-12). | Done |
+| SF-143 | Low | Found by RF-61: for a PDF that restricts printing or copying, the result said "has errors, so something may be missing", because of a harmless remark of Ghostscript on its encryption. Folder runs kept the original for no reason. | The remark doesn't count (CK-1). | Done |
+| SF-144 | Serious, rare | Found by RF-62: a form field, stamp or note that reaches over the edge of its page, even by a fraction of a millimetre, was missing in the archived file, and nothing said so. Ghostscript leaves out its whole picture. | The prepared copy cuts it at the edge (PA-12). | Done |
+| SF-145 | Low | Found by RF-62: no preview of a page with a smoothed picture that has a transparent part, as many logos ("The page couldn't be drawn."). Ghostscript had only 64 KB of stack, and ended. | 8 MB, as on Linux (fork v0.3.1). | Done |
+| SF-146 | Serious, rare | Found by RF-62 with veraPDF: a note without a picture of its own, as some programs write them, and a hidden one stayed in the archived file as they were. That isn't valid PDF/A, and the result said "basic checks passed". | Small notes get a symbol, hidden ones go and are named, and the check looks at all of them (PA-12, CK-1). | Done |
+| SF-147 | Low | Found by RF-62: the archived file shows a letter that its font doesn't have, which isn't valid PDF/A. In the files found it came from form fields whose text Ghostscript can't draw; the page said that the text will be wrong, but not that the check failed. | The check looks for it (CK-1). | Done |
+| SF-148 | Serious, rare | Found by RF-62: the comment on a mark of a kind that Ghostscript doesn't know (an insertion, a polygon, a redaction) was missing in the archived file, and nothing said so; a folder run could delete the original. | It is named before, and a folder run keeps the original (AN-3). | Done |
 
 ## Refactoring: round 4, level 3
 
@@ -197,9 +208,9 @@ Next free IDs: SF-141, RF-61.
 
 | Measure | Start | Result |
 |---|---|---|
-| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 80.6 %, with a new choice of 150 for each package, after RF-54 |
+| Deliberate bugs noticed | just under 80.0 % (`recycle` 44 %, `fsutil` 68 %) | 81.3 %, with a new choice of 150 for each package, after RF-63 (80.6 % after RF-54) |
 | Failures without a test | 7 of 16 | 0 |
-| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47), 5 (RF-48), 2 (RF-49), 2 (RF-50), 3 (RF-51), 2 (RF-52) and 1 (RF-53), all fixed; **0 (RF-54)** |
+| Serious defects in the last full review | 2 (round 2, fixed) | 5 (RF-38), then 5 (RF-39), then 4 (RF-40), 9 (RF-41), 8 (RF-42), 7 (RF-43), 8 (RF-44), 2 (RF-45), 4 (RF-46), 2 (RF-47), 5 (RF-48), 2 (RF-49), 2 (RF-50), 3 (RF-51), 2 (RF-52) and 1 (RF-53), 0 (RF-54), then 4 (RF-62), all fixed; **0 (RF-63)** |
 
 **RF-36 (P2) The tests notice 80 % of the deliberate bugs.** Evidence: the report; `recycle` deletes and `fsutil` replaces files, and they are the lowest.
 Change: tests for what the surviving mutants show, first in these two.
@@ -250,7 +261,7 @@ Comments and tests still name the IDs of phase 5. Their rules are now here:
 | WN-1, WN-2 | Dialogs and icon with several windows | DLG-2, AR-2 |
 | WN-3 | Every job keeps the PC awake | SPEC-gui |
 | WN-4 | Leftovers of a crash | DLG-2a |
-| WN-5 | Checks on Windows | GUIDE-test 7, 7a |
+| WN-5 | Checks on Windows | GUIDE-test |
 | AC-1 to AC-4 | One batch engine, jobs with a reporter, handles by kind, files released | SPEC-gui section 7 |
 | AC-6 | `govulncheck`, fuzzing, tests of the window in CI | CONTRIBUTING section 4 |
 | AC-7 | Licence texts of the Go modules in a release | THIRD_PARTY_LICENSES |

@@ -17,7 +17,7 @@ GitHub runs these jobs on every push to a branch ([.github/workflows/ci.yml](../
 | `race` | `go test -race` on Windows | `go tool ci race` | 5 |
 | `linux` | the same on Linux, for the code that is not only for Windows | – | 5 |
 | `fuzz` | every fuzz target for 60 seconds | `go tool ci fuzz` | 6 |
-| `gui` | builds `DeskSafe.exe`, starts it and closes it | `go tool ci gui` | 7 |
+| `gui` | builds `DeskSafe.exe`, starts it and closes it; then gives made-up PDFs to the PDF tools and compares the results as other programs see them | `go tool ci gui` | 7 |
 
 Before a push: `go tool ci fast` (`static` and `test`). Logs are in `sandbox\ci\<job>\`. On GitHub, the artifacts are `coverage`, `fuzz-failures`, and `DeskSafe`, the built program with its licence files.
 
@@ -56,7 +56,7 @@ The targets are the parsers of the files a user opens: music tags (`internal/aud
 go test -run '^$' -fuzz '^FuzzIsHEIF$' -fuzztime 5m ./internal/heif
 ```
 
-## 7. gui: start check
+## 7. gui: start check and PDFs
 
 The job builds `sandbox\DeskSafe.exe` with its licence files (`build-dev.ps1 -Licenses`) and runs [scripts/check-start.ps1](../scripts/check-start.ps1): the program shows its window, answers, ends when the window is closed, saves its place, and leaves no temp folder. It uses settings and a temp folder of its own.
 
@@ -65,6 +65,12 @@ The job builds `sandbox\DeskSafe.exe` with its licence files (`build-dev.ps1 -Li
 - **"DeskSafe ended by itself":** start `sandbox\DeskSafe.exe` and read the error message.
 - **"no window after 30 s":** the program hangs at the start, or shows no window. Try it with `go run ./cmd/desksafe`.
 - **A temp folder is left:** something that uses one doesn't remove it when the window closes.
+
+Then [scripts/check-files.ps1](../scripts/check-files.ps1) gives the made-up PDFs of `internal/filecheck` to *Archive*, *Compress*, *Edit pages*, *Merge* and the preview, and compares the results with the originals as the PDF reader of Windows, `pdftotext` and veraPDF see them. It downloads veraPDF and a Java for it, in fixed versions with checksums ([scripts/get-verapdf.ps1](../scripts/get-verapdf.ps1)).
+
+- **"looks different on page 1":** run the same on the PC and open the original and the result side by side; the test names the file and the tool.
+- **"veraPDF says no PDF/A-2b: 6.9-1":** the number is the clause of ISO 19005-2 and the test in it. The [rules of veraPDF](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFA-Parts-2-and-3-rules) explain it.
+- **The download fails:** if a version is no longer there, take the next one in `get-verapdf.ps1`, with its checksum.
 
 ## 8. Maintenance
 

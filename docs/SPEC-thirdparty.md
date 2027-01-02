@@ -109,7 +109,7 @@ The prefix `wazero-` keeps the repositories together and says what they are buil
 | Reproducible | yes, same SHA-256 locally, in CI and in the release | yes, same SHA-256 locally, in CI and in the release |
 | Verified in wazero v1.12.0 | PDF → PDF/A-2b; veraPDF 1.28.2 PASS; second run in a fresh instance; cancel; refusal without exception handling; in DeskSafe's tests on Linux and Windows | 8- and 10-bit tiles bit-exact with FFmpeg; malformed input rejected; damaged tiles reported; instantiated in DeskSafe's `wasmrt` test |
 | Speed (GitHub runner, wazero) | 6-page sample PDF about 3.4–4.0 s (Node/V8: 0.5 s) | about 11 ms per 512×512 tile, so about 0.5 s per 12 MP photo; DeskSafe runs it uninterruptible (SPEC-images IPERF-3) |
-| Release | `v0.1.0` (SHA-256 `f1d3affd…`); `v0.2.0` with `ppmraw` (2026-12-14); `v0.3.0` with Ghostscript 10.08.1 (SHA-256 `3fe18062…`, 2026-12-24) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`); `v0.3.0` with ABI 3, which reports damaged tiles (SHA-256 `f66060a1…`, 2026-12-25) |
+| Release | `v0.1.0` (SHA-256 `f1d3affd…`); `v0.2.0` with `ppmraw` (2026-12-14); `v0.3.0` with Ghostscript 10.08.1 (SHA-256 `3fe18062…`, 2026-12-24); `v0.3.1` with 8 MB of stack (SHA-256 `1cf10e37…`, 2027-01-02) | `v0.1.0` (SHA-256 `1244a50f…`); `v0.2.0` with ABI 2 (SHA-256 `48198579…`); `v0.3.0` with ABI 3, which reports damaged tiles (SHA-256 `f66060a1…`, 2026-12-25) |
 | In DeskSafe | `third_party/ghostscript`, run by `internal/ghostscript` for `internal/pdfa` and `internal/preview` | `third_party/libde265`, used by `internal/heif` |
 
 ### Audio forks (2026-12-20)

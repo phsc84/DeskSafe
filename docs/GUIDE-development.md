@@ -72,7 +72,7 @@ The scripts `build-common.ps1`, `build-dev.ps1` and `build-release.ps1` are the 
 Ghostscript, libde265, libFLAC and mpg123 are compiled to WebAssembly in DeskSafe's own forks and embedded from `third_party/`; [wazero](https://wazero.io) runs them, without CGo, DLLs or files unpacked to disk. To take over a new release of a fork, in Git Bash:
 
 ```bash
-third_party/update.sh ghostscript v0.3.0   # downloads, checks SHA-256
+third_party/update.sh ghostscript v0.3.1   # downloads, checks SHA-256
 go test ./...
 ```
 
@@ -80,7 +80,8 @@ The rules for the forks, updates and security are in [SPEC-thirdparty.md](SPEC-t
 
 ## 4. Manual testing
 
-- The checklist is [GUIDE-test.md](GUIDE-test.md). Use copies of your files, never the originals.
+- What a person has to judge is in [GUIDE-test.md](GUIDE-test.md). Use copies of your files, never the originals.
+- `.\scripts\check-files.ps1 <folder>` gives all PDFs of a folder to the PDF tools and compares the results with the originals; it only reads them. Without a folder, it takes the made-up files of the tests, as CI does. It gets veraPDF and a Java for it into `sandbox\tools` (`scripts\get-verapdf.ps1`, fixed versions and checksums); neither is part of DeskSafe.
 - `sandbox\` is the personal folder for builds and test files. It is ignored by Git.
 - `.\scripts\check-start.ps1` starts the built program, checks that its window answers, and closes it; CI does the same (job `gui`).
 

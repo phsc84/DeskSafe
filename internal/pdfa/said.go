@@ -77,6 +77,7 @@ var harmless = map[string]bool{
 	"A FontDescriptor has a missing or bad /FontName":                                 true,
 	"Ignoring invalid BaseEncoding name in font":                                      true,
 	"A Form XObject had a BBox with a width or height of 0":                           true,
+	"/Length present in Encryption dictionary and /V is neither 2 nor 3":              true, // as most programs write it (SF-143)
 	// how a page is drawn
 	"used inline filter name inappropriately": true, "used inline colour space inappropriately": true,
 	"used inline image key inappropriately": true, "encountered more Q than q": true, "encountered more q than Q": true,

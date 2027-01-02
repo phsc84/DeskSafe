@@ -5,6 +5,7 @@
   "benchmarks": true,
   "steps": [
     {"job": "gui", "name": "build", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/build-dev.ps1", "-Licenses"]},
-    {"job": "gui", "name": "start check", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/check-start.ps1"]}
+    {"job": "gui", "name": "start check", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/check-start.ps1"]},
+    {"job": "gui", "name": "PDFs as other programs see them", "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/check-files.ps1"]}
   ]
 }

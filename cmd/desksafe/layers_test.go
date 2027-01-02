@@ -43,7 +43,7 @@ func TestLayers(t *testing.T) {
 		"internal/gui":      {"internal/gui/", "internal/guard"},
 	}
 	windows := []string{"internal/gui", "internal/audio", "internal/clipboard",
-		"internal/dialog", "internal/folderrun", "internal/fsutil", "internal/recycle", "internal/rename", "internal/testutil/drive"}
+		"internal/dialog", "internal/folderrun", "internal/fsutil", "internal/recycle", "internal/rename", "internal/testutil/drive", "internal/testutil/winpdf"}
 	above := []string{"internal/app", "internal/gui", "internal/gui/", "internal/dialog", "internal/settings", "internal/clipboard", "internal/core"}
 	in := func(list []string, p string) bool {
 		return slices.ContainsFunc(list, func(x string) bool { return x == p || strings.HasSuffix(x, "/") && strings.HasPrefix(p, x) })

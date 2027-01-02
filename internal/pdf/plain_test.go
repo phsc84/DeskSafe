@@ -137,7 +137,7 @@ func TestPlainContent(t *testing.T) {
 	}
 	for name, in := range map[string]string{
 		"no layers":     documentWith(t, map[int]string{40: "<</Fields[]>>"}),
-		"direct layers": withLayers(t, "/OFF[27 0 R]", "", "<</Type/OCG/Name(x)>>"),
+		"direct layers": withLayers(t, "/Name(a)/OFF[27 0 R]", "", "<</Type/OCG/Name(x)>>"),
 	} {
 		if name == "no layers" { // the fields of document say no look
 			in = "testdata/five-pages.pdf"

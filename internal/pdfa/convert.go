@@ -91,6 +91,9 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 	}
 
 	result := filepath.Join(work, "out.pdf")
+	if err := pdf.DropEmpty(result); err != nil {
+		return nil, err
+	}
 	if err := pdf.Restore(ctx, result, letters); err != nil {
 		return nil, fmt.Errorf("the letters can't be kept: %w", err)
 	}
@@ -107,13 +110,13 @@ func Convert(ctx context.Context, in, out, workRoot string) (*Result, error) {
 // prepared returns the file that Ghostscript reads: a copy in work if it would show in itself something else than
 // other programs, or forget its letters (PA-12, PA-14), else in itself, which is read in place and never changed (PA-11).
 func prepared(ctx context.Context, in, work string, before *facts) (source string, letters pdf.Letters, err error) {
-	if before == nil || !before.layers && !before.form && before.looks.Lost == 0 && before.looks.Mute == 0 {
+	if before == nil || !before.layers && !before.form && before.looks.Lost == 0 && before.looks.Mute == 0 && !before.attachments {
 		return in, nil, nil
 	}
 	plain := filepath.Join(work, "plain.pdf")
 	written, letters, err := pdf.Plain(ctx, in, plain)
 	if err != nil { // without it, what is hidden could be seen (SF-73), and fields be wrong or missing (SF-74, SF-78)
-		return "", nil, fmt.Errorf("the hidden layers, the form or the letters can't be kept: %w", err)
+		return "", nil, fmt.Errorf("the hidden layers, the form or the letters can't be kept, or the attachments not removed: %w", err)
 	}
 	if !written {
 		return in, nil, nil
@@ -179,6 +182,8 @@ func check(ctx context.Context, before *facts, out string) (*Result, error) {
 	if before != nil { // a broken input has no page count to compare
 		fail(before.pages == o.pages, fmt.Sprintf("page count (%d → %d)", before.pages, o.pages))
 	}
+	fail(o.looks.Unfit == 0, "notes and links as PDF/A allows them")
+	fail(o.looks.Shapeless == 0, "a shape for every letter")
 	fail(o.looks.Unreadable == 0 || before != nil && before.looks.Unreadable > 0, "text that can be searched")
 	return r, nil
 }

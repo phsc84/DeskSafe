@@ -58,7 +58,7 @@ const (
 	popup   = "<</Type/Annot/Subtype/Popup/Rect[40 10 60 30]>>"
 	draft   = "<</Type/Annot/Subtype/Text/Rect[10 10 30 30]/Contents(gone)>>"
 	webOnly = "<</Type/Annot/Subtype/Link/Rect[40 10 60 30]/A<</S/URI/URI(https://example.com)>>>>"
-	hidden  = "<</Type/Annot/Subtype/Text/Rect[10 10 30 30]/F 6/Contents(kept, hidden)>>"
+	hidden  = "<</Type/Annot/Subtype/Text/Rect[10 10 30 30]/F 6/Contents(gone, hidden)>>"
 	start   = "<</Type/Annot/Subtype/Link/Rect[40 10 60 30]/F 4/A<</S/Launch/F(a.exe)>>>>"
 	screen  = "<</Type/Annot/Subtype/Screen/Rect[40 10 60 30]/F 4/T(gone)>>"
 )
@@ -71,7 +71,8 @@ func TestRemovedNotesNamed(t *testing.T) {
 		losses   []string
 		warnings int
 	}{
-		"allowed ones":          {withAnnotations(t, "", note, link, popup, hidden), nil, 0},
+		"allowed ones":          {withAnnotations(t, "", note, link, popup), nil, 0},
+		"a hidden note":         {withAnnotations(t, "", note, hidden), loss, 1},
 		"a note not to print":   {withAnnotations(t, "", note, draft), loss, 1},
 		"a link not to print":   {withAnnotations(t, "", webOnly), loss, 1},
 		"a link to a program":   {withAnnotations(t, "", start), loss, 1},
@@ -114,7 +115,7 @@ func TestGhostscriptKeepsTheOthers(t *testing.T) {
 		}
 	}
 	slices.Sort(kinds)
-	if !slices.Equal(kinds, []string{"Link", "Text", "Text"}) {
+	if !slices.Equal(kinds, []string{"Link", "Text"}) {
 		t.Errorf("the output has %q", kinds)
 	}
 }
@@ -171,6 +172,7 @@ func TestWhatGhostscriptSays(t *testing.T) {
 		"Processing pages 1 through 5.\nPage 1\n":                                                    false,
 		errors + "\tcircular reference to indirect object\n" + end:                                   false,
 		errors + "\tcircular reference to indirect object\n\terror reading a stream\n" + end:         true,
+		warnings + "\t/Length present in Encryption dictionary and /V is neither 2 nor 3\n\n" + end:  false, // SF-143
 		warnings + "\tgarbage left on stack\n\n" + errors + "\terror executing PDF token\n" + end:    true,
 		warnings + "\tgarbage left on stack\r\n\r\n" + errors + "\tobject lacks an endobj\r\n" + end: false,
 		errors + "\t\n" + end: true, // it has no words for some
@@ -210,6 +212,34 @@ func TestClaimOfAnother(t *testing.T) {
 		}
 		if (a.PDFA != nil) != want {
 			t.Errorf("%q: %v", catalog, a.PDFA)
+		}
+	}
+}
+
+// TestAttachmentsRemoved: the page says that attachments are removed; the new file then has none, and is no longer
+// told as one that failed a check (SF-142).
+func TestAttachmentsRemoved(t *testing.T) {
+	in := withObjects(t, "<</Type/Catalog/Pages 2 0 R/Names<</EmbeddedFiles<</Names[(a.xml) 4 0 R]>>>>>>",
+		"<</Type/Pages/Count 1/Kids[3 0 R]>>",
+		"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots[<</Type/Annot/Subtype/FileAttachment/F 4/Rect[9 9 29 29]/FS 4 0 R>>]>>",
+		"<</Type/Filespec/F(a.xml)/UF(a.xml)/EF<</F 5 0 R>>>>", stream("/Type/EmbeddedFile", "<attached/>"))
+	a, err := Analyze(t.Context(), in)
+	if err != nil || !slices.Contains(a.Warnings, "Attachments are removed.") || !slices.Contains(a.Losses, "attachments are missing in the new file") {
+		t.Fatalf("%+v, %v", a, err)
+	}
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out.pdf")
+	r, err := Convert(t.Context(), in, out, dir)
+	if err != nil || len(r.Failed) > 0 {
+		t.Fatal(r, err)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, left := range []string{"EmbeddedFile", "/EF", "FileAttachment"} {
+		if bytes.Contains(b, []byte(left)) {
+			t.Errorf("%s is still there", left)
 		}
 	}
 }
