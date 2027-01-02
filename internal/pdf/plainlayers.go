@@ -3,38 +3,12 @@ package pdf
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
-
-// Plain writes a copy of in to out in which Ghostscript shows what other programs show: hidden layers stay hidden,
-// the text of form fields is readable, no field is missing, it can write each mask, and it knows which letters the
-// fonts show. written is false, and there is no copy, when nothing has to change. The letters are for Restore.
-func Plain(ctx context.Context, in, out string) (written bool, letters Letters, err error) {
-	pc, _, err := Read(ctx, in, plainConf)
-	if err != nil {
-		return false, nil, err
-	}
-	layers, err := plainLayers(ctx, pc)
-	if err != nil {
-		return false, nil, err
-	}
-	masks, err := plainMasks(pc)
-	if err != nil {
-		return false, nil, err
-	}
-	letters, tables, err := plainLetters(pc)
-	if err != nil {
-		return false, nil, err
-	}
-	fields, looks := plainText(pc), plainLooks(pc)
-	if !layers && !masks && !tables && !fields && !looks {
-		return false, nil, nil
-	}
-	return true, letters, save(ctx, pc, out)
-}
 
 // plainLayers makes every layer one that Ghostscript keeps, hidden or not: a part of a page's content that names a
 // layer directly. It would show all others: drawings used in several places (forms), as watermarks are, and what
@@ -75,6 +49,9 @@ func plainLayers(ctx context.Context, pc *model.Context) (changed bool, err erro
 				return false, err
 			}
 		}
+	}
+	if err := l.valid(); err != nil {
+		return false, err
 	}
 	if l.changed {
 		l.write()
@@ -401,6 +378,89 @@ func (l *layerSet) marked(sd types.StreamDict) (types.Object, error) {
 	}
 	l.changed = true
 	return outer, nil
+}
+
+// valid makes the settings of the layers what PDF/A asks for (SF-141): each has a name of its own, and an order that
+// lists some layers lists all of them.
+func (l *layerSet) valid() error {
+	others, err := l.DereferenceArray(l.list["Configs"])
+	if err != nil {
+		return err
+	}
+	names := map[string]bool{}
+	for i, o := range append(types.Array{l.state}, others...) {
+		d, err := l.DereferenceDict(o)
+		if err != nil {
+			return err
+		}
+		if d == nil {
+			continue
+		}
+		name, err := l.textOf(d["Name"])
+		if err != nil || name == "" || names[name] {
+			name = fmt.Sprintf("Layers %d", i+1)
+			d["Name"], l.changed = types.StringLiteral(name), true
+		}
+		names[name] = true
+		if d["AS"] != nil {
+			delete(d, "AS") // read by onScreen
+			l.changed = true
+		}
+		if err := l.orderAll(d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (l *layerSet) textOf(o types.Object) (string, error) {
+	v, err := l.Dereference(o)
+	if err != nil || v == nil {
+		return "", err
+	}
+	s, err := types.StringOrHexLiteral(v)
+	if err != nil || s == nil {
+		return "", err
+	}
+	return *s, nil
+}
+
+// orderAll adds the layers to the order of d that it lacks.
+func (l *layerSet) orderAll(d types.Dict) error {
+	order, err := l.DereferenceArray(d["Order"])
+	if err != nil || d["Order"] == nil {
+		return err
+	}
+	listed := map[int]bool{}
+	var walk func(types.Array, int) error
+	walk = func(a types.Array, depth int) error {
+		for _, o := range a {
+			if r, ok := o.(types.IndirectRef); ok {
+				listed[int(r.ObjectNumber)] = true
+			}
+			inner, err := l.Dereference(o)
+			if err != nil {
+				return err
+			}
+			if b, ok := inner.(types.Array); ok && depth < 50 {
+				if err := walk(b, depth+1); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	if err := walk(order, 0); err != nil {
+		return err
+	}
+	order = slices.Clone(order)
+	for _, g := range l.groups {
+		if r, ok := g.(types.IndirectRef); ok && !listed[int(r.ObjectNumber)] {
+			order, l.changed = append(order, r), true
+		}
+	}
+	d["Order"] = order
+	return nil
 }
 
 // write lists the layers and their states anew.

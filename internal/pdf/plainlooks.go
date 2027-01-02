@@ -9,7 +9,7 @@ import (
 type Looks struct {
 	Undrawn     int // form fields with text, but no picture of it, that a program has to draw itself
 	Wrong       int // those of them whose text Ghostscript can't draw (SF-74)
-	Lost        int // what it would leave out or write wrongly, but Plain keeps (SF-78, SF-83, SF-85)
+	Lost        int // what it would leave out or write wrongly, but Plain keeps (SF-78, SF-83, SF-85, SF-144)
 	PrintedOnly int // fields and notes that aren't on the screen, but will be
 	Mute        int // fonts of which it would forget which letters they show, but Plain and Restore keep it (SF-90)
 	Unreadable  int // fonts of which nothing says it: such text can't be found or copied
@@ -17,7 +17,7 @@ type Looks struct {
 
 // LooksOf counts them in a document.
 func LooksOf(pc *model.Context) Looks {
-	l := Looks{Lost: len(unlisted(pc)) + len(masks(pc))}
+	l := Looks{Lost: len(unlisted(pc)) + len(masks(pc)) + len(overEdge(pc))}
 	for _, d := range undrawn(pc) {
 		if textOf(pc, d["V"]) != "" {
 			l.Undrawn++

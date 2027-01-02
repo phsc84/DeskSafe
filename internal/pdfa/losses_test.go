@@ -171,6 +171,7 @@ func TestWhatGhostscriptSays(t *testing.T) {
 		"Processing pages 1 through 5.\nPage 1\n":                                                    false,
 		errors + "\tcircular reference to indirect object\n" + end:                                   false,
 		errors + "\tcircular reference to indirect object\n\terror reading a stream\n" + end:         true,
+		warnings + "\t/Length present in Encryption dictionary and /V is neither 2 nor 3\n\n" + end:  false, // SF-143
 		warnings + "\tgarbage left on stack\n\n" + errors + "\terror executing PDF token\n" + end:    true,
 		warnings + "\tgarbage left on stack\r\n\r\n" + errors + "\tobject lacks an endobj\r\n" + end: false,
 		errors + "\t\n" + end: true, // it has no words for some
@@ -210,6 +211,34 @@ func TestClaimOfAnother(t *testing.T) {
 		}
 		if (a.PDFA != nil) != want {
 			t.Errorf("%q: %v", catalog, a.PDFA)
+		}
+	}
+}
+
+// TestAttachmentsRemoved: the page says that attachments are removed; the new file then has none, and is no longer
+// told as one that failed a check (SF-142).
+func TestAttachmentsRemoved(t *testing.T) {
+	in := withObjects(t, "<</Type/Catalog/Pages 2 0 R/Names<</EmbeddedFiles<</Names[(a.xml) 4 0 R]>>>>>>",
+		"<</Type/Pages/Count 1/Kids[3 0 R]>>",
+		"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Annots[<</Type/Annot/Subtype/FileAttachment/F 4/Rect[9 9 29 29]/FS 4 0 R>>]>>",
+		"<</Type/Filespec/F(a.xml)/UF(a.xml)/EF<</F 5 0 R>>>>", stream("/Type/EmbeddedFile", "<attached/>"))
+	a, err := Analyze(t.Context(), in)
+	if err != nil || !slices.Contains(a.Warnings, "Attachments are removed.") || !slices.Contains(a.Losses, "attachments are missing in the new file") {
+		t.Fatalf("%+v, %v", a, err)
+	}
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out.pdf")
+	r, err := Convert(t.Context(), in, out, dir)
+	if err != nil || len(r.Failed) > 0 {
+		t.Fatal(r, err)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, left := range []string{"EmbeddedFile", "/EF", "FileAttachment"} {
+		if bytes.Contains(b, []byte(left)) {
+			t.Errorf("%s is still there", left)
 		}
 	}
 }
