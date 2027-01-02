@@ -55,5 +55,9 @@ if ($jar.Count -ne 1) { throw "veraPDF has $($jar.Count) programs in $work\progr
 @"%~dp0java\$(Split-Path -Leaf $jre)\bin\java.exe" -Dfile.encoding=UTF-8 -Dapp.home="%~dp0program" -cp "%~dp0program\bin\$($jar[0].Name)" org.verapdf.apps.GreenfieldCliWrapper %*
 "@ | Set-Content -Encoding ascii "$work\verapdf.cmd"
 Remove-Item -Recurse -Force "$work\installer", $answers
-Rename-Item $work $target
+# A virus scanner may still look at the new files: Windows refuses to rename their folder then.
+for ($try = 1; ; $try++) {
+    try { Rename-Item $work $target -ErrorAction Stop; break }
+    catch { if ($try -ge 30) { throw }; Start-Sleep -Seconds 2 }
+}
 $program
