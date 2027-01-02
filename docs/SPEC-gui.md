@@ -226,7 +226,9 @@ Removed with version 2: `internal/server`, `internal/launch`, `web/`, `cmd/passv
 
 - `internal/app`, `internal/core`, `internal/rename`: Go tests with `-race` on Linux and Windows, with made-up dialogs and real engines: every page's buttons, texts and states; jobs, cancel, undo; what must ask first.
 - `internal/gui` on Windows, with real windows: UI-11 for every page at three scales and two sizes; Tab order and names; focus, caret and selection while a page changes; tables and tiles by mouse and keyboard; drag and drop; PERF-4; access keys unique per page.
-- The built exe starts, shows its window, answers, ends when it is closed and leaves no temp folder: `scripts/check-start.ps1` (CI, Windows).
+- `internal/gui` and `internal/dialog`, what a person would do by hand: files dropped from Explorer, a monitor with another scaling, high contrast (CI only), the mouse's back button, every native dialog with its owner and its answer.
+- `internal/filecheck`: made-up PDFs of every kind go through *Archive*, *Compress*, *Edit pages*, *Merge* and the preview, and the PDF reader of Windows, `pdftotext` and veraPDF compare the results with the originals. `scripts/check-files.ps1` runs it in CI, and for a folder of real PDFs on the PC.
+- The built exe starts, shows its window, answers, ends when it is closed and leaves no temp folder; two at once; closed while minimized, it comes back at its old place: `scripts/check-start.ps1` (CI, Windows).
 - `cmd/desksafe`: the layers of section 7 (`TestLayers`: pages know no window, the window knows no page, what works on files knows neither, no package starts programs) and the direct dependencies (`TestModules`).
 - `staticcheck` (CI); [SPEC-refactoring.md](SPEC-refactoring.md) says what else is measured in a refactoring round.
 - What needs real files or a person: [GUIDE-test.md](GUIDE-test.md).
