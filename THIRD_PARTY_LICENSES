@@ -14,7 +14,7 @@ Used for: Archive (PDF/A), previews of PDF pages
 Licence:  GNU Affero General Public License v3.0
 Text:     third_party/ghostscript/LICENSE
           (in a release: licenses/Ghostscript-AGPL-3.0.txt)
-Source:   https://github.com/phsc84/wazero-ghostscript, tag v0.3.0
+Source:   https://github.com/phsc84/wazero-ghostscript, tag v0.3.1
           (upstream: https://github.com/ArtifexSoftware/ghostpdl,
           tag ghostpdl-10.08.1; build scripts and toolchain version are in
           the repository; third_party/ghostscript/VERSION names the commit)
