@@ -163,12 +163,13 @@ func highContrast(t *testing.T) {
 func TestHighContrast(t *testing.T) {
 	n, s := newTest(t)
 	n.show(t, s, "form")
+	usual := widget.HighContrast()
 	highContrast(t)
-	win32.SendMessage(n.w.hwnd, win32.WM_SETTINGCHANGE, 0, 0)
-	n.until(t, "the colours", func() bool { return !n.dirty })
-	if n.w.theme.Palette != widget.HighContrast() {
-		t.Fatalf("still has its own colours: %+v", n.w.theme.Palette)
-	}
+	// Windows says first that the theme is on, then changes the colours, one message each.
+	n.until(t, "the colours of high contrast", func() bool {
+		now := widget.HighContrast()
+		return !n.dirty && now != usual && n.w.theme.Palette == now
+	})
 	for page := range s.pages {
 		n.show(t, s, page)
 		checkLayout(t, n, page+" in high contrast")

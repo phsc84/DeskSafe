@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"sync"
@@ -41,6 +42,7 @@ const (
 	vtGetPage        = 6 // IPdfDocument
 	vtPageCount      = 7
 	vtRenderWith     = 7 // IPdfPage
+	vtSize           = 10
 	vtPutWidth       = 9 // IPdfPageRenderOptions
 	vtPutNoContrast  = 15
 	vtStatus         = 7 // IAsyncInfo
@@ -132,10 +134,10 @@ var apartment = sync.OnceValue(func() error {
 	return failed(r)
 })
 
-// Pages shows the pages of the PDF at path, one after the other, width pixels wide at a scale of 100 % and more on a
-// screen with another one. Work files go to dir.
+// Pages shows the pages of the PDF at path, one after the other, the longer side long pixels at a scale of 100 % and
+// more on a screen with another one: a turned page is then as large as before. Work files go to dir.
 // f may end it with an error.
-func Pages(path, dir string, width int, f func(page int, im image.Image) error) error {
+func Pages(path, dir string, long int, f func(page int, im image.Image) error) error {
 	if err := apartment(); err != nil {
 		return err
 	}
@@ -168,7 +170,7 @@ func Pages(path, dir string, width int, f func(page int, im image.Image) error) 
 		return err
 	}
 	defer options.release()
-	if err := errors.Join(options.call(vtPutWidth, uintptr(width)), options.call(vtPutNoContrast, 1)); err != nil {
+	if err := options.call(vtPutNoContrast, 1); err != nil {
 		return err
 	}
 
@@ -189,7 +191,7 @@ func Pages(path, dir string, width int, f func(page int, im image.Image) error) 
 		return err
 	}
 	for i := range int(n) {
-		im, err := page(doc, options, i, dir)
+		im, err := page(doc, options, i, long, dir)
 		if err != nil {
 			return fmt.Errorf("page %d: %w", i+1, err)
 		}
@@ -200,7 +202,7 @@ func Pages(path, dir string, width int, f func(page int, im image.Image) error) 
 	return nil
 }
 
-func page(doc, options object, i int, dir string) (image.Image, error) {
+func page(doc, options object, i, long int, dir string) (image.Image, error) {
 	f, err := os.CreateTemp(dir, "page-*.png")
 	if err != nil {
 		return nil, err
@@ -208,7 +210,7 @@ func page(doc, options object, i int, dir string) (image.Image, error) {
 	name := f.Name()
 	f.Close()
 	defer os.Remove(name)
-	if err := render(doc, options, i, filepath.Clean(name)); err != nil {
+	if err := render(doc, options, i, long, filepath.Clean(name)); err != nil {
 		return nil, err
 	}
 	b, err := os.Open(name)
@@ -219,7 +221,7 @@ func page(doc, options object, i int, dir string) (image.Image, error) {
 	return png.Decode(b)
 }
 
-func render(doc, options object, i int, file string) error {
+func render(doc, options object, i, long int, file string) error {
 	out, err := stream(file, readWrite)
 	if err != nil {
 		return err
@@ -230,6 +232,14 @@ func render(doc, options object, i int, file string) error {
 		return err
 	}
 	defer p.release()
+	var size struct{ w, h float32 }
+	if err := p.call(vtSize, uintptr(unsafe.Pointer(&size))); err != nil {
+		return err
+	}
+	width := float64(long) * min(1, float64(size.w)/float64(max(size.h, 1)))
+	if err := options.call(vtPutWidth, uintptr(max(1, math.Round(width)))); err != nil {
+		return err
+	}
 	if err := p.call(vtRenderWith, uintptr(out), uintptr(options), uintptr(unsafe.Pointer(&drawing))); err != nil {
 		return err
 	}

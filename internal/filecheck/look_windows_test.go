@@ -20,7 +20,7 @@ type look struct {
 
 const (
 	cellsAcross = 150 // a line of small text is about one and a half cells high
-	renderWidth = 600
+	renderLong  = 850 // of the longer side
 	// A cell differs when a colour is this far (of 255) outside of what the cells around it in the other picture have:
 	// edges that are half a cell beside their place don't count, a missing word does.
 	cellDiffers = 40
@@ -29,7 +29,7 @@ const (
 )
 
 func looksOf(path, dir string) (pages []look, err error) {
-	err = winpdf.Pages(path, dir, renderWidth, func(_ int, im image.Image) error {
+	err = winpdf.Pages(path, dir, renderLong, func(_ int, im image.Image) error {
 		pages = append(pages, lookOf(im))
 		return nil
 	})

@@ -122,10 +122,23 @@ func fill(t *testing.T, dlg uintptr, field uintptr, text string) {
 
 func ok(dlg uintptr) { procPostMessageW.Call(dlg, wmCommand, idOK, 0) }
 
+func longPath(t *testing.T, path string) string {
+	t.Helper()
+	from, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]uint16, 1024)
+	if n, err := windows.GetLongPathName(from, &buf[0], uint32(len(buf))); err != nil || int(n) >= len(buf) {
+		t.Fatal(n, err)
+	}
+	return windows.UTF16ToString(buf)
+}
+
 // TestDialogs shows every dialog of Windows and answers it, as a person would: it belongs to the window that asked,
 // which is blocked meanwhile, and it is not in front of other programs (DLG-2). What was chosen comes back.
 func TestDialogs(t *testing.T) {
-	dir := t.TempDir()
+	dir := longPath(t, t.TempDir()) // as Windows names it: on GitHub, the folder is given with a short name
 	owner := ownerWindow(t)
 	d := New(func() uintptr { return owner })
 	file := func(name string) string {
