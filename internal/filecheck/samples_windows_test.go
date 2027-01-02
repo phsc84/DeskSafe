@@ -59,6 +59,10 @@ func samples(t *testing.T) []string {
 	put("smoothed picture", document("", pages, page("/XObject<</I 6 0 R>>"), stream("", "123 0 0 103 60 600 cm/I Do"), font, // a logo (SF-145)
 		stream("/Type/XObject/Subtype/Image/Width 246/Height 206/BitsPerComponent 8/ColorSpace/DeviceRGB/Interpolate true/SMask 7 0 R", strings.Repeat("\xC0\x20\x40", 246*206)),
 		stream("/Type/XObject/Subtype/Image/Width 246/Height 206/BitsPerComponent 8/ColorSpace/DeviceGray", strings.Repeat("\xFF", 246*206))))
+	put("notes", document("", pages, strings.Replace(plain, "/Contents", "/Annots[6 0 R 7 0 R 8 0 R]/Contents", 1), stream("", text), font, // SF-146
+		"<</Type/Annot/Subtype/Text/F 4/Rect[300 600 324 624]/Contents(no symbol)/P 3 0 R>>",
+		"<</Type/Annot/Subtype/Text/F 6/Rect[60 600 300 620]/Contents(hidden)/P 3 0 R>>",
+		"<</Type/Annot/Subtype/Link/F 4/Rect[60 690 300 720]/Border[0 0 0]/A<</S/URI/URI(http://a.example)>>/P 3 0 R>>"))
 	put("over the edge", overEdge(text, font))
 	whole := document("", pages, plain, stream("", text), font)
 	put("broken", whole[:len(whole)*2/3])

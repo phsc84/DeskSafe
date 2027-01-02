@@ -40,9 +40,9 @@
 | — | The test with real files, once, after round 4: [GUIDE-test.md](GUIDE-test.md). It answers SP-1 to SP-3 (PDFs), HS-2 and HS-3 (photos), RG-5 and RG-12 (loudness), PS-1 (Proton Pass) | User | running since 2026-12-26; audio, Proton Pass, images and Rename passed; PDFs and the window are open |
 | — | Release 1.0, with a CHANGELOG | Developer, with the user's OK | after the test |
 
-Next free IDs: SF-146, RF-63.
+Next free IDs: SF-149, RF-63.
 
-## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91) and by the test with real files (from SF-92)
+## Found by the full reviews (RF-38: SF-1 to SF-7, RF-39: SF-8 to SF-13, RF-40: SF-14 to SF-17, RF-41: SF-18 to SF-30, RF-42: SF-31 to SF-41, RF-43: SF-42 to SF-49, RF-44: SF-50 to SF-58, RF-45: SF-59 to SF-61, RF-46: SF-62 to SF-67, RF-47: SF-68, SF-69, RF-48: SF-70 to SF-76, RF-49: SF-77, SF-78, RF-50: SF-79 to SF-81, RF-51: SF-82 to SF-85, RF-52: SF-86 to SF-89, RF-53: SF-90, RF-54: SF-91, RF-62: SF-144 to SF-148) and by the test with real files (from SF-92)
 
 "Serious" as in SPEC-quality section 6: data lost or damaged, private data exposed, or a wrong result nobody is told about. Each has a test that fails on the old code.
 
@@ -193,6 +193,9 @@ Next free IDs: SF-146, RF-63.
 | SF-143 | Low | Found by RF-61: for a PDF that restricts printing or copying, the result said "has errors, so something may be missing", because of a harmless remark of Ghostscript on its encryption. Folder runs kept the original for no reason. | The remark doesn't count (CK-1). | Done |
 | SF-144 | Serious, rare | Found by RF-62: a form field, stamp or note that reaches over the edge of its page, even by a fraction of a millimetre, was missing in the archived file, and nothing said so. Ghostscript leaves out its whole picture. | The prepared copy cuts it at the edge (PA-12). | Done |
 | SF-145 | Low | Found by RF-62: no preview of a page with a smoothed picture that has a transparent part, as many logos ("The page couldn't be drawn."). Ghostscript had only 64 KB of stack, and ended. | 8 MB, as on Linux (fork v0.3.1). | Done |
+| SF-146 | Serious, rare | Found by RF-62 with veraPDF: a note without a picture of its own, as some programs write them, and a hidden one stayed in the archived file as they were. That isn't valid PDF/A, and the result said "basic checks passed". | Small notes get a symbol, hidden ones go and are named, and the check looks at all of them (PA-12, CK-1). | Done |
+| SF-147 | Low | Found by RF-62: the archived file shows a letter that its font doesn't have, which isn't valid PDF/A. In the files found it came from form fields whose text Ghostscript can't draw; the page said that the text will be wrong, but not that the check failed. | The check looks for it (CK-1). | Done |
+| SF-148 | Serious, rare | Found by RF-62: the comment on a mark of a kind that Ghostscript doesn't know (an insertion, a polygon, a redaction) was missing in the archived file, and nothing said so; a folder run could delete the original. | It is named before, and a folder run keeps the original (AN-3). | Done |
 
 ## Refactoring: round 4, level 3
 

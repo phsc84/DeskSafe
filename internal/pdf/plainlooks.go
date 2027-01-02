@@ -9,15 +9,17 @@ import (
 type Looks struct {
 	Undrawn     int // form fields with text, but no picture of it, that a program has to draw itself
 	Wrong       int // those of them whose text Ghostscript can't draw (SF-74)
-	Lost        int // what it would leave out or write wrongly, but Plain keeps (SF-78, SF-83, SF-85, SF-144)
+	Lost        int // what it would leave out or write wrongly, but Plain keeps (SF-78, SF-83, SF-85, SF-144, SF-146)
 	PrintedOnly int // fields and notes that aren't on the screen, but will be
 	Mute        int // fonts of which it would forget which letters they show, but Plain and Restore keep it (SF-90)
 	Unreadable  int // fonts of which nothing says it: such text can't be found or copied
+	Unfit       int // notes and links that PDF/A doesn't allow as they are (SF-146)
+	Shapeless   int // pages and drawings that show a letter which its font doesn't have (SF-147)
 }
 
 // LooksOf counts them in a document.
 func LooksOf(pc *model.Context) Looks {
-	l := Looks{Lost: len(unlisted(pc)) + len(masks(pc)) + len(overEdge(pc))}
+	l := Looks{Lost: len(unlisted(pc)) + len(masks(pc)) + len(overEdge(pc)), Shapeless: shapeless(pc)}
 	for _, d := range undrawn(pc) {
 		if textOf(pc, d["V"]) != "" {
 			l.Undrawn++
@@ -27,8 +29,11 @@ func LooksOf(pc *model.Context) Looks {
 		}
 	}
 	for _, d := range annotations(pc) {
-		if unmarked(d) || stateless(pc, d) != nil {
+		if unmarked(d) || stateless(pc, d) != nil || barred(d) || bare(pc, d) {
 			l.Lost++
+		}
+		if unfit(pc, d) {
+			l.Unfit++
 		}
 		if f := flags(d); f&(hidden|printed|notOnScreen) == printed|notOnScreen {
 			l.PrintedOnly++

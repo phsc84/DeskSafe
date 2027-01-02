@@ -55,6 +55,7 @@ type facts struct {
 	signed        bool
 	unembedded    int
 	unprinted     int  // notes and links that PDF/A doesn't allow, as they aren't printed, and media
+	comments      bool // on marks that Ghostscript draws onto the page, which loses what they say
 	actions       bool // such as starting a program
 	tagged        bool
 	printColours  bool
@@ -149,6 +150,10 @@ func Analyze(ctx context.Context, path string) (*Analysis, error) {
 	if f.unprinted > 0 || f.actions { // Ghostscript leaves them out without a word (SF-47)
 		*w = append(*w, "Notes, links and media that aren't printed, and links that start programs, are removed (PDF/A doesn't allow them).")
 		a.Losses = append(a.Losses, "notes, links or media are missing in the new file")
+	}
+	if f.comments { // SF-148
+		*w = append(*w, "The comments on some marks are removed; the marks themselves stay.")
+		a.Losses = append(a.Losses, "comments on marks are missing in the new file")
 	}
 	if f.tagged {
 		*w = append(*w, "The structure for screen readers is removed.")
@@ -281,6 +286,8 @@ func walkDict(d types.Dict, f *facts, depth int) {
 	}
 	if unprinted(d) {
 		f.unprinted++
+	} else if losesComment(d) {
+		f.comments = true
 	}
 	for _, x := range d {
 		walk(x, f, depth+1)
@@ -293,8 +300,8 @@ var forbiddenActions = map[types.Name]bool{"Launch": true, "Sound": true, "Movie
 	"Hide": true, "SetOCGState": true, "Rendition": true, "Trans": true, "GoTo3DView": true}
 
 // unprinted reports whether d is an annotation that Ghostscript leaves out, as PDF/A-2 doesn't allow it: a sound
-// or a film, or one that isn't to be printed, as the links of some programs. Its window (Popup) says what it says
-// itself, and form fields are named anyway.
+// or a film, or one that is hidden (SF-146) or isn't to be printed, as the links of some programs. Its window (Popup)
+// says what it says itself, and form fields are named anyway.
 func unprinted(d types.Dict) bool {
 	kind := d.Subtype()
 	if kind == nil || d["Rect"] == nil {
@@ -306,9 +313,32 @@ func unprinted(d types.Dict) bool {
 	case "Sound", "Movie", "Screen", "3D", "RichMedia":
 		return true
 	}
-	const printed = 4
+	const hidden, printed = 2, 4
 	flags := d.IntEntry("F")
-	return flags == nil || *flags&printed == 0
+	return flags == nil || *flags&(hidden|printed) != printed
+}
+
+// losesComment reports whether d is a mark of a kind that Ghostscript doesn't know, such as the one for an insertion,
+// and says something. It draws the picture of the mark onto the page and forgets the text (SF-148).
+func losesComment(d types.Dict) bool {
+	kind := d.Subtype()
+	if kind == nil || d["Rect"] == nil {
+		return false
+	}
+	switch *kind {
+	case "Text", "FreeText", "Line", "Square", "Circle", "PolyLine", "Highlight", "Underline", "Squiggly", "StrikeOut",
+		"Stamp", "Ink", "Link", "Popup", "Widget", "FileAttachment", "PrinterMark", "TrapNet":
+		return false
+	}
+	switch text := d["Contents"].(type) {
+	case nil:
+		return false
+	case types.StringLiteral:
+		return text != ""
+	case types.HexLiteral:
+		return text != "" && !strings.EqualFold(string(text), "FEFF")
+	}
+	return true
 }
 
 var (

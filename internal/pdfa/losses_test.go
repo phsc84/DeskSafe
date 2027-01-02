@@ -58,7 +58,7 @@ const (
 	popup   = "<</Type/Annot/Subtype/Popup/Rect[40 10 60 30]>>"
 	draft   = "<</Type/Annot/Subtype/Text/Rect[10 10 30 30]/Contents(gone)>>"
 	webOnly = "<</Type/Annot/Subtype/Link/Rect[40 10 60 30]/A<</S/URI/URI(https://example.com)>>>>"
-	hidden  = "<</Type/Annot/Subtype/Text/Rect[10 10 30 30]/F 6/Contents(kept, hidden)>>"
+	hidden  = "<</Type/Annot/Subtype/Text/Rect[10 10 30 30]/F 6/Contents(gone, hidden)>>"
 	start   = "<</Type/Annot/Subtype/Link/Rect[40 10 60 30]/F 4/A<</S/Launch/F(a.exe)>>>>"
 	screen  = "<</Type/Annot/Subtype/Screen/Rect[40 10 60 30]/F 4/T(gone)>>"
 )
@@ -71,7 +71,8 @@ func TestRemovedNotesNamed(t *testing.T) {
 		losses   []string
 		warnings int
 	}{
-		"allowed ones":          {withAnnotations(t, "", note, link, popup, hidden), nil, 0},
+		"allowed ones":          {withAnnotations(t, "", note, link, popup), nil, 0},
+		"a hidden note":         {withAnnotations(t, "", note, hidden), loss, 1},
 		"a note not to print":   {withAnnotations(t, "", note, draft), loss, 1},
 		"a link not to print":   {withAnnotations(t, "", webOnly), loss, 1},
 		"a link to a program":   {withAnnotations(t, "", start), loss, 1},
@@ -114,7 +115,7 @@ func TestGhostscriptKeepsTheOthers(t *testing.T) {
 		}
 	}
 	slices.Sort(kinds)
-	if !slices.Equal(kinds, []string{"Link", "Text", "Text"}) {
+	if !slices.Equal(kinds, []string{"Link", "Text"}) {
 		t.Errorf("the output has %q", kinds)
 	}
 }

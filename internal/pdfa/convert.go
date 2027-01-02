@@ -182,6 +182,8 @@ func check(ctx context.Context, before *facts, out string) (*Result, error) {
 	if before != nil { // a broken input has no page count to compare
 		fail(before.pages == o.pages, fmt.Sprintf("page count (%d → %d)", before.pages, o.pages))
 	}
+	fail(o.looks.Unfit == 0, "notes and links as PDF/A allows them")
+	fail(o.looks.Shapeless == 0, "a shape for every letter")
 	fail(o.looks.Unreadable == 0 || before != nil && before.looks.Unreadable > 0, "text that can be searched")
 	return r, nil
 }
